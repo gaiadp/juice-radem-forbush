@@ -1,0 +1,9 @@
+# Copy this file to config/local.yaml (git-ignored) and edit the paths.
+# Only the keys you write here override config/default.yaml.
+# Absolute paths or paths relative to the repo root both work.
+
+paths:
+  radem_csv: ../Materiale/Dati/RADEM/RADEM_data.csv
+  nasa_dir: ../Materiale/Dati/NASA_predictions
+  tutors_matching_xlsx: ../Materiale/Materiale_tutor/html_matching_adel/matching_date_collection_html_links_correctedv3.xlsx
+  tutors_catalogue_xlsx: ../Materiale/Materiale_tutor/possible forbush_noJuno.xlsx

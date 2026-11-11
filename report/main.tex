@@ -1,0 +1,51 @@
+% Report skeleton. Official template: github.com/epfml/ML_course/tree/main/projects/project1/latex-example-paper
+% Max 4 pages (+ references, ethics section and appendix on extra pages).
+\documentclass[10pt,conference,compsocconf]{IEEEtran}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\graphicspath{{figures/}}
+
+\begin{document}
+\title{TODO: descriptive title (e.g. Detecting Forbush Decreases in JUICE/RADEM Data to Validate CME Arrival Predictions)}
+
+\author{
+  Gaia TODO, TODO, TODO\\
+  \textit{EPFL, CS-433 Machine Learning — in collaboration with the RADEM team}
+}
+
+\maketitle
+
+\begin{abstract}
+TODO (write last): problem, approach, main quantitative result.
+\end{abstract}
+
+\section{Introduction}
+% CMEs, Forbush decreases, JUICE/RADEM, NASA predictions; why validating arrival times matters.
+
+\section{Data and preprocessing}
+% RADEM raw counts, channels, configurations, gaps, Poisson noise, baseline, SEP flag.
+
+\section{Methods}
+% Label problem; synthetic injection; baselines (tutors' method, threshold, template); ML models.
+
+\section{Evaluation protocol}
+% Event-level metrics, tolerances (6/12/24 h), chronological splits, expert-labelled test set.
+
+\section{Results}
+% Baselines vs models; detection limit vs amplitude; comparison with NASA (hit rate, lag by impact type).
+
+\section{Discussion and conclusion}
+
+\section*{Ethical risks}
+% 200--400 words, not counted in the 4 pages (see NOTES.md §9).
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\appendix
+\section*{Use of AI tools}
+% Mandatory: describe how LLMs were used.
+
+\end{document}

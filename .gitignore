@@ -1,0 +1,45 @@
+# ---- Data: never committed (everyone keeps their own local copy, see data/README.md)
+data/**/*
+!data/**/
+!data/README.md
+!data/**/.gitkeep
+
+# ---- Personal config (local data paths)
+config/local.yaml
+
+# ---- Generated outputs (regenerable with the scripts)
+models/**
+!models/.gitkeep
+results/**/*.parquet
+results/**/*.csv
+!results/tables/final_*.csv
+# Figures ARE committed only if they go in the report (put them in report/figures/)
+results/figures/*
+!results/figures/.gitkeep
+
+# ---- Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# ---- LaTeX build files
+report/*.aux
+report/*.log
+report/*.out
+report/*.bbl
+report/*.blg
+report/*.synctex.gz
+report/*.fdb_latexmk
+report/*.fls
+report/*.toc
+
+# ---- OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

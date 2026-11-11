@@ -1,0 +1,22 @@
+# Core
+numpy>=1.26
+pandas>=2.2
+scipy>=1.12
+matplotlib>=3.8
+pyyaml>=6.0
+openpyxl>=3.1          # read the NASA / tutors .xlsx files
+
+# ML
+scikit-learn>=1.4
+# torch>=2.2           # uncomment when we start the 1D-CNN (see NOTES.md §7)
+
+# Optional / exploratory
+# ruptures             # change-point detection
+# stumpy               # matrix profile
+# tsfresh              # automatic time-series features
+# plotly               # interactive plots (like the tutors' html files)
+
+# Dev
+jupyter
+pytest
+nbstripout             # strips notebook outputs before commit (see README)
