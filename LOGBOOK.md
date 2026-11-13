@@ -16,6 +16,18 @@ Template (copy it):
 
 ---
 
+## 2026-11-12 — Claudia — review of NOTES/PLAN and data check
+**Done:** read the tutors' brief and slides, Adel's table and plots, the backward catalogue, the NASA lists and `RADEM_data.csv`; reviewed NOTES §1–8; revised NOTES on branch `claudia/plan-review` (PR #1, merged); aligned PLAN with the revised NOTES on branch `claudia/plan-update` (PR #2).
+**Results:**
+- Main scope = Config 2, 11/07/2024 → 31/03/2026; Config 1 only as extension (NOTES §1.4).
+- NASA matching: ±24 h main tolerance (tutor's email), ±12 h as sensitivity.
+- ch8 noise on 447 quiet days of C2: Poisson per minute (var/mean ≈ 1.02); 1.3% per day → 3σ ≈ 4%.
+- In Config 2 only ch8 counts GCR (ch2–ch7 zero in ~75–97% of the minutes).
+- Adel's table has no FB dates/lags except the example; his plots use a different version of the pre-July-2024 data, but match our CSV in Config 2.
+**Problems / doubts:** heavy-ion channels (priority); configuration changes in 2026 not visible in the data, to be confirmed.
+**Next:** merge PR #2; set up env + `config/local.yaml`, run `01_preprocess.py`; reproduce Adel's plots on 2025 events.
+**AI usage:** Claude: explained NOTES/PLAN and the data files, checked data facts on the CSV and Adel's plots, drafted the NOTES revision and the PLAN alignment.
+
 ## 2026-11-11 — Gaia — project setup
 **Done:**
 - Created the repository `juice-radem-forbush` (structure, `src/radem_fd` package, scripts 01–02, notebooks 01–02, tests, LaTeX skeleton).
@@ -38,15 +50,3 @@ Template (copy it):
 ## 2026-11-09 — All — first call with tutors
 **Done:** call with Marco, Beatrice, Olivier, Adel. Answers and decisions → NOTES §1.2.
 **Next:** wait for data (received) and start preprocessing; next call Mon 23 Nov.
-
-## 2026-11-12 — Claudia — review of NOTES/PLAN and data check
-**Done:** read the tutors' brief and slides, Adel's table and plots, the backward catalogue, the NASA lists and `RADEM_data.csv`; reviewed NOTES §1–8; revised NOTES on branch `claudia/plan-review`.
-**Results:**
-- Main scope = Config 2, 11/07/2024 → 31/03/2026; Config 1 only as extension (NOTES §1.4).
-- NASA matching: ±24 h main tolerance (tutor's email), ±12 h as sensitivity.
-- ch8 noise on 447 quiet days of C2: Poisson per minute (var/mean ≈ 1.02); 1.3% per day → 3σ ≈ 4%.
-- In Config 2 only ch8 counts GCR (ch2–ch7 zero in ~75–97% of the minutes).
-- Adel's table has no FB dates/lags except the example; his plots use a different version of the pre-July-2024 data, but match our CSV in Config 2.
-**Problems / doubts:** heavy-ion channels (priority); configuration changes in 2026 not visible in the data, to be confirmed.
-**Next:** merge the NOTES review; align PLAN; set up env + `config/local.yaml`, run `01_preprocess.py`; reproduce Adel's plots on 2025 events.
-**AI usage:** Claude: explained NOTES/PLAN and the data files, checked data facts on the CSV and Adel's plots, drafted the NOTES revision.
