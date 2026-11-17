@@ -1,6 +1,8 @@
 """Loading of RADEM counts, NASA predictions and the tutors' previous work."""
+import re
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 
@@ -17,6 +19,130 @@ def load_radem(csv_path: Path) -> pd.DataFrame:
     df.columns = [c.split(":")[0].strip() for c in df.columns]
     df = df[~df.index.duplicated(keep="first")]
     return df.astype("float64")
+
+
+# ---------------------------------------------------------------- RADEM, ESA PSA raw files
+# Science variables of the PSA `sc` files -> column prefix. PROTONS keep the names ch1..ch8 of
+# RADEM_data.csv (same channels: checked by scripts/00_psa_to_interim.py).
+PSA_GROUPS = {"PROTONS": "ch", "ELECTRONS": "e", "HEAVY_IONS": "hi", "DD": "dd", "CUSTOM": "cu"}
+# Bins without useful counts (PSA readme, NOTES §2.3): first heavy-ion diode dead since launch,
+# DD sensors masked/shadowed by the spacecraft.
+PSA_UNUSABLE = ["hi1", "dd8", "dd9", "dd16", "dd17", "dd18", "dd19", "dd25", "dd26", "dd27", "dd28"]
+# Detector head(s) behind each column prefix, for the housekeeping quality mask.
+# PIDH = proton & heavy-ion head, EDH = electron head, DDH = directional head; CUSTOM mixes EDH and PIDH.
+PSA_HEADS = {"ch": ["pidh"], "hi": ["pidh"], "e": ["edh"], "dd": ["ddh"], "cu": ["pidh", "edh"]}
+PSA_FILL = 4294967295  # FILLVAL of the uint32 count variables
+_PSA_NAME = re.compile(r"radem_raw_(sc|hk)_(\d{8})__(\d+)_(\d+)\.cdf$")
+
+
+def psa_files(psa_dir: Path, kind: str, start=None, end=None) -> pd.DataFrame:
+    """Daily PSA files of one kind ('sc' = science, 'hk' = housekeeping), searched recursively.
+
+    Any number of download folders (PSA_<date>_<time>/...) is fine. If a day appears more than
+    once (re-download, new version) only the highest version is kept.
+    start / end: dates (inclusive) to select the days, e.g. "2024-12-01".
+    Returns one row per day: day (Timestamp), version, phase (mission-phase folder), path.
+    """
+    rows = []
+    for p in Path(psa_dir).rglob(f"radem_raw_{kind}_*.cdf"):
+        m = _PSA_NAME.search(p.name)
+        if not m:
+            continue
+        parts = p.parts
+        # .../data_raw/<phase...>/<kind>/<YYYYMM>/<file>: the phase is the last folder before <kind>
+        phase = parts[-4] if "data_raw" in parts and len(parts) >= 4 else "unknown"
+        rows.append({"day": pd.Timestamp(m.group(2)), "version": (int(m.group(3)), int(m.group(4))),
+                     "phase": phase, "path": p})
+    files = pd.DataFrame(rows, columns=["day", "version", "phase", "path"])
+    if files.empty:
+        return files
+    if start is not None:
+        files = files[files["day"] >= pd.Timestamp(start)]
+    if end is not None:
+        files = files[files["day"] <= pd.Timestamp(end)]
+    files = files.sort_values(["day", "version"]).drop_duplicates("day", keep="last")
+    return files.reset_index(drop=True)
+
+
+def _psa_minutes(cdf) -> pd.DatetimeIndex:
+    """TIME_UTC of the records, floored to the minute (records are a few seconds after it)."""
+    t = pd.to_datetime(np.asarray(cdf.varget("TIME_UTC")).astype(str), utc=True, format="ISO8601")
+    return pd.DatetimeIndex(t.floor("min"), name="time")
+
+
+def _read_psa_sc(path: Path) -> pd.DataFrame:
+    import cdflib  # imported here so that the rest of the package works without it
+
+    c = cdflib.CDF(str(path))
+    cols = {}
+    for var, prefix in PSA_GROUPS.items():
+        a = np.asarray(c.varget(var), dtype="float64")
+        a[a == PSA_FILL] = np.nan
+        for i in range(a.shape[1]):
+            cols[f"{prefix}{i + 1}"] = a[:, i]
+    conf = np.asarray(c.varget("CONFIGURATION_ID"), dtype="float64")
+    conf[conf == -128] = np.nan  # FILLVAL
+    cols["config_id"] = conf
+    cols["integration_s"] = np.asarray(c.varget("INTEGRATION_TIME"), dtype="float64")
+    return pd.DataFrame(cols, index=_psa_minutes(c))
+
+
+def _read_psa_hk(path: Path) -> pd.DataFrame:
+    import cdflib
+
+    c = cdflib.CDF(str(path))
+    heads = np.asarray(c.varget("DETECTOR_HEADS_STATUS")).astype("int64")
+    errors = np.asarray(c.varget("SYSTEM_ERRORS")).astype("int64")
+    cols = {
+        "radem_mode": np.asarray(c.varget("RADEM_MODE"), dtype="float64"),  # 15 normal, 10 calib., 5 safe
+        "pidh_on": heads[:, 0] & 1, "edh_on": heads[:, 1] & 1, "ddh_on": heads[:, 2] & 1,  # bit 0 = ON
+        "pidh_asic_status": heads[:, 3], "edh_asic_status": heads[:, 4], "ddh_asic_status": heads[:, 5],
+        # bit fields; bit 0 of sw_errors (SRAM correctable error) is set on normal days -> not a quality flag
+        "sw_errors": errors[:, 0], "param_errors": errors[:, 1],
+    }
+    return pd.DataFrame(cols, index=_psa_minutes(c)).astype("float64")
+
+
+def _concat_days(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    df = pd.concat(frames).sort_index()
+    return df[~df.index.duplicated(keep="first")]  # rare clock jitter: 2 records in the same minute
+
+
+def load_radem_psa(psa_dir: Path, start=None, end=None, drop_unusable: bool = True,
+                   with_hk: bool = True) -> pd.DataFrame:
+    """One minute table from the PSA raw RADEM files (NOTES §3), UTC index floored to the minute.
+
+    Columns
+    - counts (float, NaN = fill value): ch1..ch8 (PROTONS), e1..e8 (ELECTRONS), hi1..hi2
+      (HEAVY_IONS), dd1..dd31 (DD), cu1..cu12 (CUSTOM); drop_unusable removes PSA_UNUSABLE;
+    - config_id, integration_s (should be 60), phase (mission-phase folder of the file);
+    - with_hk: radem_mode, pidh_on / edh_on / ddh_on (1 = ON), ASIC status, sw_errors, param_errors;
+      NaN where there is no housekeeping record for that minute.
+    Missing minutes are missing rows (preprocessing.to_minute_grid makes the regular grid).
+    When two records fall in the same minute after flooring, the first one is kept.
+    """
+    sc = psa_files(psa_dir, "sc", start, end)
+    if sc.empty:
+        raise FileNotFoundError(f"no radem_raw_sc_*.cdf files under {psa_dir} for {start} -> {end}")
+    frames = []
+    for row in sc.itertuples():
+        d = _read_psa_sc(row.path)
+        d["phase"] = row.phase
+        frames.append(d)
+    df = _concat_days(frames)
+    if drop_unusable:
+        df = df.drop(columns=[c for c in PSA_UNUSABLE if c in df.columns])
+    if with_hk:
+        hk = psa_files(psa_dir, "hk", start, end)
+        if not hk.empty:
+            df = df.join(_concat_days([_read_psa_hk(p) for p in hk["path"]]), how="left")
+    df["phase"] = df["phase"].astype("category")
+    return df
+
+
+def psa_count_columns(columns) -> list[str]:
+    """Count columns of a PSA table (ch1, e3, hi2, dd12, cu4, ...), in their original order."""
+    return [c for c in columns if re.fullmatch(r"(ch|e|hi|dd|cu)\d+", c)]
 
 
 # ---------------------------------------------------------------- NASA predictions

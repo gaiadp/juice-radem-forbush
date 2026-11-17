@@ -7,6 +7,9 @@ paths:
   nasa_dir: data/raw/nasa                            # Juice_impacts_*.csv / .xlsx (NASA predictions)
   tutors_matching_xlsx: data/raw/tutors/matching_date_collection_html_links_correctedv3.xlsx
   tutors_catalogue_xlsx: data/raw/tutors/possible forbush_noJuno.xlsx
+  psa_dir: data/raw/psa                              # ESA PSA raw files (sc + hk CDF), any number of PSA_* folders
+  psa_minutes: data/interim/radem_psa_minutes.parquet   # output of scripts/00_psa_to_interim.py
+  psa_hourly: data/interim/radem_psa_hourly.parquet     # output of scripts/01_preprocess_psa.py
   interim_dir: data/interim
   processed_dir: data/processed
   figures_dir: results/figures
@@ -33,6 +36,26 @@ preprocessing:
   sep_channels: ["ch1", "ch2"]
   baseline_days: 14            # causal rolling-median window for the baseline
   sep_sigma: 5.0               # SEP flag threshold (robust z-score on SEP channels)
+  baseline_min_frac: 0.5       # PSA pipeline: min fraction of valid bins in the baseline window (fixed min_periods)
+
+# Analysis period (NOTES §1.4): main scope 2025. Data from warmup_start are loaded only to
+# initialise the causal baseline (no results on them). Dates inclusive, UTC.
+period:
+  warmup_start: "2024-12-01"
+  start: "2025-01-01"
+  end: "2025-12-31"
+
+# PSA pipeline (scripts/00_psa_to_interim.py, scripts/01_preprocess_psa.py).
+psa:
+  sep_channels: ["ch1", "ch2"]
+  # Candidate GCR channels in Config 2 (NOTES §2.3): baseline, x_rel and z-score are computed for
+  # all of them, to choose which ones to combine. Dead/shadowed bins are dropped at loading.
+  gcr_candidates: ["ch8", "hi2",
+                   "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8",
+                   "dd1", "dd2", "dd3", "dd4", "dd5", "dd6", "dd7", "dd10", "dd11", "dd12",
+                   "dd13", "dd14", "dd15", "dd20", "dd21", "dd22", "dd23", "dd24", "dd29", "dd30", "dd31",
+                   "cu4", "cu5"]
+  compare_shifts_min: [-120, -60, -3, -2, -1, 0, 1, 2, 3, 60, 120]   # PSA vs CSV time shifts tested
 
 synthetic:
   seed: 42

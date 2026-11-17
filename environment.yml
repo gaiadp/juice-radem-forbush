@@ -16,6 +16,8 @@ dependencies:
   - matplotlib=3.11.2
   - pyyaml=6.0.3
   - openpyxl=3.1.5        # read the NASA / tutors .xlsx files
+  - cdflib=1.3.9          # read the ESA PSA raw RADEM files (.cdf); latest on conda-forge
+  - pyarrow=26.0.1        # Parquet files in data/interim/
   # ML
   - scikit-learn=1.9.1
   - pytorch=2.14.1        # 1D-CNN (see NOTES.md §7)

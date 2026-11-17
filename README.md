@@ -77,8 +77,14 @@ Main scope: 2025 (see [`NOTES.md`](NOTES.md) §1.4).
 ## Reproduce
 
 ```bash
+# main pipeline for 2025 (ESA PSA raw files, all channels)
+python scripts/00_psa_to_interim.py        # -> data/interim/radem_psa_minutes.parquet (+ checks vs RADEM_data.csv)
+python scripts/01_preprocess_psa.py        # -> data/interim/radem_psa_hourly.parquet
+
+# older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl
-python scripts/02_baseline_detection.py    # -> results/tables/candidates_B1.csv, nasa_vs_B1_*.csv
+python scripts/02_baseline_detection.py    # -> results/tables/candidates_B1.csv, nasa_vs_B1_*.csv (reads radem_hourly.pkl)
+
 pytest -q
 ```
 
@@ -92,5 +98,6 @@ pytest -q
 
 ## External libraries / data
 
-numpy, pandas, scipy, matplotlib, scikit-learn (see `requirements.txt` / `environment.yml`, provisional).
+numpy, pandas, scipy, matplotlib, scikit-learn, cdflib (PSA `.cdf` files), pyarrow (Parquet files)
+(see `requirements.txt` / `environment.yml`, provisional).
 RADEM data: ESA PSA. CME predictions: NASA CCMC DONKI.

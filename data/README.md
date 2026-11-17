@@ -16,7 +16,8 @@ data/
 │   │                                 #   several PSA_* folders are fine: do not merge them (the loader
 │   │                                 #   searches data/raw/psa/ recursively)
 │   └── tutors/                       # tutors' previous work (Adel): matching table + FD catalogue
-├── interim/                          # cleaned / resampled series (.pkl), produced by scripts/
+├── interim/                          # produced by scripts/: radem_psa_minutes.parquet, radem_psa_hourly.parquet
+│                                     #   (PSA pipeline), radem_hourly.pkl (older CSV version)
 └── processed/                        # windows, features, synthetic datasets
 ```
 
@@ -51,11 +52,15 @@ data/
   silently dropped).
 - Files copied from Windows come with `*:Zone.Identifier` side files: delete them
   (`find data -name '*:Zone.Identifier' -delete`). *To do:* the NASA loader currently reads them as data.
-- PSA CDF files (*to do*: loader, read with `cdflib`): one file per day and type, 1440 records;
+- PSA CDF files (read by `io.load_radem_psa` with `cdflib`; `scripts/00_psa_to_interim.py` builds the
+  minute table): one file per day and type, 1440 records;
   `TIME_UTC` a few seconds after the minute (round to the minute); fill value 4294967295; version
   `__1_0` or `__1_1` (one per day); phase folders `cruise`, `payload_checkout`,
   `planetary_flybys/venus_flyby`. HEAVY_IONS bin 1 is dead; DD bins 8, 9, 16–19, 25–28 are shadowed
   (see NOTES.md §2.3). Missing days 29–31/10/2025 (`hk` has 29/10) and from 23/12/2025; partial days
-  28/10, 01/11 and 22/12/2025. A few minutes of safe mode in Nov–Dec 2025 (see NOTES.md §3).
+  28/10, 01/11 and 22/12/2025. The few minutes of safe mode (Nov–Dec 2025) have no science records:
+  they are already gaps (see NOTES.md §3).
 - `RADEM_data.csv`: header uses the *theoretical* energy ranges (e.g. "ch8:>125 MeV"),
-  which are **not** the real ones (see NOTES.md §2.3). Missing minutes are missing rows.
+  which are **not** the real ones (see NOTES.md §2.3). Missing minutes are missing rows. Times are UTC.
+  On **14/10/2025 00:00 → 19:15 all channels are doubled** with respect to the PSA files: for 2025 use
+  the PSA files.

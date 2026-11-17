@@ -1,4 +1,6 @@
 """Preprocessing of RADEM raw counts. Rationale for every step: NOTES.md §5."""
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -46,12 +48,77 @@ def resample_counts(df_min: pd.DataFrame, rule: str = "1h", min_coverage: float 
     return pd.DataFrame(out)
 
 
+def channel_groups(columns) -> dict[str, list[str]]:
+    """Group count columns by prefix (= detector head / PSA variable): ch1..ch8 -> 'ch', e1.. -> 'e'."""
+    groups: dict[str, list[str]] = {}
+    for c in columns:
+        m = re.fullmatch(r"([a-z]+)\d+", c)
+        if m:
+            groups.setdefault(m.group(1), []).append(c)
+    return groups
+
+
+def psa_bad_minutes(df: pd.DataFrame, groups: dict[str, list[str]],
+                    heads: dict[str, list[str]]) -> pd.DataFrame:
+    """Quality mask of the PSA minute table (NOTES §5 step 3): one boolean column per group,
+    True = the counts of that group must be discarded in that minute.
+
+    Bad when RADEM_MODE != 15 (normal), when a detector head of the group is OFF, or when the
+    integration time is not 60 s. Minutes without housekeeping are kept (science data are only
+    taken in normal mode).
+    heads: column prefix -> detector heads (io.PSA_HEADS).
+    """
+    common = pd.Series(False, index=df.index)
+    if "radem_mode" in df:
+        common |= df["radem_mode"].notna() & (df["radem_mode"] != 15)
+    if "integration_s" in df:
+        common |= df["integration_s"].notna() & (df["integration_s"] != 60)
+    out = {}
+    for g in groups:
+        bad = common.copy()
+        for h in heads.get(g, []):
+            col = f"{h}_on"
+            if col in df:
+                bad |= df[col] == 0
+        out[g] = bad
+    return pd.DataFrame(out, index=df.index)
+
+
+def resample_counts_by_group(df_min: pd.DataFrame, groups: dict[str, list[str]], rule: str = "1h",
+                             min_coverage: float = 0.8) -> pd.DataFrame:
+    """Like `resample_counts`, but valid minutes are counted PER GROUP (detector head): a head
+    switched off (NaN in its channels) does not invalidate the other groups.
+
+    df_min must be on a regular minute grid (to_minute_grid). A minute is valid for a group when
+    all its channels are present; only valid minutes are summed.
+    Returns per channel: {c}_counts, {c}_rate (counts per minute), {c}_rate_err; per group:
+    n_valid_{group}. Bins with coverage < min_coverage -> NaN.
+    """
+    n_total = pd.Series(1, index=df_min.index).resample(rule).sum()
+    out = {}
+    for g, cols in groups.items():
+        valid = df_min[cols].notna().all(axis=1)
+        n_valid = valid.resample(rule).sum()
+        good = (n_valid / n_total) >= min_coverage
+        counts = df_min[cols].where(valid, axis=0).resample(rule).sum(min_count=1)
+        for c in cols:
+            cnt = counts[c].where(good)
+            out[f"{c}_counts"] = cnt
+            out[f"{c}_rate"] = cnt / n_valid
+            out[f"{c}_rate_err"] = np.sqrt(cnt) / n_valid
+        out[f"n_valid_{g}"] = n_valid
+    return pd.DataFrame(out)
+
+
 def causal_baseline(rate: pd.Series, days: int = 14, mask: pd.Series | None = None,
-                    segments: pd.Series | None = None) -> pd.Series:
+                    segments: pd.Series | None = None, min_periods: int | None = None) -> pd.Series:
     """Rolling MEDIAN of the PREVIOUS `days` days (causal: the FD itself does not pull it down).
 
     mask: True where the point must be ignored (e.g. SEP-flagged hours).
     segments: e.g. configuration id -> the baseline is never computed across a config change.
+    min_periods: minimum number of valid bins in the window. Pass a fixed value (e.g. 50% of the
+    window); None keeps the old rule max(3, len // 1000), which depends on the length of the loaded
+    series (NOTES §5 step 8) and is kept only for scripts/01_preprocess.py.
     """
     x = rate.copy()
     if mask is not None:
@@ -59,7 +126,9 @@ def causal_baseline(rate: pd.Series, days: int = 14, mask: pd.Series | None = No
     seg = segments if segments is not None else pd.Series(0, index=x.index)
     win = f"{days}D"
     return x.groupby(seg).transform(
-        lambda s: s.shift(1).rolling(win, min_periods=max(3, len(s) // 1000)).median()
+        lambda s: s.shift(1).rolling(
+            win, min_periods=min_periods if min_periods is not None else max(3, len(s) // 1000)
+        ).median()
     )
 
 

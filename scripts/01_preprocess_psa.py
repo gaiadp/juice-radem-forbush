@@ -1,0 +1,97 @@
+"""Step 1, PSA version: minute table of the PSA files -> hourly series with quality mask, SEP flag,
+baseline, x_rel and Poisson z-score for every candidate GCR channel (NOTES §5).
+
+Usage (from the repo root):  python scripts/01_preprocess_psa.py
+Input : data/interim/radem_psa_minutes.parquet (scripts/00_psa_to_interim.py)
+Output: data/interim/radem_psa_hourly.parquet
+
+Differences from scripts/01_preprocess.py (CSV version, kept for now):
+- all PSA channels (config `psa.gcr_candidates`), not only ch8;
+- quality mask from the housekeeping (RADEM_MODE, detector heads), applied per detector head;
+- valid minutes counted per detector head (preprocessing.resample_counts_by_group);
+- baseline with a fixed min_periods (config `preprocessing.baseline_min_frac`);
+- analysis period from the config (`period`): warm-up rows are kept but flagged in_scope = False;
+- Parquet output.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from radem_fd import preprocessing as pp  # noqa: E402
+from radem_fd.config import load_config, path  # noqa: E402
+from radem_fd.io import PSA_HEADS, psa_count_columns  # noqa: E402
+
+
+def main():
+    cfg = load_config()
+    pc, per, psa = cfg["preprocessing"], cfg["period"], cfg["psa"]
+    rule = pc["resample"]
+    lo = pd.Timestamp(per["warmup_start"], tz="UTC")
+    hi = pd.Timestamp(per["end"], tz="UTC") + pd.Timedelta("1D")
+    scope_lo = pd.Timestamp(per["start"], tz="UTC")
+
+    print("Loading the PSA minute table ...")
+    df = pd.read_parquet(path(cfg, "psa_minutes"))
+    df = df[(df.index >= lo) & (df.index < hi)]
+    cols = psa_count_columns(df.columns)
+    groups = pp.channel_groups(cols)
+    print(f"  {len(df):,} minutes, {len(cols)} count channels in groups {list(groups)}")
+
+    # quality mask (NOTES §5 step 3), per detector head
+    bad = pp.psa_bad_minutes(df, groups, PSA_HEADS)
+    counts = df[cols].copy()
+    for g, gcols in groups.items():
+        counts.loc[bad[g], gcols] = np.nan
+        if bad[g].any():
+            print(f"  quality mask: {int(bad[g].sum())} minutes removed for group '{g}'")
+
+    grid = pp.to_minute_grid(counts)
+    grid = pp.apply_exclusions(grid, cfg["excluded_periods"])
+    h = pp.resample_counts_by_group(grid, groups, rule, pc["min_coverage"])
+
+    extra = {}
+    extra["config_id"] = df["config_id"].resample(rule).max().reindex(h.index)
+    extra["phase"] = df["phase"].astype(object).resample(rule).first().reindex(h.index).astype("category")
+    extra["in_scope"] = pd.Series((h.index >= scope_lo) & (h.index < hi), index=h.index)
+
+    sep = pd.Series(False, index=h.index)
+    for c in psa["sep_channels"]:
+        sep |= pp.sep_flag(h[f"{c}_rate"], pc["baseline_days"], pc["sep_sigma"]).fillna(False).astype(bool)
+    extra["sep_flag"] = sep
+
+    # baseline / x_rel / z for every candidate GCR channel; never across a configuration change
+    segments = extra["config_id"].ffill().bfill()
+    bins_per_day = pd.Timedelta("1D") / pd.Timedelta(rule)
+    min_periods = int(pc["baseline_min_frac"] * pc["baseline_days"] * bins_per_day)
+    group_of = {c: g for g, gc in groups.items() for c in gc}
+    for c in psa["gcr_candidates"]:
+        if f"{c}_rate" not in h:
+            print(f"  warning: candidate channel {c} not in the data, skipped")
+            continue
+        b = pp.causal_baseline(h[f"{c}_rate"], pc["baseline_days"], mask=sep, segments=segments,
+                               min_periods=min_periods)
+        b = b.where(b > 0)  # channels with a zero median carry no usable baseline
+        extra[f"{c}_baseline"] = b
+        extra[f"{c}_xrel"] = pp.relative_deviation(h[f"{c}_rate"], b)
+        extra[f"{c}_z"] = pp.poisson_zscore(h[f"{c}_counts"], b, h[f"n_valid_{group_of[c]}"])
+    h = pd.concat([h, pd.DataFrame(extra, index=h.index)], axis=1)
+
+    out = path(cfg, "psa_hourly")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    h.to_parquet(out, compression="zstd")
+
+    s = h[h["in_scope"]]
+    print(f"Saved {out} ({out.stat().st_size / 1e6:.1f} MB): {len(h):,} hourly bins "
+          f"({len(s):,} in scope {per['start']} -> {per['end']}), {h.shape[1]} columns")
+    print("  valid bins in scope per group: " + ", ".join(
+        f"{g} {s[f'{gc[0]}_counts'].notna().mean():.1%}" for g, gc in groups.items()))
+    print(f"  SEP-flagged hours in scope: {s['sep_flag'].mean():.1%}")
+    print(f"  baseline min_periods: {min_periods} bins of {rule}")
+
+
+if __name__ == "__main__":
+    main()
