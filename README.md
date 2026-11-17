@@ -39,7 +39,7 @@ times predicted by NASA (CCMC/DONKI, WSA-ENLIL+Cone) at JUICE.
 > **Note:** the package lists (`requirements.txt`, `environment.yml`) are **provisional** and still
 > to be reviewed (which optional libraries we keep, PyTorch for the 1D-CNN, version pins).
 
-Two options, both run from the repository root.
+Python **≥ 3.10** is required (the code uses `X | None` type hints). Two options, both run from the repository root.
 
 **Option A: pip + venv**
 
@@ -70,7 +70,9 @@ cp config/local.example.yaml config/local.yaml   # ONLY if your data are not in 
 ## Data
 
 See [`data/README.md`](data/README.md). Data are not in the repository: put them in `data/raw/`
-or set your own paths in `config/local.yaml`.
+or set your own paths in `config/local.yaml`. Besides the tutors' files, the raw RADEM files with all
+channels come from the ESA PSA (`data/raw/psa/`, how to get them in `data/README.md`).
+Main scope: 2025 (see [`NOTES.md`](NOTES.md) §1.4).
 
 ## Reproduce
 

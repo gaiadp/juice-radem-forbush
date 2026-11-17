@@ -6,7 +6,8 @@ Tick `[x]` when done and write the details in [`LOGBOOK.md`](LOGBOOK.md).
 **Key dates:** lab registration form 12 Nov · team of 3 by 18 Nov · calls every Monday from 23 Nov ·
 **final submission Thu 17 Dec 2026, 16:00** (report PDF + link to the final GitHub commit).
 
-**Scope:** Config 2, 11/07/2024 → 31/03/2026 (NOTES §1.4). Config 1 only as an extension (end of this file).
+**Scope:** 2025 (NOTES §1.4, decision 17/11); data from 01/12/2024 only as warm-up of the baseline.
+The rest of Config 2 and Config 1 only as possible extensions (end of this file).
 
 Suggested split (3 parallel tracks, rotate if needed):
 **A** data & preprocessing · **B** labels, NASA matching & evaluation · **C** synthetic data & models.
@@ -19,17 +20,18 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [ ] Everyone: environment set up, data local, `scripts/01_preprocess.py` runs (README)
 - [ ] Read Cane 2000 + RADEM article + NOTES §2 (everyone)
 - [ ] A — EDA: gaps, configurations, count levels, noise vs resolution (§3, §4)
-- [ ] A — Finish preprocessing for the Config 2 scope: gaps, SEP flag on hourly ch1 (§1.4, §5)
-- [ ] A — **Priority:** get the heavy-ion channel(s) (PSA/AMDA or tutors): in Config 2 ch8 is the only GCR channel (§1.3, §2.3)
-- [ ] B — Load all NASA lists + tutors' tables, clean duplicates/groups (§3, §6.4)
-- [ ] B — Reproduce Adel's plots on 2–3 Config 2 events (e.g. 02/06/2025 and the "Yes" events): daily sums must match (§5 sanity checks)
+- [ ] A — Finish preprocessing for 2025: gaps, SEP flag on hourly ch1, fixed `min_periods` of the baseline (§1.4, §5)
+- [x] A — PSA raw files with all channels (`sc` + `hk`, 01/12/2024 → 31/12/2025) retrieved into `data/raw/psa/` (17/11, §3)
+- [ ] A — **Priority:** PSA loader + checks (all CDFs readable, `CONFIGURATION_ID`, PSA PROTONS = CSV ch1–ch8, housekeeping quality mask); counts per channel, drop on the clear FDs and rise during the SEPs of 2025 (§2.3, §2.4, §5)
+- [ ] B — Load the 2025 NASA list + tutors' tables: fix the `0205` date typo, groups of predictions (§3, §6.4)
+- [ ] B — Reproduce Adel's plots on 2–3 events of 2025 (e.g. 02/06/2025 and the "Yes" events): daily sums must match (§5 sanity checks)
 - [ ] C — Synthetic injector: check it on quiet periods (§6.3)
-- [ ] Questions for the call (§1.3): heavy-ion channels, configuration changes in 2026
+- [ ] Questions for the call (§1.3): which PSA channels to combine, configuration ids in 2025, UTC timestamps of the CSV
 
 ### Phase 2 · 23 Nov → call Mon 30 Nov — baselines and evaluation framework
 - [ ] B — Gold set: labelling protocol + independent labelling + consensus, blind (RADEM data only, before running models; compare with Adel afterwards) (§6.3)
-- [ ] B — Evaluation code: event metrics, NASA matching, superposed epoch analysis (§6.4, §8)
-- [ ] A — Baselines B0 (literal + gaps handled) and B1; multi-channel coherence only if we have the heavy-ion channels (§7)
+- [ ] B — Evaluation code: event metrics; NASA matching many-to-one on groups, with `undeterminable` status and null rate from random times; superposed epoch analysis with medians and SEPs masked (§6.4, §8)
+- [ ] A — Baselines B0 (literal + gaps handled) and B1 (threshold at a fixed false-alarm rate); multi-channel coherence with the PSA channels (§7)
 - [ ] C — Template matching + Poisson fit B2, onset refinement (§6.4, §7)
 - [ ] C — Synthetic dataset v1 + hard negatives (time-block splits, ±14 d buffer around gold-set events), detection-limit curve for B1/B2 (§6.3)
 - [ ] For the call: first baseline results vs gold set and NASA
@@ -38,9 +40,9 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [ ] C — M1 (gradient boosting on features) trained on synthetic (§7.2)
 - [ ] C — M2 (1D CNN) if M1 works (§7)
 - [ ] A — Error analysis on real data: top false positives / negatives (§7.3)
-- [ ] B — Full run on the main period → FD catalogue + NASA matching table v1, ±24 h main tolerance (§1.4, §6.4)
+- [ ] B — Full run on 2025 → FD catalogue + NASA matching table v1, ±24 h main tolerance (§1.4, §6.4)
 - [ ] All — Report outline + list of figures (§9)
-- [ ] For the call: comparison table B0–M2, choose the final pipeline; go / no-go for the Config 1 extension
+- [ ] For the call: comparison table B0–M2, choose the final pipeline; go / no-go for an extension beyond 2025
 
 ### Phase 4 · 7 Dec → call Mon 14 Dec — final results and report draft
 - [ ] Freeze experiments by ~10 Dec (only fixes afterwards)
@@ -56,5 +58,6 @@ Suggested split (3 parallel tracks, rotate if needed):
 
 ---
 
-### Extension · only if the main pipeline is finished (decision at the call of 7 Dec)
+### Extensions · only if the 2025 pipeline is finished (decision at the call of 7 Dec)
+- [ ] Rest of Config 2: Jul–Nov 2024 (extra quiet data for the injection) and Jan–Mar 2026 (21 NASA predictions); check the configuration ids (NOTES §1.4)
 - [ ] Config 1 (30/08/2023 → 04/07/2024): configuration masks and normalisation (NOTES §1.4, §5 steps 3, 4, 6), then rerun detection and NASA matching

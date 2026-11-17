@@ -40,8 +40,8 @@ Contents
 | Topic | Decision |
 |---|---|
 | Raw counts vs fluxes | **Raw counts only** (the archive only has raw data). |
-| Channels | Use more channels: proton ch8 for the GCR decrease; ch1–ch2 for SEP context; **the 2 heavy-ion channels, especially the larger one** (to be obtained, see 1.3). |
-| Configuration changes | Tutors shifted the dataset by a mean/minimum value; anything else is fine, we only care about relative variations. Not an issue if we study only 2025. → **Scope decision (13/11): see §1.4.** |
+| Channels | Use more channels: proton ch8 for the GCR decrease; ch1–ch2 for SEP context; **the 2 heavy-ion channels, especially the larger one** (in the PSA raw files, see §1.3, §2.3). |
+| Configuration changes | Tutors shifted the dataset by a mean/minimum value; anything else is fine, we only care about relative variations. Not an issue if we study only 2025. → **Scope: 2025 (decision 17/11), see §1.4.** |
 | Data source | Official: **ESA PSA** (browse plots, then download what is needed). **AMDA** for quick plots (they like external feedback on it). The tutors already sent us the data. |
 | Ground truth | No confirmed list. Past work = a qualitative catalogue of possible FDs, cross-checked with NASA (see §3). |
 | NASA lists | Mainly **2025**; 2024 has few predictions; 2023 not available; they will ask for 2026. Some events are replicated. |
@@ -51,31 +51,41 @@ Contents
 | Next calls | Mon 23 Nov, then weekly on Mondays. Optional quick call Fri 13 Nov 17:00. |
 
 ### 1.3 Open questions (ask by email or at the next call)
-- [ ] **Priority.** Which are exactly the **2 heavy-ion channels**? `RADEM_data.csv` only has the 8 proton
-      channels: we need to download them (PSA/AMDA) or ask for them. In Config 2, ch8 is the only proton
-      channel that counts GCR (§2.3), so every multi-channel idea (§2.4) depends on this.
-- [ ] Were there really configuration changes (C3, C4) in 2026? Our data do not show any (§1.4). If yes: exact dates and real channel energies (EAICD v1.0 only covers C1, C2).
-- [ ] Are the timestamps UTC? Are missing minutes real gaps (they are missing rows in the CSV)?
+- [x] **Heavy-ion and other GCR channels (answered 17/11).** The PSA raw science files (`sc`) contain all
+      channels (PROTONS 8, ELECTRONS 8, HEAVY_IONS 2, DD 31, CUSTOM 12) and the configuration id per
+      minute (§2.3, §3). HEAVY_IONS bin 1 is unresponsive since launch → the usable heavy-ion channel is
+      bin 2. Still to ask: which channels the tutors recommend to combine.
+- [ ] Configuration changes: the PSA readme lists a third configuration on **04/08/2024** (small change of
+      proton bin 3 only) and nothing after; a PSA file of 12/10/2026 has `CONFIGURATION_ID = 4`. To check:
+      `CONFIGURATION_ID` over 2025 in the PSA files; ask which id is which configuration, and whether ch8
+      changed in 2025.
+- [ ] Are the timestamps of the CSV UTC? The PSA files have `TIME_UTC`: comparing the PSA PROTONS with
+      ch1–ch8 of the CSV answers this. Are missing minutes real gaps (they are missing rows in the CSV)?
 - [ ] Can we use the tutors' table (Yes/Maybe/No) and the backward catalogue as test labels? What does "Unevaluated" mean?
-- [ ] NASA predictions for 2026 (we have a 2026 csv: is it complete?) and 2023–2024.
+- [ ] NASA predictions for 2026 (we have a 2026 csv: is it complete?) and 2023–2024 → only needed for the extensions (§1.4).
 - [ ] Can they confirm a few "sure" FDs to use as anchor events (e.g. 24/03/2024, the big dip of 2024)?
 - [ ] What output format is most useful for them (table like Adel's? per-event plots?).
 
-### 1.4 Analysis scope (decision 13/11)
-- **Main period: Config 2, 11/07/2024 → 31/03/2026** (end of the data), gaps flagged. One instrument
-  configuration only → no correction across configuration changes is needed.
-  - It contains all NASA predictions from 27/11/2024 to 21/12/2025 and the 21 predictions of
-    Jan–Mar 2026 (2 of them fall in the gap 23/12/2025 → 13/01/2026 → *undeterminable*), all "Yes"
-    and all "Maybe" except one, and the whole backward catalogue.
-  - Jul–Nov 2024 have no NASA predictions but are used as quiet data (synthetic injection) and as
-    history for the baseline.
-  - 2026: counts are integers and the levels of all channels in Feb–Mar 2026 match late 2025
-    (ch8 ≈ 8,760–9,270 counts/day, same fraction of zero minutes in ch1–ch7) → no visible
-    configuration change. C3/C4 in 2026 are **to be verified** (§1.3).
-- **Extension, only if the main pipeline is finished: Config 1** (30/08/2023 → 04/07/2024). It adds a
-  single NASA prediction (24/03/2024) but its counts were modified by the tutors (offset, non-integer
-  values, §3) → no Poisson statistics, no binomial injection. All steps for configuration changes
-  (§5 steps 3, 4, 6) stay documented for this extension.
+### 1.4 Analysis scope (decision 17/11, replaces the decision of 13/11)
+- **Main scope: 2025 (01/01/2025 → 31/12/2025).** Detection, evaluation and NASA comparison are done on
+  2025 only; gaps flagged.
+  - Data from **01/12/2024** are loaded only as warm-up of the causal 14-day baseline (§5 step 8): no
+    results on them.
+  - NASA: the predictions with `predicted_impact_time` in 2025 (`Juice_impacts_2025…xlsx`, 245 CMEs,
+    201 distinct predicted times). They include all 5 "Yes" and 22 of the 26 "Maybe" of the tutors' table.
+  - Gaps in 2025: 28/10 → 01/11 and from 23/12 (until 13/01/2026) → the predictions of late December
+    are *undeterminable*.
+  - One configuration for ch8 over the whole period, to confirm with `CONFIGURATION_ID` (§1.3): the third
+    configuration (04/08/2024) only changes proton bin 3, and the monthly mean of ch8 in 2025 is stable
+    (364–414 counts/h, no jumps).
+- **Possible later extensions, only if the 2025 pipeline is finished** (decision at the call of 7 Dec):
+  1. **Rest of Config 2:** Jul–Nov 2024 (no NASA predictions; extra quiet data for the synthetic injection)
+     and Jan–Mar 2026 (21 NASA predictions before the end of the data, 2 of them in the gap
+     23/12/2025 → 13/01/2026). In Feb–Mar 2026 counts are integers and the levels of all channels match
+     late 2025 (ch8 ≈ 8,760–9,270 counts/day, same fraction of zero minutes in ch1–ch7).
+  2. **Config 1** (30/08/2023 → 04/07/2024). It adds a single NASA prediction (24/03/2024) but its counts
+     were modified by the tutors (offset, non-integer values, §3) → no Poisson statistics, no binomial
+     injection. All steps for configuration changes (§5 steps 3, 4, 6) stay documented for this extension.
 
 ---
 
@@ -119,8 +129,10 @@ the column names of `RADEM_data.csv`) are design estimates (EAICD §3.3). Real s
 on the configuration. **ch8 is NOT ">125 MeV".**
 
 Periods (Annex A): **Config 1** 30/08/2023 → 09/07/2024 (interruptions: switch-off 04–06/03/2024,
-test 30/04/2024, calibration 20–27/05/2024); **Config 2** from 09/07/2024. EAICD v1.0 (July 2025)
-does not cover 2026; whether C3/C4 exist is to be verified (§1.4). In `RADEM_data.csv` the change shows
+test 30/04/2024, calibration 20–27/05/2024); **Config 2** from 09/07/2024. The PSA readme adds a third
+configuration on **04/08/2024** (small reconfiguration of proton bin 3 only; ch8 not affected). EAICD v1.0
+(July 2025) does not cover 2026; a PSA file of 12/10/2026 has `CONFIGURATION_ID = 4` → further changes in
+2026 (outside the main scope, §1.4). In `RADEM_data.csv` the C1→C2 change shows
 up in two steps: at **2024-07-04 12:00** (end of the tutors' offset correction, ch8 jumps to
 ~1,400 counts/h) and on **09/07/2024** (ch8 drops to ~410 counts/h, Config 2).
 
@@ -137,23 +149,35 @@ up in two steps: at **2024-07-04 12:00** (end of the tutors' offset correction, 
 
 - **Config 1:** all channels integral (">threshold") and also sensitive to electrons; all overlap.
 - **Config 2:** bins 3–7 differential and narrow (5–78 MeV); bin 8 is the only integral high-energy proton channel. RADEM points anti-sunward.
-- Other channels that in Config 2 see high-energy protons, i.e. GCR: ELECTRONS 1–8 (protons >45–70 MeV), DD (>40–50 MeV), CUSTOM 4–5 (>70 MeV). CUSTOM 7 = sum of all PROTONS.
+- **Other channels that in Config 2 see high-energy protons, i.e. GCR** (EAICD + PSA readme). They are all
+  in the PSA `sc` files (§3), not in `RADEM_data.csv`:
+  - ELECTRONS 1–8: all bins contaminated by protons >~45–70 MeV (bin 1 also by ~7.8 MeV protons).
+  - DD 1–31: electrons >0.3–0.5 MeV, all bins contaminated by protons >~40–50 MeV. Bins 8, 9, 16–19,
+    25–28 are masked/shadowed by the spacecraft → exclude.
+  - HEAVY_IONS: bin 1 unresponsive since launch; **bin 2** = ions 30.9–90 MeV/n and >100 MeV/n.
+  - CUSTOM 4–5 (>70 MeV). CUSTOM bins are combinations of other bins (CUSTOM 7 = sum of all PROTONS) →
+    never add them to the channels they already contain (double counting).
+  - RADEM article §6: the planned cruise settings put the last two electron sensors in single-detection
+    mode with thresholds optimised for GCR, to be sensitive to FDs (to check against the 2025 configuration).
 - Count uncertainty: √N (EAICD §6.1.1.1).
 - **Measured in our data (Config 2):** ch2–ch7 are zero in ~75–97% of the minutes, ch1 in ~50–65%;
-  ch8 is never zero (~9,200 counts/day). → In Config 2, **ch8 is in practice the only GCR channel we
-  have**; ch1 is the SEP channel.
+  ch8 is never zero (~9,200 counts/day). → In `RADEM_data.csv`, **ch8 is in practice the only GCR
+  channel**; ch1 is the SEP channel. The other GCR channels come from the PSA files (above).
 
 ### 2.4 Rigidity dependence — how to use it
 A real FD lowers **all** GCR-dominated channels **together**, deeper at lower rigidity.
 1. **Cross-channel coherence features:** relative drop `A_i` per GCR channel, ratios, slope of `log A_i` vs `log P_i` (≈ −γ), correlation between channels in the window. FD: all drop; SEP: channels **increase**, much more at low energy; noise: uncorrelated.
-2. **Combine channels to reduce noise** (probably the most useful): weighted sum / multichannel matched filter of the GCR channels (ch8 + heavy-ion + ELECTRONS / CUSTOM 4–5 / DD if available). Different detector heads → largely independent counts → less Poisson noise. Exclude SEP periods.
+2. **Combine channels to reduce noise** (probably the most useful): weighted sum / multichannel matched filter of the GCR channels (ch8 + HEAVY_IONS bin 2 + ELECTRONS / DD from the PSA files). Different detector heads → largely independent counts → less Poisson noise. Check: variance/mean of the summed counts ≈ 1 (≫ 1 means the same particles are counted twice). Exclude SEP periods.
 3. **Synthetic data:** scale the drop in each channel as P_i^−γ, γ random in [0.4, 1.2].
 4. *(Optional, later)* physics penalty in the loss if the detected energy dependence is unphysical.
 
 **Caveats:** little rigidity leverage inside RADEM (GCR channels have thresholds ~40–70 MeV, effective rigidity dominated by the GCR spectrum peaking at hundreds of MeV → small differences between channels). Bins 3–7 in C2 (< 78 MeV) count few GCR: SEP channels, noisy for FDs. Config 1: all channels contaminated by electrons. Cross-channel features must be computed **per configuration**. **First check:** on 2–3 clear FDs in Config 2, measure the drop in each GCR channel.
 
-**Status (13/11):** points 1–3 are on hold until we get the heavy-ion channel(s) (§1.3): with the
-current CSV, the other proton channels count almost no GCR in Config 2 (§2.3).
+**Status (17/11):** the PSA `sc` files with all channels are available for 01/12/2024 → 31/12/2025 (§3)
+→ points 1–3 can start, after the checks of §5. First check: on the clear FDs of 2025 (06/01, 02/06, 23/10)
+measure the drop in each candidate channel, and how much each channel rises during the SEPs of 06/01 and
+23/10 (§3): a GCR channel little affected by SEPs (possibly HEAVY_IONS bin 2) would show the FD onset
+while ch8 is contaminated.
 
 ---
 
@@ -162,14 +186,16 @@ current CSV, the other proton channels count almost no GCR in Config 2 (§2.3).
 
 | File | Content | Notes |
 |---|---|---|
-| `RADEM_data.csv` (92 MB) | Minute raw counts, proton ch1–ch8, **16/04/2023 → 31/03/2026** | 1.32 M rows; missing minutes = missing rows; header with theoretical energies. **No heavy-ion / electron channels.** Before 2024-07-04 12:00 many values are **non-integer** (tutors' correction, brief "Data-quality warning"); from then on all integer. Too many rows for Excel (limit 1,048,576). |
+| `RADEM_data.csv` (92 MB) | Minute raw counts, proton ch1–ch8, **16/04/2023 → 31/03/2026** | 1.32 M rows; missing minutes = missing rows; header with theoretical energies. **No heavy-ion / electron channels** (they are in the PSA files, below). Before 2024-07-04 12:00 many values are **non-integer** (tutors' correction, brief "Data-quality warning"); from then on all integer. Too many rows for Excel (limit 1,048,576). |
+| PSA raw science `radem_raw_sc_YYYYMMDD` (CDF + `.lblx` label), in `data/raw/psa/` | One file per day, 1440 records (60 s): PROTONS (8), ELECTRONS (8), HEAVY_IONS (2), DD (31), CUSTOM (12), `CONFIGURATION_ID`, `INTEGRATION_TIME`. Retrieved for **01/12/2024 → 31/12/2025** (~0.48 MB/day) | Missing days 29–31/10 and from 23/12/2025 = the known gaps. Folders by mission phase: `cruise`, `payload_checkout` (31/03 → 06/04/2025, instrument tests: check configuration and mode), `planetary_flybys/venus_flyby` (24/08 → 06/09/2025) → in the PSA search do not filter by target ("SOLAR WIND"). Times a few seconds after the minute → round. Fill value 4294967295. |
+| PSA raw housekeeping `radem_raw_hk_YYYYMMDD` | Instrument status per minute: `RADEM_MODE` (15 normal, 10 calibration, 5 safe), detector heads ON/OFF, system errors, voltages, temperatures. Same period (~0.3 MB/day) | Only for the quality mask (§5 step 3). |
 | `Juice_impacts_2024…csv` | 25 NASA predictions (Nov–Dec 2024) | `;` separator, `dd/mm/yyyy HH:MM`. ⚠️ Times are 1 h later than in Adel's table and in the raw tutor lists (e.g. 12:34 vs 11:34Z) → use those times |
-| `Juice_impacts_2025…xlsx` | NASA predictions 2025 (main list) | needs `openpyxl` |
+| `Juice_impacts_2025…xlsx` | NASA predictions 2025 (main list): 245 CMEs, 201 distinct predicted times (distinct times: 129 Glancing Blow, 40 Impact, 32 Minor Impact) | needs `openpyxl`. ⚠️ The row of activity `2025-08-14T19:15:00-CME-001` has the date `0205-08-17T10:00Z` → must be `2025-08-17T10:00Z` (today it is silently dropped). |
 | `Juice_impacts_2026…csv` | 115 NASA predictions 2026, **only 21 before the end of the RADEM data** (31/03/2026) | `,` separator, ISO + `Z` |
 | `raw_lists_tutors/` | older/raw versions of the NASA lists (2020–2026) | for reference |
 | `matching_date_collection_html_links_correctedv3.xlsx` | Adel's table, 273 predictions → **5 Yes, 26 Maybe, 190 No, 52 Unevaluated**; html plot name. ⚠️ `FB date`, `Timelag`, `comment` are filled **only for the example row** (24/03/2024): no observed FD dates or lags for the other events. "Yes" also requires the simulated CME density to "look good" (brief) → partly based on the NASA simulation. | impact types: 178 Glancing Blow, 61 Impact, 34 Minor Impact |
 | `html_matching_adel/*.html` (1.2 GB) | Adel's interactive plots per predicted date (157 referenced in the table): ch1–ch2 per minute around the prediction; ch8 daily and hourly sums over ±14 days with the baseline (mean of the previous 14 days without peaks); daily % deviation for the 14 days after. The data are embedded in the files. | for visual comparison. ⚠️ Daily sums are not corrected for missing minutes: the partial last day and data gaps show up as fake dips (gap = 0 → −100%). Before 2024-07-04 12:00 they use the offset-corrected data (negative counts), **not** our CSV → numbers differ; in Config 2 they match our CSV. |
-| `possible forbush_noJuno.xlsx` | Backward catalogue: ~25 candidate FDs (Nov 2024 → 2025) with **certainty** (2 high, ~9 medium, 14 low), strength (20 "<10%", 3 ">10%"), comments ("with SEP", "1 day delay", "repeat"), CME parameters | our best "expert labels" |
+| `possible forbush_noJuno.xlsx` | Backward catalogue: ~25 candidate FDs (Nov 2024 → 2025) with **certainty** (2 high, ~9 medium, 14 low), strength (20 "<10%", 3 ">10%"), comments ("with SEP", "1 day delay", "repeat"), CME parameters | our best "expert labels". ⚠️ Every row is tied to a NASA prediction (`activity_id`) → not independent of NASA (selection bias): test use only. |
 | `MLproject-JUICE-RADEM-9-Nov-2026.pptx`, `RADEM_CME_Student_Project_Brief 1.docx` | slides of the call, project brief | |
 | `Articoli/` | Cane 2000, FD classification, CME arrival forecasting, RADEM EAICD, RADEM article | |
 
@@ -188,27 +214,45 @@ current CSV, the other proton channels count almost no GCR in Config 2 (§2.3).
   Mask ±1 day around both dates (only needed for the C1 extension, §1.4).
 - 24/03/2024 event: x_rel ≈ +10% on 23–24/03 (precursor / SEP contamination of ch8), then ≈ −7% on 25–26/03 → consistent with the tutors' comment "increase before but clear decrease afterwards". (Config 1 → outside the main scope, §1.4.)
 
+**2025 numbers (17/11, first look on `RADEM_data.csv`, crude methods)**
+- Hourly coverage **96.4%**; gaps 28/10 → 01/11 and 23/12/2025 → 13/01/2026. ch8 median 381 counts/h;
+  monthly mean 364–414 counts/h (no level jumps).
+- **SEP** (hourly ch1 > 5× its 14-day median, ±12 h): **10% of the hours**. The std of the 24 h-smoothed
+  ch8 x_rel is 16%, its robust (MAD) value 2.9% → SEP tails dominate: use medians and mask SEPs.
+- SEPs of 06/01 and 23/10/2025, hourly peak / quiet level: ch1 ×729 and ×597, ch3 ×603 and ×102,
+  ch5 ×67 and ×23, ch7 ×4 and ×3, **ch8 ×6.2 and ×1.8**. ch8 in 6 h means: +239%, then an FD of about −15%
+  (January); +18…+69% for ~1.5 days, then about −15% (October).
+- **Crude test around the NASA predictions** (median x_rel in the 48 h after minus the 48 h before `t_pred`,
+  SEP masked, against 3,000 random times): Impact −0.7% (n = 23, p ≈ 0.10), Minor Impact −0.2%, Glancing
+  Blow −0.1% → **no significant mean drop with ch8 alone**. 17 of the 40 distinct Impact predictions are
+  unusable (SEP or gap in the window).
+- Tutors' 5 "Yes" events: minimum of the 24 h-smoothed x_rel **19–63 h after `t_pred`** (searched in
+  [t_pred − 1 d, t_pred + 3 d]), depth 3.5–14%.
+- ±24 h windows around all 2025 predictions cover **58% of the year** → the null rate (§6.4) is essential.
+- B1 with −3% on the 24 h-smoothed x_rel: 15% of the 2025 hours are below the threshold → too many false alarms.
+
 ---
 
 ## 4. Data difficulties
 1. **Poisson noise** (see numbers above): relative noise 1/√N. Time resolution is a trade-off between noise and precision on the onset.
-2. **Configuration changes** (C1→C2 in two steps, 2024-07-04 12:00 and 09/07/2024; C3/C4 in 2026 to be verified, §1.4): sharp level jumps without physical origin.
+2. **Configuration changes** (C1→C2 in two steps, 2024-07-04 12:00 and 09/07/2024; third configuration 04/08/2024, proton bin 3 only; further changes in 2026, §2.3): sharp level jumps without physical origin.
 3. **Gaps and calibration periods** to exclude (CAVEATS in the readme, Annex A).
-4. **SEP:** strong peaks, often right before the FD (particles accelerated by the shock of the same CME): they hide the onset and bias the baseline. They also contaminate ch8 (it is integral).
+4. **SEP:** strong peaks, often right before the FD (particles accelerated by the shock of the same CME): they hide the onset and bias the baseline. They also contaminate ch8 (it is integral). In 2025: 10% of the hours, ch8 up to +239% (6 h mean), 17 of the 40 Impact predictions unusable with ch8 alone (§3).
 5. **Slow variations:** solar cycle, JUICE's distance from the Sun (flybys!), recurrent 27-day decreases (CIR) with a shape similar to an FD.
 6. **Scarce and imprecise labels:** NASA list = predictions, not observations (error of many hours; a predicted impact does not guarantee an FD). Rare events → strong class imbalance.
 7. **Overlapping events:** several CMEs predicted within a few days (same predicted time for several activity_id) → one FD may correspond to several predictions, and recoveries overlap.
 8. **Two versions of the pre-July-2024 data:** our CSV and the data in Adel's plots were corrected differently before 2024-07-04 12:00 (Adel's have negative counts, ours non-integer ones) → results before that date cannot be compared one-to-one. Not an issue in the main scope (§1.4).
+9. **Quirks of the input files:** a date typo in the NASA 2025 list (`0205-…`), `:Zone.Identifier` side files from Windows copies (the NASA loader reads them as data), PSA times not on the minute (see `data/README.md`).
 
 ---
 
 ## 5. Preprocessing pipeline
 Implemented in `src/radem_fd/preprocessing.py`, run by `scripts/01_preprocess.py`. Parameters in `config/default.yaml`.
 
-1. **Load & clean:** parse UTC times, sort, drop duplicate timestamps, rename `ch1..ch8`.
+1. **Load & clean:** parse UTC times, sort, drop duplicate timestamps, rename `ch1..ch8`. PSA files: round `TIME_UTC` to the minute, fill value 4294967295 → NaN; check that every CDF is readable (a failed download can leave an error page saved as `.cdf`).
 2. **Regular minute grid:** missing minutes → **NaN, never 0** (a 0 would look like a huge decrease). Adel's daily sums do not do this (gaps and partial days give fake dips, §3): one of our improvements over B0 (§7).
-3. **Exclusions:** calibration/test/switch-off periods → NaN. Also mask ±1 day around each configuration change (TODO). Configuration masks are only needed for the C1 extension (§1.4); in the main scope only the gaps matter.
-4. **Configuration id** per timestamp (C1, C2, C3, C4). Never compute anything (baseline, normalisation, features) across a configuration change.
+3. **Exclusions:** calibration/test/switch-off periods → NaN. With the PSA housekeeping: `RADEM_MODE` ≠ 15 (normal), a detector head OFF or system errors → NaN for the affected channels (a head switched off looks like a −100% FD). Also mask ±1 day around each configuration change (to do). Configuration masks are only needed for the extensions (§1.4); in the main scope only the gaps and the quality mask matter.
+4. **Configuration id** per timestamp: from `CONFIGURATION_ID` in the PSA files (the table in `config/default.yaml` only as fallback). Never compute anything (baseline, normalisation, features) across a configuration change.
 5. **Resampling by SUMMING counts** (not averaging rates) over 1 h (storage), 6 h and 1 day (detection). Keep `n_valid` minutes per bin; bins with coverage < 80% → NaN; rate = counts / n_valid; error = √counts / n_valid.
 6. **Configuration normalisation:** divide each configuration by its median over a quiet period (multiplicative, since an FD is a relative effect). Tutors used an additive shift: compare both quickly, keep the simplest that removes the jump. The detrending of step 8 removes the jump anyway if the baseline is computed per configuration. → Not needed in the main scope (one configuration); kept for the C1 extension.
 7. **SEP flag:** robust z-score (rolling median + MAD) on ch1/ch2 > 5σ (cf. Fig. 36 of the RADEM article). Use it (a) to exclude points from the baseline, (b) as a feature, (c) to mark "undeterminable" predictions. TODO: also use the ch1/ch8 ratio (an SEP raises low energies much more). ⚠️ In Config 2, ch2 is zero in most minutes and ch1 in about half → per-minute median and MAD are 0 and the z-score is undefined: compute the flag on **hourly sums of ch1** (or ch1+ch2).
@@ -216,11 +260,16 @@ Implemented in `src/radem_fd/preprocessing.py`, run by `scripts/01_preprocess.py
    - Median: robust to SEP peaks. **Causal** (past only): a centred window would include the FD itself and its 1–2-week recovery → baseline pulled down → depth underestimated.
    - Removes the slow trend (solar cycle, distance) and configuration jumps.
    - Watch out: if a previous FD is still recovering, the baseline is too low (overlapping events) → flag events closer than ~10 days.
+   - `min_periods` of the rolling median = a fixed fraction of the window (e.g. 50% of 336 h), not dependent on the length of the loaded series (the current code uses `len(s)//1000` → results change with the loaded period: to fix).
 9. **Poisson z-score:** `z = (C − B·n)/√(B·n)` → significance independent of the resolution and of the count level (C1 vs C2).
 10. **Optional:** Anscombe `2√(C + 3/8)` (Poisson → ~Gaussian, constant variance), useful as input to the CNN. Smoothing (moving average / Savitzky-Golay) **only for visualisation and threshold baselines**: it smears the sharp onset.
-11. **Combined GCR channel** when we have the heavy-ion channel(s): sum of counts of channels with coherent FD response (check first, §2.4).
+11. **Combined GCR channel** from the PSA channels (ch8, HEAVY_IONS bin 2, ELECTRONS, DD; dead/shadowed bins excluded, no CUSTOM bins on top of their components): sum of counts of channels with coherent FD response (check first, §2.4); variance/mean of the sum ≈ 1.
 
-**Sanity checks to do:** reproduce Adel's 3-panel plots (ch1–2 / ch8 / % deviation) for 2–3 events **in Config 2** (e.g. 02/06/2025 and the "Yes" events): there the daily sums must match Adel's numbers. This checks that we read the data correctly; it is not a target, and we do not try to reproduce Adel's numbers before July 2024 (different data version, §4). Compare with AMDA quick-looks; distribution of x_rel in quiet periods should be ≈ Gaussian with σ ≈ 1/√N (slightly larger on daily sums, §3).
+**Sanity checks to do:**
+- PSA files: PROTONS of the PSA = ch1–ch8 of the CSV (also tells whether the CSV is UTC); `CONFIGURATION_ID`
+  constant over 01/12/2024 → 31/12/2025 (look at the `payload_checkout` days); the missing days match the
+  gaps of the CSV.
+- Reproduce Adel's 3-panel plots (ch1–2 / ch8 / % deviation) for 2–3 events **of 2025** (e.g. 02/06/2025 and the "Yes" events): there the daily sums must match Adel's numbers. This checks that we read the data correctly; it is not a target, and we do not try to reproduce Adel's numbers before July 2024 (different data version, §4). Compare with AMDA quick-looks; distribution of x_rel in quiet periods should be ≈ Gaussian with σ ≈ 1/√N (slightly larger on daily sums, §3).
 
 ---
 
@@ -230,7 +279,7 @@ Implemented in `src/radem_fd/preprocessing.py`, run by `scripts/01_preprocess.py
 | Source | What it really is | Use |
 |---|---|---|
 | NASA predictions | **Hypotheses**, not labels: time error ~13 h MAE / 15–20 h std, many false alarms (most Glancing Blows produce nothing visible), possible missed CMEs | **Only in the final validation step.** Never to train the detector. |
-| Tutors' matches (5 Yes, 26 Maybe, 190 No) + backward catalogue (2 high, ~9 medium) | Few, noisy expert labels, only around predicted dates. "Yes" is partly based on the NASA simulated density (brief) → **not ground truth**; "No" is a visual judgement on noisy data → **not a sure negative** | **Test set** (never training), compared with our own labels *after* we label (§6.3) |
+| Tutors' matches (5 Yes, 26 Maybe, 190 No) + backward catalogue (2 high, ~9 medium) | Few, noisy expert labels, only around predicted dates. "Yes" is partly based on the NASA simulated density (brief) → **not ground truth**; "No" is a visual judgement on noisy data → **not a sure negative**. The backward catalogue only lists candidates tied to a NASA prediction → selection bias | **Test set** (never training), compared with our own labels *after* we label (§6.3) |
 | Physics of the FD shape (§2) | Prior knowledge | **Synthetic labels** (injection) |
 
 ### 6.2 Principle: detection must be independent of NASA
@@ -283,12 +332,13 @@ NASA predictions ─────────────────────
 *Optional extensions (only if time):* self-training (add high-confidence real detections as pseudo-labels and retrain); PU-learning using NASA *Impact* as unlabeled-positive mix — **only as an ablation**, clearly declaring the circularity.
 
 ### 6.4 Matching with NASA (final stage)
-- For each prediction `t_pred`: look for detected FD onsets in `[t_pred − Δ, t_pred + Δ]`, **Δ = 24 h (main), 12 h (sensitivity)** (tutor's email, §1.2); also report the lag distribution with a wide window (e.g. ±3 days) to see a systematic bias of NASA.
+- For each prediction `t_pred`: look for detected FD onsets in `[t_pred − Δ, t_pred + Δ]`, **Δ = 24 h (main), 12 h (sensitivity)** (tutor's email, §1.2); also report the lag distribution with a wide window (e.g. ±3 days) to see a systematic bias of NASA. The tutors' "Yes" events have their minimum 19–63 h after `t_pred` (§3) → match on the **onset**, not on the minimum.
 - **List all candidates in the window** (onset, lag, score), not only the closest one: the brief asks that multiple detections around a CME time are at least identified. Mark the prediction **ambiguous** if there is more than one.
 - Status: **confirmed** (FD found), **not observed** (good data, no FD above the detection limit), **undeterminable** (gap, SEP contamination, ongoing recovery of a previous FD). "Not observed" means "no FD deeper than our detection limit" (~4% on daily sums, §3), not "no CME".
-- **Groups of predictions:** several CMEs predicted within a few hours → match the group to one FD; do not count it as several hits.
+- **Groups of predictions:** several CMEs predicted within a few hours → match the group to one FD; do not count it as several hits. In 2025: 201 distinct predicted times in ~57 groups (48 h linkage). The matching must be **many-to-one** (one FD can confirm all predictions of a group); the current `evaluation.match_events` is one-to-one and has no `undeterminable` status (to fix).
+- **Null rate:** ±24 h windows around all 2025 predictions cover 58% of the year → the confirmed fraction means nothing without the rate obtained at random times.
 - **Graded validation (better than yes/no):** for each prediction take the max detector score in the window → probability-like confidence, with a null distribution from random windows without predictions.
-- **Superposed epoch analysis (cheap and robust, good for the report):** average x_rel aligned on `t_pred`, separately for *Impact* and *Minor+Glancing*, with a null from random times. Shows the mean FD profile and the mean lag even if single events are buried in noise.
+- **Superposed epoch analysis (cheap and robust, good for the report):** **median** x_rel with SEPs masked (the mean is dominated by SEP peaks, §3), aligned on `t_pred`, separately for *Impact* and *Minor+Glancing*, with a null from random times. Shows the mean FD profile and the mean lag even if single events are buried in noise.
 - **Onset refinement (secondary goal):** around each candidate, fit the parametric profile (onset, depth, fall time, τ) to the **hourly counts** with a Poisson likelihood → onset ± uncertainty (profile likelihood or bootstrap). Lag = onset − t_pred.
   *Optional (later):* fit the local background (level + linear slope) together with the profile, instead of taking it from the rolling median of §5 step 8. Useful when the GCR level drifts (e.g. Jul → Nov 2024) or a previous FD is still recovering.
 - Detections without any prediction: CIR (27-day recurrence, no SEP) or CMEs not modelled by NASA → interesting for the report.
@@ -301,22 +351,23 @@ Ladder from simple to complex; each step must be compared to the previous one wi
 | ID | Method | Training | Notes |
 |---|---|---|---|
 | **B0** | The tutors' method applied to our data: daily sums of ch8, baseline (mean of the previous 14 days without peaks), % deviation, threshold. Two versions: **B0-literal** (as Adel: missing minutes count as 0) and **B0-gaps** (missing minutes = NaN, rate = counts / valid minutes) → shows how much of the gain comes only from handling gaps | none | the "standard baseline" to beat; it does not need to match Adel's numbers before July 2024 (§4) |
-| **B1** | Threshold on smoothed x_rel / z-score with min duration, multi-channel coherence, SEP mask | none | implemented (`detection.threshold_detector`); first run 11/11: ~50 candidates at −3%, 24 h smoothing; multi-channel coherence only once we get other GCR channels (§2.4) |
+| **B1** | Threshold on smoothed x_rel / z-score with min duration, multi-channel coherence, SEP mask | none | implemented (`detection.threshold_detector`); first run 11/11: ~50 candidates at −3%, 24 h smoothing. On 2025 the −3% threshold is crossed in 15% of the hours → calibrate it at a fixed false-alarm rate; the centred 24 h smoothing moves the onset up to ~12 h earlier → refine on hourly data. Multi-channel coherence with the PSA channels (§2.4) |
 | **B2** | **Template matching / matched filter** with the FD profile, then Poisson fit | none (template from physics) | probably the strongest classical method: integrates the signal over days → sensitive to ~1–2% depths |
 | **M1** | Gradient boosting (HistGradientBoosting / LightGBM) or Random Forest on window features | synthetic | interpretable (feature importance) |
 | **M2** | 1D CNN on multi-channel windows (Anscombe/z-score input), output P(onset in window) (+ onset regression) | synthetic | needs many labels → synthetic makes it possible |
 | *opt.* | change-point (ruptures PELT), Isolation Forest, autoencoder, matrix profile (stumpy) | none | only if time, as extra comparisons |
 
 **Recommended main approach:** B2 + M1/M2 trained on synthetic injections, evaluated on the real
-gold set and on NASA matching; B0/B1 as baselines. With ch8 only (Config 2) the gain of M1/M2 over B2
-is not guaranteed: B2 vs M1/M2 is the key comparison of the report.
+gold set and on NASA matching; B0/B1 as baselines. With ch8 only the gain of M1/M2 over B2
+is not guaranteed: B2 vs M1/M2 is the key comparison of the report. The largest expected gain in
+sensitivity comes from combining the PSA GCR channels (§2.4), whatever the model.
 
 ### 7.1 Sliding windows
 - Hourly series; window = 3 days before + 4 days after the anchor (~168 points); stride 1–3 h.
 - Label (synthetic): positive if the true onset is within ±6 h of the anchor. Hourly noise is ~5%, so the onset of small FDs cannot be resolved to ±6 h: report the onset error as a function of depth (§8).
 - Inference on the whole series → score time series → peak picking with non-maximum suppression (min distance ~2 days) → candidate list.
 - Offline analysis: using the "future" (the recovery after the onset) is allowed and helpful.
-- Channels: ch8 (or combined GCR), ch1–2 (SEP), heavy-ion; plus masks (gap, SEP flag, configuration).
+- Channels: ch8 or the combined GCR channel, ch1–2 (SEP), HEAVY_IONS bin 2; plus masks (gap, SEP flag, housekeeping quality, configuration).
 
 ### 7.2 Window features (M1)
 Depth of the main drop; fall slope; time to minimum; recovery slope / fitted τ; template-fit
@@ -362,7 +413,7 @@ from the Sun; configuration id. Library for automatic features: `tsfresh` (optio
 
 ## 10. Working conventions
 - **Git:** `main` always working; one branch per task (`gaia/preprocessing`, …); pull before starting; small commits with clear messages.
-- **Never commit data** (`.gitignore` already does it). Paths only via `config/local.yaml`.
+- **Never commit data** (`.gitignore` already does it). Data in `data/raw/` with the layout of `data/README.md` (default paths), or your own paths via `config/local.yaml`.
 - **Notebooks** for exploration (`NN_topic_initials.ipynb`), **reusable code in `src/`**; `nbstripout` to avoid committing outputs.
 - Figures for the report → `report/figures/` (committed); everything else in `results/` (regenerable).
 - At the end of each work session: **one entry in LOGBOOK.md** (what, results, where to restart).
