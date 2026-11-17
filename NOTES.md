@@ -158,7 +158,8 @@ up in two steps: at **2024-07-04 12:00** (end of the tutors' offset correction, 
   - ELECTRONS 1–8: all bins contaminated by protons >~45–70 MeV (bin 1 also by ~7.8 MeV protons).
   - DD 1–31: electrons >0.3–0.5 MeV, all bins contaminated by protons >~40–50 MeV. Bins 8, 9, 16–19,
     25–28 are masked/shadowed by the spacecraft → exclude.
-  - HEAVY_IONS: bin 1 unresponsive since launch; **bin 2** = ions 30.9–90 MeV/n and >100 MeV/n.
+  - HEAVY_IONS: bin 1 unresponsive since launch; **bin 2** = ions 30.9–90 MeV/n and >100 MeV/n. Bin 2
+    is the most SEP-sensitive channel of RADEM (§2.5).
   - CUSTOM 4–5 (>70 MeV). CUSTOM bins are combinations of other bins → never add them to the channels
     they already contain (double counting). "CUSTOM 7 = sum of all PROTONS" does not hold in 2025: cu7 is
     zero in 98% of the minutes.
@@ -178,7 +179,7 @@ up in two steps: at **2024-07-04 12:00** (end of the tutors' offset correction, 
 ### 2.4 Rigidity dependence — how to use it
 A real FD lowers **all** GCR-dominated channels **together**, deeper at lower rigidity.
 1. **Cross-channel coherence features:** relative drop `A_i` per GCR channel, ratios, slope of `log A_i` vs `log P_i` (≈ −γ), correlation between channels in the window. FD: all drop; SEP: channels **increase**, much more at low energy; noise: uncorrelated.
-2. **Combine channels to reduce noise** (probably the most useful): weighted sum / multichannel matched filter of the GCR channels (ch8 + HEAVY_IONS bin 2 + ELECTRONS / DD from the PSA files). Different detector heads → largely independent counts → less Poisson noise. Check: variance/mean of the summed counts ≈ 1 (≫ 1 means the same particles are counted twice). Exclude SEP periods.
+2. **Combine channels to reduce noise** (probably the most useful): weighted sum / multichannel matched filter of the GCR channels (ch8 + ELECTRONS / DD from the PSA files; HEAVY_IONS bin 2 only outside SEPs, §2.5). Different detector heads → largely independent counts → less Poisson noise. Check: variance/mean of the summed counts ≈ 1 (≫ 1 means the same particles are counted twice). Exclude SEP periods.
 3. **Synthetic data:** scale the drop in each channel as P_i^−γ, γ random in [0.4, 1.2].
 4. *(Optional, later)* physics penalty in the loss if the detected energy dependence is unphysical.
 
@@ -186,10 +187,58 @@ A real FD lowers **all** GCR-dominated channels **together**, deeper at lower ri
 
 **Status:** the PSA files provide all channels for 01/12/2024 → 22/12/2025 (§3, §5);
 `scripts/01_preprocess_psa.py` gives baseline, x_rel and z for all candidate channels → points 1–3 can
-start. First check: the variance/mean of the candidate sums, then on the clear FDs of 2025 (06/01, 02/06, 23/10)
-measure the drop in each candidate channel, and how much each channel rises during the SEPs of 06/01 and
-23/10 (§3): a GCR channel little affected by SEPs (possibly HEAVY_IONS bin 2) would show the FD onset
-while ch8 is contaminated.
+start. On the two strongest FDs of 2025 (06–07/01, 24–28/10), ch8, ELECTRONS 2–8 and CUSTOM 5 drop
+together, the DD sensors less and later (§2.5) → candidates for the combined channel. No channel is free of SEPs: HEAVY_IONS bin 2, expected
+to be little affected, is in fact the most contaminated (§2.5). Next check: variance/mean of the candidate
+sums (point 2), then the drop per channel on the other clear FDs (e.g. 02/06/2025).
+
+### 2.5 Solar energetic particles (SEP) — what they are and how they affect FD detection
+**What they are.** Protons (mostly), electrons and ions from the Sun, accelerated to MeV – hundreds of MeV
+by flares and by the **shock in front of fast CMEs**. They reach JUICE within minutes to hours (higher
+energies first) and last hours to days. Not to be confused with the GCR: those come from outside the Solar
+System, have much higher energies and an almost constant flux. An FD is a *decrease* of the GCR; an SEP is
+an *increase* of solar particles.
+
+**Why they come with FDs.** Often the cause is the same CME: its shock accelerates the SEPs, which arrive
+first (all channels rise); then the CME passes JUICE and shields the GCR (the GCR channels drop). An SEP
+a few hours before the drop is therefore a **CME signature** (Cane 2000, §2.2): useful as a feature, not
+only a nuisance.
+
+**How they look in the data.** The SEP spectrum is steep: the low-energy channels rise enormously, the
+high-energy ones less, but still a lot. In the two strongest events of 2025 (PSA hourly table):
+
+| | ch1 (~6–9 MeV), peak | hi2, peak | main SEP day, daily mean x_rel | FD days, daily mean x_rel |
+|---|---|---|---|---|
+| January (SEP 04–05/01, FD 06–07/01) | ×1525 | ×31 | ch8 +58%, e2–e8 +17…+44%, DD +74…+132% (mean of the 20 sensors +97%), hi2 +248% (+2099% on 05/01) | ch8 −8…−9%, e2–e8 −5…−10%, cu5 −8…−9%; DD mean −3…−7% |
+| October (SEP 22–23/10, FD 24–28/10) | ×561 | ×12 | ch8 +49%, e2–e8 +23…+50%, DD +78…+126% (mean +96%), hi2 +410% | ch8 −8…−12%, e2–e8 −6…−15%, cu5 −8…−15%; DD mean −2…−11% |
+
+Peaks = 3 h means relative to the median of the quiet hours of 2025; ranges = over the channels of the
+group and the days of the event. Main points:
+- **No channel is free of SEPs.** ch8, the electron and the DD channels all rise strongly during the SEP
+  (they also count protons above ~40–70 MeV, §2.3). **HEAVY_IONS bin 2 is the most contaminated channel**
+  (×12–31) and stays above its baseline during the FD (SEP tail): it is a good SEP indicator, not a GCR
+  channel during SEPs.
+- **During the FD, ch8, ELECTRONS 2–8 and CUSTOM 5 drop together**, by similar amounts (−5…−15%) → they
+  see the GCR and can be combined (§2.4). The DD sensors (mean of the 20) drop less and later (−2…−11%):
+  their SEP tail lasts longer, since they also count electrons above 0.3 MeV; single DD sensors are noisy
+  (2.5–4% per day).
+- ch1 stays high for days after the SEP peak (in October still ×3–15 on 24–27/10), while the GCR channels
+  are already in the FD and no longer contaminated.
+- In 2025 the current SEP flag (§5 step 7) is on in 9.9% of the hours.
+
+**Effects on FD detection.**
+1. The SEP hides the FD onset, which is what the lag with NASA needs (§6.4).
+2. SEP hours in the baseline would raise it and create fake drops afterwards → they are excluded from the
+   causal baseline (§5 step 8).
+3. The decay of an SEP can look like a decrease.
+4. **The current flag is too broad.** Based on ch1, it covers whole FD days: 24 h/day on 05–07/01 and
+   22–26/10, i.e. most of the two strongest FDs of 2025, while ch8 and the electron channels are already
+   in the FD. It is fine to exclude hours from the baseline (removing the FD hours from the baseline
+   is even desirable), but **it must not be used to declare predictions undeterminable**: we would lose the
+   best FDs of 2025.
+5. **To do: redefine the SEP flag for contamination**, e.g. flag only the hours in which the GCR channels
+   (ch8, electrons) are above their baseline, or use HEAVY_IONS bin 2 or the ch1/ch8 ratio; keep the
+   ch1 flag as "SEP context" feature.
 
 ---
 
@@ -249,7 +298,7 @@ while ch8 is contaminated.
 1. **Poisson noise** (see numbers above): relative noise 1/√N. Time resolution is a trade-off between noise and precision on the onset.
 2. **Configuration changes** (C1→C2 in two steps, 2024-07-04 12:00 and 09/07/2024; third configuration 04/08/2024, proton bin 3 only; further changes in 2026, §2.3): sharp level jumps without physical origin.
 3. **Gaps and calibration periods** to exclude (CAVEATS in the readme, Annex A).
-4. **SEP:** strong peaks, often right before the FD (particles accelerated by the shock of the same CME): they hide the onset and bias the baseline. They also contaminate ch8 (it is integral). In 2025: 10% of the hours, ch8 up to +239% (6 h mean), 17 of the 40 Impact predictions unusable with ch8 alone (§3).
+4. **SEP:** strong peaks, often right before the FD (particles accelerated by the shock of the same CME): they hide the onset and bias the baseline. They also contaminate ch8 (it is integral). In 2025: 10% of the hours, ch8 up to +239% (6 h mean), 17 of the 40 Impact predictions unusable with ch8 alone (§3). All PSA channels are contaminated, HEAVY_IONS bin 2 the most; the current flag also covers the FDs that follow the SEP (details §2.5).
 5. **Slow variations:** solar cycle, JUICE's distance from the Sun (flybys!), recurrent 27-day decreases (CIR) with a shape similar to an FD.
 6. **Scarce and imprecise labels:** NASA list = predictions, not observations (error of many hours; a predicted impact does not guarantee an FD). Rare events → strong class imbalance.
 7. **Overlapping events:** several CMEs predicted within a few days (same predicted time for several activity_id) → one FD may correspond to several predictions, and recoveries overlap.
@@ -267,7 +316,7 @@ Implemented in `src/radem_fd/preprocessing.py`, run by `scripts/01_preprocess.py
 4. **Configuration id** per timestamp: from `CONFIGURATION_ID` in the PSA files (the table in `config/default.yaml` only as fallback); in the main scope it is 2 everywhere (§3). Never compute anything (baseline, normalisation, features) across a configuration change.
 5. **Resampling by SUMMING counts** (not averaging rates) over 1 h (storage), 6 h and 1 day (detection). Keep `n_valid` minutes per bin; bins with coverage < 80% → NaN; rate = counts / n_valid; error = √counts / n_valid.
 6. **Configuration normalisation:** divide each configuration by its median over a quiet period (multiplicative, since an FD is a relative effect). Tutors used an additive shift: compare both quickly, keep the simplest that removes the jump. The detrending of step 8 removes the jump anyway if the baseline is computed per configuration. → Not needed in the main scope (one configuration); kept for the C1 extension.
-7. **SEP flag:** robust z-score (rolling median + MAD) on ch1/ch2 > 5σ (cf. Fig. 36 of the RADEM article). Use it (a) to exclude points from the baseline, (b) as a feature, (c) to mark "undeterminable" predictions. TODO: also use the ch1/ch8 ratio (an SEP raises low energies much more). ⚠️ In Config 2, ch2 is zero in most minutes and ch1 in about half → per-minute median and MAD are 0 and the z-score is undefined: compute the flag on **hourly sums of ch1** (or ch1+ch2).
+7. **SEP flag:** robust z-score (rolling median + MAD) on ch1/ch2 > 5σ (cf. Fig. 36 of the RADEM article). Use it (a) to exclude points from the baseline, (b) as a feature, (c) to mark "undeterminable" predictions. TODO: also use the ch1/ch8 ratio (an SEP raises low energies much more). ⚠️ In Config 2, ch2 is zero in most minutes and ch1 in about half → per-minute median and MAD are 0 and the z-score is undefined: compute the flag on **hourly sums of ch1** (or ch1+ch2). ⚠️ As defined, the flag covers whole FD days, because ch1 stays high for days after the SEP peak (§2.5): use it for (a) and (b) only; for (c) it must first be redefined as contamination of the GCR channels.
 8. **Baseline & detrending (key step):** `B(t)` = rolling **median** of the **previous** 14 days (try 7–27), excluding SEP-flagged points, computed within each configuration. `x_rel = C/B − 1`.
    - Median: robust to SEP peaks. **Causal** (past only): a centred window would include the FD itself and its 1–2-week recovery → baseline pulled down → depth underestimated.
    - Removes the slow trend (solar cycle, distance) and configuration jumps.
@@ -347,7 +396,7 @@ NASA predictions ─────────────────────
 ### 6.4 Matching with NASA (final stage)
 - For each prediction `t_pred`: look for detected FD onsets in `[t_pred − Δ, t_pred + Δ]`, **Δ = 24 h (main), 12 h (sensitivity)** (tutor's email, §1.2); also report the lag distribution with a wide window (e.g. ±3 days) to see a systematic bias of NASA. The tutors' "Yes" events have their minimum 19–63 h after `t_pred` (§3) → match on the **onset**, not on the minimum.
 - **List all candidates in the window** (onset, lag, score), not only the closest one: the brief asks that multiple detections around a CME time are at least identified. Mark the prediction **ambiguous** if there is more than one.
-- Status: **confirmed** (FD found), **not observed** (good data, no FD above the detection limit), **undeterminable** (gap, SEP contamination, ongoing recovery of a previous FD). "Not observed" means "no FD deeper than our detection limit" (~4% on daily sums, §3), not "no CME".
+- Status: **confirmed** (FD found), **not observed** (good data, no FD above the detection limit), **undeterminable** (gap, SEP contamination of the GCR channels — not simply the ch1 SEP flag, §2.5 —, ongoing recovery of a previous FD). "Not observed" means "no FD deeper than our detection limit" (~4% on daily sums, §3), not "no CME".
 - **Groups of predictions:** several CMEs predicted within a few hours → match the group to one FD; do not count it as several hits. In 2025: 201 distinct predicted times in ~57 groups (48 h linkage). The matching must be **many-to-one** (one FD can confirm all predictions of a group); the current `evaluation.match_events` is one-to-one and has no `undeterminable` status (to fix).
 - **Null rate:** ±24 h windows around all 2025 predictions cover 58% of the year → the confirmed fraction means nothing without the rate obtained at random times.
 - **Graded validation (better than yes/no):** for each prediction take the max detector score in the window → probability-like confidence, with a null distribution from random windows without predictions.
