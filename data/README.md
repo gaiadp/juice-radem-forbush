@@ -50,8 +50,6 @@ data/
 - `Juice_impacts_2025...xlsx`: Excel, ISO dates with `Z`. *To do:* the row of activity
   `2025-08-14T19:15:00-CME-001` has the date `0205-08-17T10:00Z` → `2025-08-17T10:00Z` (today it is
   silently dropped).
-- Files copied from Windows come with `*:Zone.Identifier` side files: delete them
-  (`find data -name '*:Zone.Identifier' -delete`). *To do:* the NASA loader currently reads them as data.
 - PSA CDF files (read by `io.load_radem_psa` with `cdflib`; `scripts/00_psa_to_interim.py` builds the
   minute table): one file per day and type, 1440 records;
   `TIME_UTC` a few seconds after the minute (round to the minute); fill value 4294967295; version
