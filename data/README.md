@@ -13,6 +13,8 @@ data/
 │   ├── nasa/Juice_impacts_*.csv|xlsx # NASA (CCMC/DONKI, WSA-ENLIL) predicted CME arrivals at JUICE
 │   ├── psa/                          # ESA PSA raw RADEM files (sc + hk CDF), one folder per download script:
 │   │                                 #   PSA_<date>_<time>/juice_radem/data_raw/<phase>/{sc,hk}/YYYYMM/*.cdf
+│   │                                 #   several PSA_* folders are fine: do not merge them (the loader
+│   │                                 #   searches data/raw/psa/ recursively)
 │   └── tutors/                       # tutors' previous work (Adel): matching table + FD catalogue
 ├── interim/                          # cleaned / resampled series (.pkl), produced by scripts/
 └── processed/                        # windows, features, synthetic datasets
@@ -30,6 +32,11 @@ data/
   - The page generates a download script (bash + wget, max 500 products per script): leave out the
     browse products (png previews) to stay under the limit. Save the script in `data/raw/psa/` and run it
     there with `bash <script>.sh`. Size: ~0.48 MB/day (`sc`) + ~0.3 MB/day (`hk`).
+  - Each script creates its own `PSA_<date>_<time>/` folder: keep them as they are. The few files they
+    share (readme, bundle label, collection lists) are identical.
+  - After the download, check: every CDF readable, no empty files, no errors in the wget output (if a
+    download fails, wget can save an error page under the target name). Expected for this period: 384 `sc`
+    and 385 `hk` files; the data stop on 22/12/2025.
 - **NASA predictions**: lists of predicted CME impacts at JUICE from CCMC DONKI
   (https://kauai.ccmc.gsfc.nasa.gov/DONKI/), shared by the tutors.
 - **Tutors' previous analysis**: `matching_date_collection_html_links_correctedv3.xlsx`
@@ -48,6 +55,7 @@ data/
   `TIME_UTC` a few seconds after the minute (round to the minute); fill value 4294967295; version
   `__1_0` or `__1_1` (one per day); phase folders `cruise`, `payload_checkout`,
   `planetary_flybys/venus_flyby`. HEAVY_IONS bin 1 is dead; DD bins 8, 9, 16–19, 25–28 are shadowed
-  (see NOTES.md §2.3).
+  (see NOTES.md §2.3). Missing days 29–31/10/2025 (`hk` has 29/10) and from 23/12/2025; partial days
+  28/10, 01/11 and 22/12/2025. A few minutes of safe mode in Nov–Dec 2025 (see NOTES.md §3).
 - `RADEM_data.csv`: header uses the *theoretical* energy ranges (e.g. "ch8:>125 MeV"),
   which are **not** the real ones (see NOTES.md §2.3). Missing minutes are missing rows.

@@ -55,10 +55,10 @@ Contents
       channels (PROTONS 8, ELECTRONS 8, HEAVY_IONS 2, DD 31, CUSTOM 12) and the configuration id per
       minute (§2.3, §3). HEAVY_IONS bin 1 is unresponsive since launch → the usable heavy-ion channel is
       bin 2. Still to ask: which channels the tutors recommend to combine.
-- [ ] Configuration changes: the PSA readme lists a third configuration on **04/08/2024** (small change of
-      proton bin 3 only) and nothing after; a PSA file of 12/10/2026 has `CONFIGURATION_ID = 4`. To check:
-      `CONFIGURATION_ID` over 2025 in the PSA files; ask which id is which configuration, and whether ch8
-      changed in 2025.
+- [x] **Configuration in 2025 (checked 17/11):** `CONFIGURATION_ID` = 2 in all PSA files from 01/12/2024 to
+      22/12/2025 → a single configuration in the main scope. The third configuration of the PSA readme
+      (04/08/2024, small change of proton bin 3 only) keeps id 2. Still to ask, only for the extensions: a
+      PSA file of 12/10/2026 has `CONFIGURATION_ID = 4`; which id is which configuration?
 - [ ] Are the timestamps of the CSV UTC? The PSA files have `TIME_UTC`: comparing the PSA PROTONS with
       ch1–ch8 of the CSV answers this. Are missing minutes real gaps (they are missing rows in the CSV)?
 - [ ] Can we use the tutors' table (Yes/Maybe/No) and the backward catalogue as test labels? What does "Unevaluated" mean?
@@ -75,8 +75,8 @@ Contents
     201 distinct predicted times). They include all 5 "Yes" and 22 of the 26 "Maybe" of the tutors' table.
   - Gaps in 2025: 28/10 → 01/11 and from 23/12 (until 13/01/2026) → the predictions of late December
     are *undeterminable*.
-  - One configuration for ch8 over the whole period, to confirm with `CONFIGURATION_ID` (§1.3): the third
-    configuration (04/08/2024) only changes proton bin 3, and the monthly mean of ch8 in 2025 is stable
+  - One configuration over the whole period: `CONFIGURATION_ID` = 2 in all PSA files (checked 17/11, §3);
+    the 04/08/2024 change only concerns proton bin 3, and the monthly mean of ch8 in 2025 is stable
     (364–414 counts/h, no jumps).
 - **Possible later extensions, only if the 2025 pipeline is finished** (decision at the call of 7 Dec):
   1. **Rest of Config 2:** Jul–Nov 2024 (no NASA predictions; extra quiet data for the synthetic injection)
@@ -130,7 +130,8 @@ on the configuration. **ch8 is NOT ">125 MeV".**
 
 Periods (Annex A): **Config 1** 30/08/2023 → 09/07/2024 (interruptions: switch-off 04–06/03/2024,
 test 30/04/2024, calibration 20–27/05/2024); **Config 2** from 09/07/2024. The PSA readme adds a third
-configuration on **04/08/2024** (small reconfiguration of proton bin 3 only; ch8 not affected). EAICD v1.0
+configuration on **04/08/2024** (small reconfiguration of proton bin 3 only; ch8 not affected; `CONFIGURATION_ID`
+stays 2). EAICD v1.0
 (July 2025) does not cover 2026; a PSA file of 12/10/2026 has `CONFIGURATION_ID = 4` → further changes in
 2026 (outside the main scope, §1.4). In `RADEM_data.csv` the C1→C2 change shows
 up in two steps: at **2024-07-04 12:00** (end of the tutors' offset correction, ch8 jumps to
@@ -173,8 +174,8 @@ A real FD lowers **all** GCR-dominated channels **together**, deeper at lower ri
 
 **Caveats:** little rigidity leverage inside RADEM (GCR channels have thresholds ~40–70 MeV, effective rigidity dominated by the GCR spectrum peaking at hundreds of MeV → small differences between channels). Bins 3–7 in C2 (< 78 MeV) count few GCR: SEP channels, noisy for FDs. Config 1: all channels contaminated by electrons. Cross-channel features must be computed **per configuration**. **First check:** on 2–3 clear FDs in Config 2, measure the drop in each GCR channel.
 
-**Status (17/11):** the PSA `sc` files with all channels are available for 01/12/2024 → 31/12/2025 (§3)
-→ points 1–3 can start, after the checks of §5. First check: on the clear FDs of 2025 (06/01, 02/06, 23/10)
+**Status (17/11):** the PSA `sc` files with all channels are available and checked for 01/12/2024 → 22/12/2025
+(§3) → points 1–3 can start once the PSA PROTONS are compared with the CSV (§5 sanity checks). First check: on the clear FDs of 2025 (06/01, 02/06, 23/10)
 measure the drop in each candidate channel, and how much each channel rises during the SEPs of 06/01 and
 23/10 (§3): a GCR channel little affected by SEPs (possibly HEAVY_IONS bin 2) would show the FD onset
 while ch8 is contaminated.
@@ -187,8 +188,8 @@ while ch8 is contaminated.
 | File | Content | Notes |
 |---|---|---|
 | `RADEM_data.csv` (92 MB) | Minute raw counts, proton ch1–ch8, **16/04/2023 → 31/03/2026** | 1.32 M rows; missing minutes = missing rows; header with theoretical energies. **No heavy-ion / electron channels** (they are in the PSA files, below). Before 2024-07-04 12:00 many values are **non-integer** (tutors' correction, brief "Data-quality warning"); from then on all integer. Too many rows for Excel (limit 1,048,576). |
-| PSA raw science `radem_raw_sc_YYYYMMDD` (CDF + `.lblx` label), in `data/raw/psa/` | One file per day, 1440 records (60 s): PROTONS (8), ELECTRONS (8), HEAVY_IONS (2), DD (31), CUSTOM (12), `CONFIGURATION_ID`, `INTEGRATION_TIME`. Retrieved for **01/12/2024 → 31/12/2025** (~0.48 MB/day) | Missing days 29–31/10 and from 23/12/2025 = the known gaps. Folders by mission phase: `cruise`, `payload_checkout` (31/03 → 06/04/2025, instrument tests: check configuration and mode), `planetary_flybys/venus_flyby` (24/08 → 06/09/2025) → in the PSA search do not filter by target ("SOLAR WIND"). Times a few seconds after the minute → round. Fill value 4294967295. |
-| PSA raw housekeeping `radem_raw_hk_YYYYMMDD` | Instrument status per minute: `RADEM_MODE` (15 normal, 10 calibration, 5 safe), detector heads ON/OFF, system errors, voltages, temperatures. Same period (~0.3 MB/day) | Only for the quality mask (§5 step 3). |
+| PSA raw science `radem_raw_sc_YYYYMMDD` (CDF + `.lblx` label), in `data/raw/psa/` | One file per day, 1440 records (60 s): PROTONS (8), ELECTRONS (8), HEAVY_IONS (2), DD (31), CUSTOM (12), `CONFIGURATION_ID`, `INTEGRATION_TIME`. Retrieved for **01/12/2024 → 22/12/2025** (the data stop there, gap until 13/01/2026; ~0.48 MB/day) | **Checked 17/11:** 384 days, all CDFs readable; missing 29–31/10 and from 23/12/2025 = the known gaps; partial days 28/10, 01/11, 22/12; `CONFIGURATION_ID` = 2 and `INTEGRATION_TIME` = 60 s on all days; no fill values in PROTONS. Folders by mission phase: `cruise`, `payload_checkout` (31/03 → 06/04/2025, instrument tests: configuration 2 and normal mode on all those days), `planetary_flybys/venus_flyby` (24/08 → 06/09/2025) → in the PSA search do not filter by target ("SOLAR WIND"). Times a few seconds after the minute → round. Fill value 4294967295. |
+| PSA raw housekeeping `radem_raw_hk_YYYYMMDD` | Instrument status per minute: `RADEM_MODE` (15 normal, 10 calibration, 5 safe), detector heads ON/OFF, system errors, voltages, temperatures. 385 days, 01/12/2024 → 22/12/2025 (~0.3 MB/day) | Only for the quality mask (§5 step 3). **Checked 17/11:** all readable; `RADEM_MODE` = 15 (normal) everywhere except **safe mode (5) with detector heads off for 4–10 min on 01/11, 27/11, 02/12 and 03/12/2025** → mask these minutes. |
 | `Juice_impacts_2024…csv` | 25 NASA predictions (Nov–Dec 2024) | `;` separator, `dd/mm/yyyy HH:MM`. ⚠️ Times are 1 h later than in Adel's table and in the raw tutor lists (e.g. 12:34 vs 11:34Z) → use those times |
 | `Juice_impacts_2025…xlsx` | NASA predictions 2025 (main list): 245 CMEs, 201 distinct predicted times (distinct times: 129 Glancing Blow, 40 Impact, 32 Minor Impact) | needs `openpyxl`. ⚠️ The row of activity `2025-08-14T19:15:00-CME-001` has the date `0205-08-17T10:00Z` → must be `2025-08-17T10:00Z` (today it is silently dropped). |
 | `Juice_impacts_2026…csv` | 115 NASA predictions 2026, **only 21 before the end of the RADEM data** (31/03/2026) | `,` separator, ISO + `Z` |
@@ -251,8 +252,8 @@ Implemented in `src/radem_fd/preprocessing.py`, run by `scripts/01_preprocess.py
 
 1. **Load & clean:** parse UTC times, sort, drop duplicate timestamps, rename `ch1..ch8`. PSA files: round `TIME_UTC` to the minute, fill value 4294967295 → NaN; check that every CDF is readable (a failed download can leave an error page saved as `.cdf`).
 2. **Regular minute grid:** missing minutes → **NaN, never 0** (a 0 would look like a huge decrease). Adel's daily sums do not do this (gaps and partial days give fake dips, §3): one of our improvements over B0 (§7).
-3. **Exclusions:** calibration/test/switch-off periods → NaN. With the PSA housekeeping: `RADEM_MODE` ≠ 15 (normal), a detector head OFF or system errors → NaN for the affected channels (a head switched off looks like a −100% FD). Also mask ±1 day around each configuration change (to do). Configuration masks are only needed for the extensions (§1.4); in the main scope only the gaps and the quality mask matter.
-4. **Configuration id** per timestamp: from `CONFIGURATION_ID` in the PSA files (the table in `config/default.yaml` only as fallback). Never compute anything (baseline, normalisation, features) across a configuration change.
+3. **Exclusions:** calibration/test/switch-off periods → NaN. With the PSA housekeeping: `RADEM_MODE` ≠ 15 (normal), a detector head OFF or system errors → NaN for the affected channels (a head switched off looks like a −100% FD); in 2025 this concerns 4–10 min of safe mode on 01/11, 27/11, 02/12 and 03/12 (§3). Also mask ±1 day around each configuration change (to do). Configuration masks are only needed for the extensions (§1.4); in the main scope only the gaps and the quality mask matter.
+4. **Configuration id** per timestamp: from `CONFIGURATION_ID` in the PSA files (the table in `config/default.yaml` only as fallback); in the main scope it is 2 everywhere (§3). Never compute anything (baseline, normalisation, features) across a configuration change.
 5. **Resampling by SUMMING counts** (not averaging rates) over 1 h (storage), 6 h and 1 day (detection). Keep `n_valid` minutes per bin; bins with coverage < 80% → NaN; rate = counts / n_valid; error = √counts / n_valid.
 6. **Configuration normalisation:** divide each configuration by its median over a quiet period (multiplicative, since an FD is a relative effect). Tutors used an additive shift: compare both quickly, keep the simplest that removes the jump. The detrending of step 8 removes the jump anyway if the baseline is computed per configuration. → Not needed in the main scope (one configuration); kept for the C1 extension.
 7. **SEP flag:** robust z-score (rolling median + MAD) on ch1/ch2 > 5σ (cf. Fig. 36 of the RADEM article). Use it (a) to exclude points from the baseline, (b) as a feature, (c) to mark "undeterminable" predictions. TODO: also use the ch1/ch8 ratio (an SEP raises low energies much more). ⚠️ In Config 2, ch2 is zero in most minutes and ch1 in about half → per-minute median and MAD are 0 and the z-score is undefined: compute the flag on **hourly sums of ch1** (or ch1+ch2).
@@ -266,9 +267,9 @@ Implemented in `src/radem_fd/preprocessing.py`, run by `scripts/01_preprocess.py
 11. **Combined GCR channel** from the PSA channels (ch8, HEAVY_IONS bin 2, ELECTRONS, DD; dead/shadowed bins excluded, no CUSTOM bins on top of their components): sum of counts of channels with coherent FD response (check first, §2.4); variance/mean of the sum ≈ 1.
 
 **Sanity checks to do:**
-- PSA files: PROTONS of the PSA = ch1–ch8 of the CSV (also tells whether the CSV is UTC); `CONFIGURATION_ID`
-  constant over 01/12/2024 → 31/12/2025 (look at the `payload_checkout` days); the missing days match the
-  gaps of the CSV.
+- PSA files: done 17/11 → all 769 CDFs readable, no empty files, no download errors; `CONFIGURATION_ID` = 2
+  constant over 01/12/2024 → 22/12/2025 (also on the `payload_checkout` days); the missing days match the
+  gaps of the CSV. **Still to do:** PROTONS of the PSA = ch1–ch8 of the CSV (also tells whether the CSV is UTC).
 - Reproduce Adel's 3-panel plots (ch1–2 / ch8 / % deviation) for 2–3 events **of 2025** (e.g. 02/06/2025 and the "Yes" events): there the daily sums must match Adel's numbers. This checks that we read the data correctly; it is not a target, and we do not try to reproduce Adel's numbers before July 2024 (different data version, §4). Compare with AMDA quick-looks; distribution of x_rel in quiet periods should be ≈ Gaussian with σ ≈ 1/√N (slightly larger on daily sums, §3).
 
 ---
