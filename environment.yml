@@ -1,0 +1,25 @@
+# Conda environment for the project (alternative to requirements.txt).
+# Versions = latest stable releases on conda-forge as of 2026-11-17.
+# Python 3.14: newest version for which pytorch 2.14.1 has builds (no py3.15 yet).
+# pytorch: conda picks the CUDA build if an NVIDIA GPU is detected, the CPU build otherwise.
+name: radem-fd
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.14.10
+  # Core
+  - numpy=2.5.5
+  - pandas=3.1.1
+  - scipy=1.18.1
+  - matplotlib=3.11.2
+  - pyyaml=6.0.3
+  - openpyxl=3.1.5        # read the NASA / tutors .xlsx files
+  # ML
+  - scikit-learn=1.9.1
+  - pytorch=2.14.1        # 1D-CNN (see NOTES.md §7)
+  # Dev
+  - jupyter=1.1.1
+  - ipykernel=7.4.0
+  - pytest=9.2.0
+  - nbstripout=0.9.1      # strips notebook outputs before commit (see README)
