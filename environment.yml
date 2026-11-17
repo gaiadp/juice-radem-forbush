@@ -1,4 +1,5 @@
 # Conda environment for the project (alternative to requirements.txt).
+# PROVISIONAL: package list still to be reviewed (see README, Setup).
 # Versions = latest stable releases on conda-forge as of 2026-11-17.
 # Python 3.14: newest version for which pytorch 2.14.1 has builds (no py3.15 yet).
 # pytorch: conda picks the CUDA build if an NVIDIA GPU is detected, the CPU build otherwise.

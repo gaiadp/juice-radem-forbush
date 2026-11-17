@@ -36,12 +36,35 @@ times predicted by NASA (CCMC/DONKI, WSA-ENLIL+Cone) at JUICE.
 
 ## Setup
 
+> **Note:** the package lists (`requirements.txt`, `environment.yml`) are **provisional** and still
+> to be reviewed (which optional libraries we keep, PyTorch for the 1D-CNN, version pins).
+
+Two options, both run from the repository root.
+
+**Option A: pip + venv**
+
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate    |  macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+```
+
+**Option B: conda** with [`environment.yml`](environment.yml) (conda-forge only, exact versions pinned).
+It also includes PyTorch (still commented out in `requirements.txt`): conda installs the CUDA build
+if it finds an NVIDIA GPU, the CPU build otherwise.
+
+```bash
+conda env create -f environment.yml
+conda activate radem-fd
+python -m ipykernel install --user --name radem-fd --display-name "Python (radem-fd)"   # Jupyter kernel
+# after changes to environment.yml: conda env update -f environment.yml --prune
+```
+
+**Then, in both cases:**
+
+```bash
 nbstripout --install          # strip notebook outputs at commit time
-cp config/local.example.yaml config/local.yaml   # then edit the paths
+cp config/local.example.yaml config/local.yaml   # ONLY if your data are not in data/raw/; then edit the paths
 ```
 
 ## Data
@@ -67,5 +90,5 @@ pytest -q
 
 ## External libraries / data
 
-numpy, pandas, scipy, matplotlib, scikit-learn (see `requirements.txt`).
+numpy, pandas, scipy, matplotlib, scikit-learn (see `requirements.txt` / `environment.yml`, provisional).
 RADEM data: ESA PSA. CME predictions: NASA CCMC DONKI.
