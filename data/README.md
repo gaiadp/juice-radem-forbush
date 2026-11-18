@@ -62,3 +62,97 @@ data/
   which are **not** the real ones (see NOTES.md §2.3). Missing minutes are missing rows. Times are UTC.
   On **14/10/2025 00:00 → 19:15 all channels are doubled** with respect to the PSA files: for 2025 use
   the PSA files.
+
+## Interim files (`data/interim/`): column reference
+
+Both files are generated from `data/raw/psa/` and are regenerated identically from the raw files, so
+they are never committed:
+
+```bash
+python scripts/00_psa_to_interim.py   # -> data/interim/radem_psa_minutes.parquet
+python scripts/01_preprocess_psa.py   # -> data/interim/radem_psa_hourly.parquet
+```
+
+Period: `config/default.yaml` → `period`, from `warmup_start` (01/12/2024) to `end` (31/12/2025); the data
+stop on 22/12/2025 15:33. Read them with pandas (needs `pyarrow`); `columns=` loads only what you need:
+
+```python
+import pandas as pd
+m = pd.read_parquet("data/interim/radem_psa_minutes.parquet")
+h = pd.read_parquet("data/interim/radem_psa_hourly.parquet", columns=["ch8_rate", "ch8_xrel", "sep_flag"])
+```
+
+`scripts/00_psa_to_interim.py` also writes two small tables: `results/tables/psa_channel_levels.csv`
+(per channel: median counts per complete day, Poisson noise per day in %, fraction of zero minutes) and
+`results/tables/psa_vs_csv_shifts.csv` (agreement of the PSA PROTONS with ch1–ch8 of `RADEM_data.csv`
+for several time shifts).
+
+### Common conventions
+- **Index:** timezone-aware UTC timestamps (`datetime64[us, UTC]`): start of the minute / of the hour.
+- **Counts** are stored as `float64` so that missing values can be `NaN`; the values are integers ≥ 0.
+- **Channel names:** the prefix is the PSA variable, i.e. the detector head (energies: NOTES.md §2.3).
+
+| Prefix | PSA variable | Columns | Detector head | Notes (Config 2) |
+|---|---|---|---|---|
+| `ch` | PROTONS, bins 1–8 | `ch1`–`ch8` | PIDH (proton & heavy-ion head) | same channels as ch1–ch8 of `RADEM_data.csv`. `ch1` (5.7–8.9 & >70 MeV) is the SEP channel; `ch8` (protons >56 MeV, integral) counts GCR; ch2–ch7 are zero most of the time |
+| `e` | ELECTRONS, bins 1–8 | `e1`–`e8` | EDH (electron head) | electrons above thresholds; all bins also count protons >~45–70 MeV, i.e. GCR (`e2`–`e8`: 10,700–14,400 counts/day each) |
+| `hi` | HEAVY_IONS, bin 2 | `hi2` | PIDH | ions 30.9–90 and >100 MeV/n; the most SEP-sensitive channel (NOTES.md §2.5). Bin 1 is dead and not loaded |
+| `dd` | DD (directional) sensors | 20 columns: `dd1`–`dd7`, `dd10`–`dd15`, `dd20`–`dd24`, `dd29`–`dd31` | DDH (directional head) | electrons >0.3–0.5 MeV, also protons >~40–50 MeV. Sensors 8, 9, 16–19, 25–28 (shadowed by the spacecraft) are not loaded |
+| `cu` | CUSTOM, bins 1–12 | `cu1`–`cu12` | EDH + PIDH | combinations of other bins: never add them to the channels they contain. `cu7` and `cu10` are almost always 0 |
+
+### `radem_psa_minutes.parquet` — one row per science record
+551,249 rows × 62 columns (01/12/2024 00:00 → 22/12/2025 15:33). Index `time`: minute of the record
+(PSA `TIME_UTC`, a few seconds after the minute, floored to the minute).
+- Only minutes with a record are present: **missing minutes are missing rows**, not NaN
+  (`preprocessing.to_minute_grid` builds the regular grid).
+- The counts are the raw counts of the 60 s record, unchanged. When two records fall in the same minute
+  (clock jitter, 1 case), the first one is kept.
+
+| Column(s) | Type | Meaning |
+|---|---|---|
+| `ch1` … `cu12` (50) | float | counts in the 60 s record (channel table above); NaN = PSA fill value (none in this period) |
+| `config_id` | float | `CONFIGURATION_ID` of the record (2 everywhere in this period) |
+| `integration_s` | float | integration time in seconds (60 everywhere) |
+| `phase` | category | mission-phase folder of the file: `cruise`, `payload_checkout` (31/03 → 06/04/2025), `venus_flyby` (24/08 → 06/09/2025) |
+| `radem_mode` | float | housekeeping: 15 = normal, 10 = calibration, 5 = safe |
+| `pidh_on`, `edh_on`, `ddh_on` | float | detector head ON (1) or OFF (0) |
+| `pidh_asic_status`, `edh_asic_status`, `ddh_asic_status` | float | ASIC scrubbing-error flag of each head (bit 0; 0 = no error) |
+| `sw_errors` | float | bit field: bits 0/1 SRAM/MRAM correctable error, bits 2/3 SRAM/MRAM uncorrectable error, bits 4/5 EDH/PIDH access error. Bit 0 is set on normal days: not a quality flag |
+| `param_errors` | float | bit field of parameters out of limits: temperatures (bits 0–3), bias (bits 4–6, 14), supply voltages (bits 7–13, 15, 29, 30) |
+
+The housekeeping columns (`radem_mode` … `param_errors`) are NaN where no housekeeping record exists for
+that minute (38 minutes).
+
+### `radem_psa_hourly.parquet` — regular hourly grid
+9,280 rows × 258 columns (01/12/2024 00:00 → 22/12/2025 15:00). Index (unnamed): start of the hour.
+**Every hour of the period is present**; hours without enough data are NaN.
+
+How it is built (`scripts/01_preprocess_psa.py`, NOTES.md §5):
+1. **Quality mask**, per detector head: minutes with `radem_mode` ≠ 15, with the head of the group OFF or
+   with `integration_s` ≠ 60 are removed for that group. In this period it removes nothing (the safe-mode
+   minutes have no science record).
+2. **Regular minute grid.** For each group, a minute is valid when all channels of the group are present.
+3. **Hourly sums** of the counts of the valid minutes: `<c>_counts` is exactly the sum of the minute
+   counts, nothing else is changed.
+4. An hour is kept only if ≥ 80% of its minutes are valid (`preprocessing.min_coverage`: ≥ 48 of 60),
+   otherwise its counts and rates are NaN. The coverage is computed on the minutes of the grid, so the
+   last, partial hour (22/12/2025 15:00, 34 minutes) is kept.
+5. Derived columns (SEP flag, baseline, x_rel, z) are added next to the counts.
+
+| Column(s) | Type | Meaning |
+|---|---|---|
+| `<c>_counts` (50) | float | sum of the counts of the valid minutes of the hour |
+| `<c>_rate` (50) | float | counts per minute = `<c>_counts / n_valid_<group>`. Use the rate, not the counts, to compare hours: an hour with 57 valid minutes has fewer counts |
+| `<c>_rate_err` (50) | float | Poisson error of the rate = √counts / n_valid |
+| `n_valid_ch`, `n_valid_e`, `n_valid_hi`, `n_valid_dd`, `n_valid_cu` | int | valid minutes in the hour for that group (0–60) |
+| `config_id` | float | highest `config_id` in the hour (NaN = no data) |
+| `phase` | category | mission phase of the first record of the hour |
+| `in_scope` | bool | True from 01/01/2025 (main scope, NOTES.md §1.4); December 2024 is only the warm-up of the baseline |
+| `sep_flag` | bool | True when the hourly rate of `ch1` or `ch2` is more than 5 robust σ (1.4826 × MAD) above its rolling 14-day median. ⚠️ It also covers whole FD days after strong SEPs: fine to exclude hours from the baseline, not to declare predictions undeterminable (NOTES.md §2.5) |
+| `<c>_baseline` (33) | float | causal baseline in counts per minute: median of `<c>_rate` over the **previous** 14 days, SEP hours excluded, never across a `config_id` change, at least 168 valid hours (50% of the window); values ≤ 0 → NaN |
+| `<c>_xrel` (33) | float | relative deviation `rate / baseline − 1` (−0.10 = 10% below the baseline) |
+| `<c>_z` (33) | float | Poisson z-score `(counts − baseline · n_valid) / √(baseline · n_valid)` |
+
+`_baseline`, `_xrel` and `_z` exist only for the 33 candidate GCR channels (`config/default.yaml` →
+`psa.gcr_candidates`): `ch8`, `hi2`, `e1`–`e8`, the 20 DD sensors, `cu4`, `cu5`. They are NaN until
+08/12/2024 01:00 (the baseline needs 168 valid hours) and in the gaps.
