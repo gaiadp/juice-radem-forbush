@@ -22,17 +22,20 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [ ] A — EDA: gaps, configurations, count levels, noise vs resolution (§3, §4)
 - [x] A — Preprocessing for 2025, PSA version (`scripts/01_preprocess_psa.py`): gaps, quality mask, SEP flag on hourly ch1–ch2, fixed `min_periods` of the baseline, all candidate channels (§1.4, §5)
 - [x] A — PSA loader + checks (`scripts/00_psa_to_interim.py`): `CONFIGURATION_ID`, PSA PROTONS = CSV ch1–ch8 (except a corrupted day in the CSV), counts per channel (§2.3, §3, §5)
-- [ ] A — **Priority:** choose the GCR channels to combine: variance/mean of the sums, drop on the clear FDs and rise during the SEPs of 2025 (§2.3, §2.4)
+- [x] A — **Priority:** choose the GCR channels to combine (`scripts/03_channel_selection.py`, Gaia 18/11): **ch8 + ELECTRONS 2–7**, hourly noise 5.1% → 1.9%; hi2 only as SEP feature; e8/cu4/cu5 anomalous from 02/11/2025 (§2.3, §2.4)
 - [ ] B — Load the 2025 NASA list + tutors' tables: fix the `0205` date typo, groups of predictions (§3, §6.4)
 - [ ] B — Reproduce Adel's plots on 2–3 events of 2025 (e.g. 02/06/2025 and the "Yes" events): daily sums must match (§5 sanity checks)
 - [ ] C — Synthetic injector: check it on quiet periods (§6.3)
-- [ ] Questions for the call (§1.3): which PSA channels to combine, configuration ids in 2025, UTC timestamps of the CSV
+- [ ] Questions for the call (§1.3): our channel choice (ch8 + e2–e7, hi2 not usable as GCR channel: show `chsel_*` figures), the e8/cu4/cu5 anomaly from 02/11/2025, configuration ids in 2025, UTC timestamps of the CSV
 
 ### Phase 2 · 23 Nov → call Mon 30 Nov — baselines and evaluation framework
 - [ ] B — Gold set: labelling protocol + independent labelling + consensus, blind (RADEM data only, before running models; compare with Adel afterwards) (§6.3)
 - [ ] B — Evaluation code: event metrics; NASA matching many-to-one on groups, with `undeterminable` status and null rate from random times; superposed epoch analysis with medians and SEPs masked (§6.4, §8)
+- [ ] A — Add the combined channel (`psa.gcr_combined`) to `scripts/01_preprocess_psa.py`: summed counts, baseline, x_rel, z (§5 step 11)
+- [ ] A — Port `scripts/02_baseline_detection.py` to the PSA hourly table (it still reads the old CSV pickle)
 - [ ] A — Baselines B0 (literal + gaps handled) and B1 (threshold at a fixed false-alarm rate); multi-channel coherence with the PSA channels (§7)
 - [ ] C — Template matching + Poisson fit B2, onset refinement (§6.4, §7)
+- [ ] C — Injector on the 7 channels of the combined channel with the same f(t) (§6.3)
 - [ ] C — Synthetic dataset v1 + hard negatives (time-block splits, ±14 d buffer around gold-set events), detection-limit curve for B1/B2 (§6.3)
 - [ ] For the call: first baseline results vs gold set and NASA
 

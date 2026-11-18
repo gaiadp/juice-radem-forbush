@@ -16,6 +16,33 @@ Template (copy it):
 
 ---
 
+## 2026-11-18 — Gaia — choice of the GCR channels (track A priority)
+**Done:** new `scripts/03_channel_selection.py` (+ config block `channel_selection`, `psa.gcr_combined`):
+data quality, counting noise, tracking of ch8, SEP response, FD response per group on 4 reference FDs of 2025
+(Jan, Feb, Jun, Oct), minute-level correlations (shared counts), greedy forward selection. Tables
+`results/tables/chsel_*.csv`, figures for the report `report/figures/chsel_*.{pdf,png}` (versioned). Updated NOTES §1.2, §2.3, §2.4, §5 step 11, §6.3, §7.1 and PLAN.
+**Results:**
+- Combined GCR channel = **ch8 + ELECTRONS 2–7** (~85,000 counts/day): hourly counting noise 5.1% → 1.9%,
+  6 h noise 2.3% → 0.9%; FD depths on the reference FDs unchanged; var/mean of the summed minute counts 1.28.
+- Daily scatter of ch8 on quiet days = 2.6% (Poisson 1.0%): real GCR variability dominates at daily scale and
+  is not reduced by combining (2.6% → 2.2%) → the gain is at hourly/6 h resolution; detection must use the shape.
+- hi2 (tutors' suggestion): SEP response ×27 ch8, FD 0.6× and ~3 days late → SEP feature only. e1: SEP ×8.
+  DD: SEP ×1.5–2.6, FD a bit later; the clean DD sensors pass but add < 2% each → left out for now.
+- ⚠️ e8 and cu5 (from 02/11/2025 01:32) and cu4 (from 02/12) count ~10⁷ per minute until 22/12 → excluded.
+- `scripts/02_baseline_detection.py` could not be rerun: `radem_hourly.pkl` was written by a newer pandas
+  (string dtype) → regenerate it, or better port the script to the PSA table (PLAN phase 2).
+**Problems / doubts:** cause of the e8/cu anomaly (tutors); the 4 reference FDs are future gold-set events
+(used only as a loose coherence check → state it in the report).
+**Next:** add the combined channel to `01_preprocess_psa.py`; injector on the 7 channels (track C); show the
+`chsel_*` figures at the call of 23 Nov.
+**AI usage:** Claude: wrote `03_channel_selection.py` and the figures, ran it on the 2025 PSA data, updated
+NOTES/PLAN/LOGBOOK.
+**Later (same day):** figures improved (LaTeX-style labels, y axis linear up to +20% and log above so the
+SEP peaks stay in the frame, legends outside the plots, group separators in the correlation matrix) and
+saved directly in `report/figures/` (new config key `paths.report_figures_dir`); old copies moved to
+`results/figures/_to_delete/` (can be deleted). NOTES §2.4: one paragraph per figure (what it shows, what we
+conclude); NOTES §1.3: question to the tutors on the e8/cu4/cu5 count anomaly.
+
 ## 2026-11-17 — Paolo — NOTES/PLAN update after the PSA download
 **Done:** following the download of the PSA raw RADEM files (`sc` + `hk`, 01/12/2024 → 31/12/2025, `data/raw/psa/`), updated NOTES (§1.2–1.4 scope and open questions, §2.3–2.4 channels, §3 inventory and 2025 numbers, §4–§7, §10), PLAN (scope, phases 1–3, extensions), README (Python version, data) and `data/README.md` (PSA layout, how to get the files, quirks). First look at the 2025 data on `RADEM_data.csv`. Branch `paolo-test`.
 **Results:**

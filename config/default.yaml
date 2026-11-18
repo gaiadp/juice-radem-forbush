@@ -13,6 +13,7 @@ paths:
   interim_dir: data/interim
   processed_dir: data/processed
   figures_dir: results/figures
+  report_figures_dir: report/figures              # figures used in the report (versioned)
   tables_dir: results/tables
   models_dir: models
 
@@ -55,6 +56,8 @@ psa:
                    "dd1", "dd2", "dd3", "dd4", "dd5", "dd6", "dd7", "dd10", "dd11", "dd12",
                    "dd13", "dd14", "dd15", "dd20", "dd21", "dd22", "dd23", "dd24", "dd29", "dd30", "dd31",
                    "cu4", "cu5"]
+  # Chosen combined GCR channel (scripts/03_channel_selection.py, NOTES §2.4, 18/11): sum of counts.
+  gcr_combined: ["ch8", "e2", "e3", "e4", "e5", "e6", "e7"]
   compare_shifts_min: [-120, -60, -3, -2, -1, 0, 1, 2, 3, 60, 120]   # PSA vs CSV time shifts tested
 
 synthetic:
@@ -66,3 +69,23 @@ synthetic:
 
 evaluation:
   tolerances_h: [6, 12, 24]    # matching windows (tutors: start 6 h, then up to 24 h)
+
+# Channel selection (scripts/03_channel_selection.py, NOTES §2.4).
+channel_selection:
+  # Clear FDs of 2025: used ONLY as a coherence check of the FD response (they will be in the gold
+  # set -> never used to optimise the selection). Oct ends on 28/10 (data gap 28/10 -> 01/11).
+  reference_fds:
+    - {name: "Jan", start: "2025-01-05", end: "2025-01-14"}
+    - {name: "Feb", start: "2025-02-25", end: "2025-03-06"}
+    - {name: "Jun", start: "2025-06-02", end: "2025-06-14"}
+    - {name: "Oct", start: "2025-10-22", end: "2025-10-28"}
+  min_hours_per_day: 20        # valid hours needed for a daily value
+  spike_factor: 20             # minute counts > spike_factor x median + 50 = instrument spike
+  spike_frac_max: 0.001        # max fraction of spiky minutes in 2025
+  noise_ratio_max: 1.5         # observed / Poisson HOURLY counting noise (high-frequency part)
+  tracking_ratio_max: 1.5      # std of daily (x_i - x_ch8) / Poisson expectation, quiet days
+  corr_max: 0.2                # max |corr| of minute residuals with an already selected channel
+  sep_ratio_max: 2.0           # 95th pct of x_rel in SEP hours, relative to ch8
+  fd_ratio_min: 0.5            # FD depth of the channel's group relative to ch8 (median of reference FDs)
+  fd_lag_max_h: 12             # |lag| of the group's FD half-depth time relative to ch8
+  greedy_min_gain: 0.02        # stop when adding a channel reduces the hourly counting noise by < 2%

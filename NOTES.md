@@ -40,7 +40,7 @@ Contents
 | Topic | Decision |
 |---|---|
 | Raw counts vs fluxes | **Raw counts only** (the archive only has raw data). |
-| Channels | Use more channels: proton ch8 for the GCR decrease; ch1–ch2 for SEP context; **the 2 heavy-ion channels, especially the larger one** (in the PSA raw files, see §1.3, §2.3). |
+| Channels | Use more channels: proton ch8 for the GCR decrease; ch1–ch2 for SEP context; **the 2 heavy-ion channels, especially the larger one** (in the PSA raw files, see §1.3, §2.3). → Checked on the 2025 data (18/11, §2.4): HEAVY_IONS bin 1 is dead and bin 2 is not usable as a GCR channel (SEP response ×27 that of ch8, FD only 0.6× as deep and ~3 days late) → hi2 kept only as SEP feature; GCR channel = ch8 + ELECTRONS 2–7. |
 | Configuration changes | Tutors shifted the dataset by a mean/minimum value; anything else is fine, we only care about relative variations. Not an issue if we study only 2025. → **Scope: 2025 (decision 17/11), see §1.4.** |
 | Data source | Official: **ESA PSA** (browse plots, then download what is needed). **AMDA** for quick plots (they like external feedback on it). The tutors already sent us the data. |
 | Ground truth | No confirmed list. Past work = a qualitative catalogue of possible FDs, cross-checked with NASA (see §3). |
@@ -55,6 +55,11 @@ Contents
       channels (PROTONS 8, ELECTRONS 8, HEAVY_IONS 2, DD 31, CUSTOM 12) and the configuration id per
       minute (§2.3, §3). HEAVY_IONS bin 1 is unresponsive since launch → the usable heavy-ion channel is
       bin 2. Still to ask: which channels the tutors recommend to combine.
+- [ ] **Count anomaly at the end of 2025** (found 18/11, §2.3): from **02/11/2025 01:32** ELECTRONS bin 8
+      and CUSTOM 5 (CUSTOM 4 from 02/12) count ~10⁷ per minute (median ~10) until the end of the data
+      (22/12), while all other channels look normal. Is it a known instrument issue (noisy/hot sensor,
+      change of threshold or mode after the gap of 28/10 → 01/11)? Does it continue in 2026, and should
+      these channels be discarded from 02/11 on? (We exclude e8, cu4, cu5 for now, §2.4.)
 - [x] **Configuration in 2025:** `CONFIGURATION_ID` = 2 in all PSA files from 01/12/2024 to
       22/12/2025 → a single configuration in the main scope. The third configuration of the PSA readme
       (04/08/2024, small change of proton bin 3 only) keeps id 2. Still to ask, only for the extensions: a
@@ -165,6 +170,11 @@ up in two steps: at **2024-07-04 12:00** (end of the tutors' offset correction, 
     zero in 98% of the minutes.
   - RADEM article §6: the planned cruise settings put the last two electron sensors in single-detection
     mode with thresholds optimised for GCR, to be sensitive to FDs (to check against the 2025 configuration).
+  - ⚠️ **Instrument anomaly at the end of 2025** (found 18/11): from **02/11/2025 01:32** ELECTRONS bin 8 and
+    CUSTOM 5 (CUSTOM 4 from 02/12) count ~10⁷ per minute (median ~10) until the end of the data (22/12)
+    → 12% of the 2025 minutes of e8/cu5 unusable; these channels are excluded (§2.4). To ask the tutors.
+  - Shared counts (minute residual correlations, §2.4): cu5 contains e8 (corr 0.70), cu4–cu5 0.65;
+    neighbouring ELECTRONS bins 0.05–0.12, DD sensors ≤ 0.07, ch8 ≈ 0 with all.
 - Count uncertainty: √N (EAICD §6.1.1.1).
 - **Measured in our data (Config 2):** ch2–ch7 are zero in ~75–97% of the minutes, ch1 in ~50–65%;
   ch8 is never zero (~9,200 counts/day). → In `RADEM_data.csv`, **ch8 is in practice the only GCR
@@ -189,8 +199,79 @@ A real FD lowers **all** GCR-dominated channels **together**, deeper at lower ri
 `scripts/01_preprocess_psa.py` gives baseline, x_rel and z for all candidate channels → points 1–3 can
 start. On the two strongest FDs of 2025 (06–07/01, 24–28/10), ch8, ELECTRONS 2–8 and CUSTOM 5 drop
 together, the DD sensors less and later (§2.5) → candidates for the combined channel. No channel is free of SEPs: HEAVY_IONS bin 2, expected
-to be little affected, is in fact the most contaminated (§2.5). Next check: variance/mean of the candidate
-sums (point 2), then the drop per channel on the other clear FDs (e.g. 02/06/2025).
+to be little affected, is in fact the most contaminated (§2.5).
+
+**Result of the channel selection (18/11, `scripts/03_channel_selection.py`, parameters in config
+`channel_selection`, tables `results/tables/chsel_*.csv`, figures `report/figures/chsel_*.{pdf,png}`,
+explained below):**
+- **Combined GCR channel = ch8 + ELECTRONS 2–7 (sum of counts)**, saved in config `psa.gcr_combined`.
+  ~85,000 counts/day (ch8 alone 9,200). Hourly counting noise **5.1% → 1.9%**, 6 h noise **2.3% → 0.9%**.
+  FD depth on the reference FDs unchanged (−8…−16% daily).
+- **Two kinds of noise.** On 286 quiet days of 2025 the *daily* scatter of ch8 x_rel is **2.6%**, not the
+  1.0% of Poisson: the rest is real GCR variability (CIRs, small decreases, modulation), common to all
+  channels → combining channels reduces only the counting part (daily scatter 2.6% → 2.2%). So the gain
+  is mainly at **hourly / 6 h resolution** (onset timing, short FDs); at daily resolution detection is
+  limited by real GCR variability, not by counts → the detector must use the **shape** (fast drop + slow
+  recovery, B2/M1/M2), not only the depth. The 3σ ≈ 4% per day of §3 is therefore optimistic.
+- Criteria and outcome per channel (details in the script docstring):
+  - data quality: e8, cu5 (from 02/11) and cu4 (from 02/12) spiky → excluded (§2.3);
+  - counting noise (high-frequency hourly part) ≈ Poisson for **all** channels (ratio 0.96–1.02);
+  - tracking of ch8 on quiet days (std of daily x_i − x_ch8 vs Poisson): ratio 0.9–1.35 → all channels
+    follow the same slow GCR variations;
+  - SEP response (95th pct of x_rel in SEP hours) relative to ch8: e2–e7 0.4–1.1, DD 1.5–2.6, e1 8.2
+    (also sees ~8 MeV protons), **hi2 27** → e1, hi2 and DD 1–15 excluded (limit 2);
+  - FD depth/timing per group on the 4 reference FDs (Jan, Feb, Jun, Oct 2025): ELECTRONS 0.97× ch8,
+    median lag +4.5 h; DD 0.93×, +8.5 h (the "later" of §2.5 is the SEP tail); **hi2 0.62×, +72 h**;
+  - greedy selection on the counting noise, stop when a channel improves it by < 2%: the remaining DD
+    sensors (dd20–24, 29–31, ~600–1,700 counts/day each) pass all criteria but add < 2% each → left out
+    (could add ~10,000 counts/day together; possible later refinement).
+- **Final check:** var/mean of the summed minute counts = **1.28** (each channel alone 1.01–1.03) → the
+  neighbouring electron bins share ~10% of their counts. Effective noise ×1.13 the Poisson value
+  (1.87% vs 1.68% per hour); accepted.
+- **Leakage:** the 4 reference FDs will be in the gold set; they were used only as a loose coherence check
+  (group-level depth ≥ 0.5× and lag ≤ 12 h), never to rank channels. To state in the report.
+
+**Figures of the channel selection** (`report/figures/`, regenerated by `scripts/03_channel_selection.py`;
+"quiet" = days of 2025 without SEP-flagged hours and outside the 4 reference FDs, 286 days):
+- `chsel_noise_tracking` — (a) observed hourly noise of the high-frequency part of x_rel (x_rel minus its
+  centred 24 h mean) vs the Poisson value 1/√N, one dot per channel; (b) scatter of the daily difference
+  x_rel − x_rel(ch8) vs its Poisson value √(1/N + 1/N_ch8). **Shows:** all channels lie on the Poisson line
+  in (a) and close to it in (b). **Conclusion:** at short time scales every channel is pure counting noise
+  (no extra instrumental noise), and on slow time scales all channels follow the same GCR variations as
+  ch8 → summing channels is legitimate, and noise criteria alone exclude nothing; the choice is made by
+  SEP contamination, FD response and data quality.
+- `chsel_corr_minute` — correlation matrix of the per-minute count residuals (counts minus their hourly
+  mean) on quiet minutes, channels grouped by PSA variable (black lines separate the groups). **Shows:**
+  ch8 uncorrelated with everything; cu5–e8 0.70 and cu4–cu5 0.65; neighbouring ELECTRONS bins 0.05–0.12;
+  DD sensors ≤ 0.07. **Conclusion:** CUSTOM bins re-count particles of other bins → never sum them with
+  their components; neighbouring electron bins share a few % of their counts → their sum has var/mean
+  1.28 instead of 1 (acceptable, but the noise is ×1.13 the Poisson value).
+- `chsel_fd_vs_sep` — for each channel: FD depth of its group relative to ch8 (median over the reference
+  FDs, x) vs SEP response relative to ch8 (95th percentile of x_rel in SEP hours, y, log scale); dotted
+  lines = exclusion limits. **Shows:** ELECTRONS 2–7 at the same FD depth as ch8 and SEP response
+  0.4–1.1× ch8; DD slightly shallower and more SEP-sensitive (1.5–2.6×); e1 ×8 and hi2 ×27 in SEP response,
+  hi2 only 0.6× in FD depth. **Conclusion:** the summary figure of the choice: ch8 + e2–e7 is the only set
+  with full FD signal and no more SEP contamination than ch8; hi2 (tutors' suggestion) is an SEP channel.
+- `chsel_reference_events` — the 4 reference FDs (Jan, Feb, Jun, Oct 2025), 6 h means of x_rel for ch8,
+  the ELECTRONS group, the DD group, hi2 and the combined channel; pink = SEP-flagged hours; y axis linear
+  up to +20% and logarithmic above, so both the FD (−10…−18%) and the SEP peaks (up to +5000%) are visible.
+  **Shows:** in every event an SEP peak first, then the FD; ch8, ELECTRONS and combined drop together and
+  by the same amount; DD stays high longer (SEP tail, electrons > 0.3 MeV); hi2 rises ×10–50 and shows the
+  FD late or not at all (Oct). The SEP flag covers most of the FD (Jan, Jun, Oct). **Conclusion:** the
+  combined channel keeps the FD shape and depth of ch8 with much less noise; the current ch1-based SEP
+  flag is too broad (§2.5); the SEP peak a few hours before the drop is a useful CME signature.
+- `chsel_greedy` — hourly counting noise of the combined channel as channels are added in the greedy
+  order, observed vs Poisson 1/√ΣN. **Shows:** 5.1% (ch8) → 1.9% (7 channels), close to Poisson; the gap
+  grows slightly with the electron bins (shared counts, see `chsel_corr_minute`); the next candidate (a DD
+  sensor) would improve it by < 2%. **Conclusion:** most of the gain comes from the first 3–4 electron
+  bins; the stopping rule is a parsimony choice, not a hard limit.
+- `chsel_2025_ch8_vs_combined` — the whole 2025 at 6 h resolution, ch8 alone (top) vs combined channel
+  (bottom), same y scale (linear up to +20%, log above); grey = reference FDs. **Shows:** 6 h noise
+  2.2% → 0.9%; with the combined channel, structures that were lost in the ch8 noise become clear (e.g. the
+  decrease of mid/late November, the dips of early July and early August, slow ±5% modulation over weeks).
+  **Conclusion:** the combined channel is the input for the detectors (B1/B2/M1/M2); it also shows that
+  the residual "noise" at daily scale is mostly real GCR variability (§ above), so the detectors must use
+  the FD shape (fast drop, slow recovery), not only a depth threshold.
 
 ### 2.5 Solar energetic particles (SEP) — what they are and how they affect FD detection
 **What they are.** Protons (mostly), electrons and ions from the Sun, accelerated to MeV – hundreds of MeV
@@ -324,7 +405,7 @@ Implemented in `src/radem_fd/preprocessing.py`, run by `scripts/01_preprocess.py
    - `min_periods` of the rolling median = a fixed fraction of the window (e.g. 50% of 336 h), not dependent on the length of the loaded series (the current code uses `len(s)//1000` → results change with the loaded period: to fix).
 9. **Poisson z-score:** `z = (C − B·n)/√(B·n)` → significance independent of the resolution and of the count level (C1 vs C2).
 10. **Optional:** Anscombe `2√(C + 3/8)` (Poisson → ~Gaussian, constant variance), useful as input to the CNN. Smoothing (moving average / Savitzky-Golay) **only for visualisation and threshold baselines**: it smears the sharp onset.
-11. **Combined GCR channel** from the PSA channels (ch8, HEAVY_IONS bin 2, ELECTRONS, DD; dead/shadowed bins excluded, no CUSTOM bins on top of their components): sum of counts of channels with coherent FD response (check first, §2.4); variance/mean of the sum ≈ 1.
+11. **Combined GCR channel** from the PSA channels: **ch8 + ELECTRONS 2–7** (choice of 18/11, §2.4; config `psa.gcr_combined`), sum of counts; variance/mean of the sum 1.28. To add to `scripts/01_preprocess_psa.py` (to do).
 
 **Sanity checks to do:**
 - PSA files: every CDF readable; `CONFIGURATION_ID` constant (= 2 over 01/12/2024 → 22/12/2025, also on the
@@ -368,7 +449,7 @@ NASA predictions ─────────────────────
      (implemented in `synthetic.py`).
    - **Domain randomisation** of the profile: depth 1–20% (log-uniform), fall time 2–24 h,
      recovery τ 2–10 days, two-step with p≈0.4 (shock then ejecta, delay 4–12 h), optional
-     precursor increase, optional SEP spike in ch1–2 before the onset, per-channel depth ∝ P^−γ.
+     precursor increase, optional SEP spike in ch1–2 before the onset, per-channel depth ∝ P^−γ. For the combined channel (ch8 + e2–e7) the measured depths are equal within ~3% (§2.4) → same f(t) on all 7 channels, P^−γ scaling not needed; thinning each channel independently keeps the small shared-count correlation of the real host data.
    - **Hard negatives:** CIR-like decreases (slower fall, no SEP above few MeV, 27-day recurrence),
      SEP alone, configuration jumps, gaps, pure noise. Otherwise the model learns "any dip = FD".
    - **Split before injecting:** cut the quiet periods into **contiguous time blocks** (e.g. whole months)
@@ -429,7 +510,7 @@ sensitivity comes from combining the PSA GCR channels (§2.4), whatever the mode
 - Label (synthetic): positive if the true onset is within ±6 h of the anchor. Hourly noise is ~5%, so the onset of small FDs cannot be resolved to ±6 h: report the onset error as a function of depth (§8).
 - Inference on the whole series → score time series → peak picking with non-maximum suppression (min distance ~2 days) → candidate list.
 - Offline analysis: using the "future" (the recovery after the onset) is allowed and helpful.
-- Channels: ch8 or the combined GCR channel, ch1–2 (SEP), HEAVY_IONS bin 2; plus masks (gap, SEP flag, housekeeping quality, configuration).
+- Channels: the combined GCR channel (ch8 + ELECTRONS 2–7, §2.4) and/or ch8, ch1–2 (SEP), HEAVY_IONS bin 2 (SEP feature only); plus masks (gap, SEP flag, housekeeping quality, configuration).
 
 ### 7.2 Window features (M1)
 Depth of the main drop; fall slope; time to minimum; recovery slope / fitted τ; template-fit
