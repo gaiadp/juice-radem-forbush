@@ -16,6 +16,41 @@ Template (copy it):
 
 ---
 
+## 2026-11-20 — Paolo — channel masks, combined channel `gcr`, three SEP flags
+**Done:**
+- Per-channel masks for the stuck counters (config `psa.channel_masks`: e8, cu5 from 02/11/2025 01:32, cu4
+  from 02/12/2025 19:03), applied in `scripts/01_preprocess_psa.py` to the single channel only
+  (`preprocessing.channel_mask_minutes`, `mask_channels`), so e2–e7 stay valid. Automatic check in
+  `scripts/00_psa_to_interim.py` on the 33 candidate channels → `results/tables/psa_anomalies.csv`.
+- Combined GCR channel `gcr` = ch8 + e2–e7 in the hourly table (minute sum, `n_valid_gcr`, baseline, x_rel,
+  z; `preprocessing.combined_channel`).
+- `preprocessing.aggregate(h, "6h" | "1D")`: exact 6 h / 1 day values from the hourly table (sums of counts,
+  valid minutes and expected counts), nothing stored.
+- SEP flags on three levels (config `psa.sep`): `sep_flag` = SEP context (ch1/ch2, unchanged, excluded from the
+  baseline), `sep_gcr` = contamination (`gcr_z` > 3 robust σ of the quiet hours, ±3 h), `sep_tail` = SEP tail
+  (6 h mean of hi2 x_rel > +50%). `scripts/02_baseline_detection.py` now masks `sep_gcr` by default
+  (`--sep-mask gcr|context|none`) and marks `onset_in_sep_tail`.
+- Earlier the same day: `scripts/02_baseline_detection.py` reads the PSA Parquet (`--channel`, 2025 only);
+  daily-noise values of NOTES §3 reconciled (1.3% between neighbouring days vs 2.6% relative to the causal
+  baseline); NOTES §10: same conda environment for everyone, no pickle between scripts.
+- Docs: NOTES §2.3, §2.5, §5 (steps 3, 5, 7, 11), §6.4, §7; `data/README.md` (columns, `aggregate`); PLAN.
+  Tests: 12 (`tests/test_psa.py`).
+**Results:**
+- Hourly table: 267 columns. `gcr` ≈ 3,570 counts/h; hourly x_rel noise 3.2% (ch8 5.9%).
+- `gcr_z` is not N(0, 1): robust std 1.89 on quiet hours (shared counts + slow GCR variations relative to the
+  causal baseline) → thresholds must be calibrated on quiet data.
+- SEP hours in 2025: context 9.9%, `sep_gcr` 4.3%, `sep_tail` 4.3%. The 647 hours flagged only by the context
+  flag have `gcr` x_rel median −2.2% (FD hours, not contamination).
+- B1 on `gcr` with `sep_gcr`: 17 candidates, including the January, February, June and October FDs (onsets
+  06/01 04 h, 26/02 06 h, 03/06 14 h, 23/10 17 h, depths −10…−17%, all with the onset in an SEP tail). With the
+  old context flag it missed January and October.
+**Problems / doubts:** the stuck counters (e8/cu4/cu5) are still an open question for the tutors (NOTES §1.3);
+SEP thresholds (3σ, ±3 h, +50%) are physical/quiet-data choices, to be checked on synthetic data, not on the
+reference FDs (gold set). Script 03 not rerun (it rewrites the versioned figures).
+**Next:** NASA matching many-to-one with `undeterminable` (from `sep_gcr` and gaps), null rate from random
+times, B1 threshold calibrated on quiet hours, fix of the `0205` date in the NASA loader (PLAN phase 2).
+**AI usage:** Claude (Claude Code): implementation of the tests, checks on the 2025 data, NOTES/README updates.
+
 ## 2026-11-18 — Gaia — choice of the GCR channels (track A priority)
 **Done:** new `scripts/03_channel_selection.py` (+ config block `channel_selection`, `psa.gcr_combined`):
 data quality, counting noise, tracking of ch8, SEP response, FD response per group on 4 reference FDs of 2025
