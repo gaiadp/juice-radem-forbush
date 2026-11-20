@@ -115,3 +115,24 @@ def test_aggregate_is_exact_and_reproduces_the_hourly_values():
     np.testing.assert_allclose(a6["ch8_z"].iloc[0], (counts[:6].sum() - 2160) / np.sqrt(2160))
     assert np.isnan(a6["ch8_xrel"].iloc[7])                  # hours 42-47: no data
     assert np.isnan(a6["ch8_xrel"].iloc[6])                  # hours 36-41: 4 of 6 hours -> 67% < 80%
+
+
+def test_sep_contamination_flag_uses_quiet_sigma_and_padding():
+    idx = pd.date_range("2025-01-01", periods=200, freq="1h", tz="UTC")
+    z = pd.Series(np.random.default_rng(2).normal(0, 2.0, 200), index=idx)   # noise with sigma 2
+    z.iloc[100] = 30.0                                                        # SEP contamination
+    z.iloc[150] = -30.0                                                       # an FD hour: never flagged
+    quiet = pd.Series(True, index=idx)
+    f, s = pp.sep_contamination_flag(z, quiet, n_sigma=3.0, pad_h=3)
+    assert 1.5 < s < 2.5
+    assert f.iloc[97:104].all() and not f.iloc[96] and not f.iloc[104]       # +-3 h around the spike
+    assert not f.iloc[150]
+
+
+def test_sep_tail_flag_on_centred_mean():
+    idx = pd.date_range("2025-01-01", periods=48, freq="1h", tz="UTC")
+    x = pd.Series(0.0, index=idx)
+    x.iloc[20:26] = 1.0                       # 6 h at +100% -> 6 h mean +100% around hour 22-23
+    x.iloc[40] = 2.0                          # 1 isolated hour at +200% -> 6 h mean +33%: no tail
+    t = pp.sep_tail_flag(x, window_h=6, threshold=0.5)
+    assert t.iloc[22] and t.iloc[23] and not t.iloc[10] and not t.iloc[40]

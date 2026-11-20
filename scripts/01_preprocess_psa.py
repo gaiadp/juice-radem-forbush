@@ -15,6 +15,9 @@ Differences from scripts/01_preprocess.py (CSV version, kept for now):
   formula like every channel, but it is not N(0, 1): on quiet hours of 2025 its robust std is ~1.9
   (shared counts between electron bins, var/mean 1.28, plus the slow GCR variations relative to the
   causal baseline, NOTES §3) -> calibrate thresholds on quiet data;
+- three SEP levels (NOTES §2.5, config `psa.sep`): `sep_flag` = SEP context (ch1/ch2, excluded from
+  the baseline); `sep_gcr` = the GCR channel is above its baseline (contaminated: detectors mask these
+  hours); `sep_tail` = SEP tail seen in hi2 (hours kept, FD onset uncertain);
 - valid minutes counted per detector head (preprocessing.resample_counts_by_group);
 - baseline with a fixed min_periods (config `preprocessing.baseline_min_frac`);
 - analysis period from the config (`period`): warm-up rows are kept but flagged in_scope = False;
@@ -99,6 +102,17 @@ def main():
         extra[f"{c}_baseline"] = b
         extra[f"{c}_xrel"] = pp.relative_deviation(h[f"{c}_rate"], b)
         extra[f"{c}_z"] = pp.poisson_zscore(h[f"{c}_counts"], b, h[f"n_valid_{group_of[c]}"])
+    # SEP flags (NOTES §2.5): sep_flag = context (above); sep_gcr = contamination of the GCR channel;
+    # sep_tail = SEP tail (hi2 high), onset uncertain
+    sc = psa["sep"]
+    quiet = extra["in_scope"] & ~sep
+    gz = f"{sc['gcr_channel']}_z"
+    if gz in extra:
+        extra["sep_gcr"], sigma_gcr = pp.sep_contamination_flag(extra[gz], quiet, sc["gcr_sigma"],
+                                                                sc["gcr_pad_h"])
+    tx = f"{sc['tail_channel']}_xrel"
+    if tx in extra:
+        extra["sep_tail"] = pp.sep_tail_flag(extra[tx], sc["tail_window_h"], sc["tail_xrel"])
     h = pd.concat([h, pd.DataFrame(extra, index=h.index)], axis=1)
 
     out = path(cfg, "psa_hourly")
@@ -114,7 +128,10 @@ def main():
         print(f"  combined channel gcr = {' + '.join(psa['gcr_combined'])}: median "
               f"{s['gcr_counts'].median():.0f} counts/h ({1 / np.sqrt(s['gcr_counts'].median()):.1%} "
               f"Poisson noise per hour)")
-    print(f"  SEP-flagged hours in scope: {s['sep_flag'].mean():.1%}")
+    print(f"  SEP hours in scope: sep_flag (context, ch1/ch2) {s['sep_flag'].mean():.1%}"
+          + (f" | sep_gcr ({sc['gcr_channel']} z > {sc['gcr_sigma']} x {sigma_gcr:.2f}, "
+             f"+-{sc['gcr_pad_h']} h) {s['sep_gcr'].mean():.1%}" if "sep_gcr" in s else "")
+          + (f" | sep_tail ({sc['tail_channel']}) {s['sep_tail'].mean():.1%}" if "sep_tail" in s else ""))
     print(f"  baseline min_periods: {min_periods} bins of {rule}")
 
 

@@ -166,8 +166,9 @@ def aggregate(h: pd.DataFrame, rule: str, channels: list[str] | None = None,
     ≥ min_coverage × bin length (separately for N and for N_E), so bins at the edges of the table or
     around gaps are NaN. With rule = "1h" the hourly values are returned unchanged.
     Per channel: {c}_counts, {c}_n_valid, {c}_rate, {c}_rate_err and, for channels with a baseline,
-    {c}_expected, {c}_xrel, {c}_z. Also: n_hours, sep_frac (fraction of SEP-flagged hours), in_scope
-    (all hours of the bin in scope). channels: default every channel with a `_counts` column.
+    {c}_expected, {c}_xrel, {c}_z. Also: n_hours, sep_frac / sep_gcr_frac / sep_tail_frac (fraction of
+    the hours of the bin with sep_flag / sep_gcr / sep_tail), in_scope (all hours of the bin in scope).
+    channels: default every channel with a `_counts` column.
     """
     bin_min = pd.Timedelta(rule) / pd.Timedelta("1min")
     if channels is None:
@@ -196,6 +197,9 @@ def aggregate(h: pd.DataFrame, rule: str, channels: list[str] | None = None,
     out["n_hours"] = pd.Series(1, index=h.index).resample(rule).sum()
     if "sep_flag" in h.columns:
         out["sep_frac"] = h["sep_flag"].astype(float).resample(rule).mean()
+    for flag in ("sep_gcr", "sep_tail"):
+        if flag in h.columns:
+            out[f"{flag}_frac"] = h[flag].astype(float).resample(rule).mean()
     if "in_scope" in h.columns:
         out["in_scope"] = h["in_scope"].astype(int).resample(rule).min().astype(bool)
     return pd.DataFrame(out)
@@ -237,6 +241,32 @@ def poisson_zscore(counts: pd.Series, baseline_rate: pd.Series, n_valid: pd.Seri
 def anscombe(counts: pd.Series) -> pd.Series:
     """Variance-stabilising transform: Poisson -> approx. N(., 1)."""
     return 2.0 * np.sqrt(counts + 3.0 / 8.0)
+
+
+def robust_std(x: pd.Series) -> float:
+    """1.4826 × median absolute deviation (= std for Gaussian data, insensitive to outliers)."""
+    x = pd.Series(x).dropna()
+    return float(1.4826 * (x - x.median()).abs().median()) if len(x) else np.nan
+
+
+def sep_contamination_flag(z: pd.Series, quiet: pd.Series, n_sigma: float = 3.0,
+                           pad_h: int = 3) -> tuple[pd.Series, float]:
+    """`sep_gcr` (NOTES §2.5): hours in which a GCR channel is clearly ABOVE its baseline, i.e.
+    contaminated by SEP particles. z > n_sigma × (robust std of z on the `quiet` hours), extended by
+    ±pad_h bins. Returns the flag and the robust std used. An SEP that overlaps the start of an FD can
+    compensate it and stay unflagged: see `sep_tail_flag`."""
+    s = robust_std(z[quiet.reindex(z.index, fill_value=False)])
+    f = (z > n_sigma * s).astype(float)
+    f = f.rolling(2 * pad_h + 1, center=True, min_periods=1).max()
+    return f.fillna(0).astype(bool).rename("sep_gcr"), s
+
+
+def sep_tail_flag(xrel: pd.Series, window_h: int = 6, threshold: float = 0.5) -> pd.Series:
+    """`sep_tail` (NOTES §2.5): centred `window_h`-bin mean of the x_rel of a very SEP-sensitive
+    channel (HEAVY_IONS bin 2) above `threshold`. Marks SEP tails in which the GCR channels may still
+    be a little contaminated: the hours are kept, but an FD onset found there is uncertain."""
+    m = xrel.rolling(window_h, center=True, min_periods=max(1, window_h // 2)).mean()
+    return (m > threshold).fillna(False).astype(bool).rename("sep_tail")
 
 
 def sep_flag(rate: pd.Series, days: int = 14, n_sigma: float = 5.0) -> pd.Series:

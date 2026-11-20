@@ -33,7 +33,7 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [ ] B — Evaluation code: event metrics; NASA matching many-to-one on groups, with `undeterminable` status and null rate from random times; superposed epoch analysis with medians and SEPs masked (§6.4, §8)
 - [x] A — Add the combined channel (`psa.gcr_combined`) to `scripts/01_preprocess_psa.py` as channel `gcr`: summed counts, baseline, x_rel, z (§5 step 11); per-channel masks for the stuck counters e8/cu4/cu5 (§2.3, §5 step 3); `preprocessing.aggregate` for 6 h / 1 day (§5 step 5)
 - [x] A — Port `scripts/02_baseline_detection.py` to the PSA hourly table (`--channel`, 2025 only); it misses the Jan and Oct FDs because of the broad SEP flag (NOTES §2.5, §7)
-- [ ] A — Redefine the SEP flag as contamination of the GCR channels (NOTES §2.5), then rerun B1
+- [x] A — Redefine the SEP flag as contamination of the GCR channels: three levels `sep_flag` (context) / `sep_gcr` / `sep_tail` (NOTES §2.5); B1 now finds the Jan, Feb, Jun and Oct FDs on `gcr`
 - [ ] A — Baselines B0 (literal + gaps handled) and B1 (threshold at a fixed false-alarm rate); multi-channel coherence with the PSA channels (§7)
 - [ ] C — Template matching + Poisson fit B2, onset refinement (§6.4, §7)
 - [ ] C — Injector on the 7 channels of the combined channel with the same f(t) (§6.3)

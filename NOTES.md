@@ -312,21 +312,41 @@ group and the days of the event. Main points:
   (2.5–4% per day).
 - ch1 stays high for days after the SEP peak (in October still ×3–15 on 24–27/10), while the GCR channels
   are already in the FD and no longer contaminated.
-- In 2025 the current SEP flag (§5 step 7) is on in 9.9% of the hours.
+- In 2025 the ch1-based SEP flag (§5 step 7, now "SEP context") is on in 9.9% of the hours.
 
 **Effects on FD detection.**
 1. The SEP hides the FD onset, which is what the lag with NASA needs (§6.4).
 2. SEP hours in the baseline would raise it and create fake drops afterwards → they are excluded from the
    causal baseline (§5 step 8).
 3. The decay of an SEP can look like a decrease.
-4. **The current flag is too broad.** Based on ch1, it covers whole FD days: 24 h/day on 05–07/01 and
+4. **The ch1-based flag is too broad.** It covers whole FD days: 24 h/day on 05–07/01 and
    22–26/10, i.e. most of the two strongest FDs of 2025, while ch8 and the electron channels are already
    in the FD. It is fine to exclude hours from the baseline (removing the FD hours from the baseline
    is even desirable), but **it must not be used to declare predictions undeterminable**: we would lose the
    best FDs of 2025.
-5. **To do: redefine the SEP flag for contamination**, e.g. flag only the hours in which the GCR channels
-   (ch8, electrons) are above their baseline, or use HEAVY_IONS bin 2 or the ch1/ch8 ratio; keep the
-   ch1 flag as "SEP context" feature.
+5. **Three SEP levels in the hourly table** (`scripts/01_preprocess_psa.py`, config `psa.sep`):
+
+   | Column | Definition | Use | % of the 2025 hours |
+   |---|---|---|---|
+   | `sep_flag` (context) | ch1 or ch2 > 5 robust σ above its 14-day median (§5 step 7) | excluded from the baseline; feature (SEP before the drop = CME signature) | 9.9% |
+   | `sep_gcr` (contamination) | `gcr_z` > 3 × its robust std on quiet hours (1.89), ±3 h | hours removed by the detectors; "undeterminable" if they fill the window of a prediction (§6.4) | 4.3% |
+   | `sep_tail` | 6 h centred mean of hi2 x_rel > +50% | hours kept; an FD onset found there is uncertain | 4.3% |
+
+   - `sep_gcr` flags only the hours in which the GCR channel is clearly *above* its baseline (371 hours
+     in 2025, `gcr` x_rel median +10%). The 647 hours flagged only by the context flag have `gcr` x_rel
+     median −2.2%: no visible contamination, they are mostly FD hours.
+   - Limit: when the SEP tail overlaps the start of the FD the two effects compensate (23/10 12–24 h:
+     `gcr` −7.7% on average while hi2 is still +173%), so these hours are not in `sep_gcr`; `sep_tail`
+     marks them (all 12).
+     hi2 cannot correct the contamination: its response relative to `gcr` changes from event to event
+     (peak ratio ~77 in January, ~16 in October).
+   - Alternatives tried: hi2 > 5σ as contamination flag (masks the FD for up to 1–2 days, late onsets);
+     ch6 + ch7 (58–78 MeV, at the ch8 threshold) are too few counts to be used.
+   - B1 on `gcr`: with `sep_gcr` it finds the January, February, June and October FDs (onsets 06/01 04 h,
+     26/02 06 h, 03/06 14 h, 23/10 17 h, depths −10…−17%), all with the onset in an SEP tail; with the
+     context flag it misses January and October (§7).
+   - The thresholds were set on quiet hours and on physical arguments, not tuned on the reference FDs
+     (gold set, §6.3).
 
 ---
 
@@ -428,7 +448,7 @@ Implemented in `src/radem_fd/preprocessing.py`, run by `scripts/01_preprocess.py
 4. **Configuration id** per timestamp: from `CONFIGURATION_ID` in the PSA files (the table in `config/default.yaml` only as fallback); in the main scope it is 2 everywhere (§3). Never compute anything (baseline, normalisation, features) across a configuration change.
 5. **Resampling by SUMMING counts** (not averaging rates) over 1 h (storage), 6 h and 1 day (detection). Keep `n_valid` minutes per bin; bins with coverage < 80% → NaN; rate = counts / n_valid; error = √counts / n_valid. Only the hourly table is stored; 6 h / 12 h / 1 day are derived exactly from it with `preprocessing.aggregate` (sums of counts, valid minutes and expected counts, so x_rel and z keep the same definitions).
 6. **Configuration normalisation:** divide each configuration by its median over a quiet period (multiplicative, since an FD is a relative effect). Tutors used an additive shift: compare both quickly, keep the simplest that removes the jump. The detrending of step 8 removes the jump anyway if the baseline is computed per configuration. → Not needed in the main scope (one configuration); kept for the C1 extension.
-7. **SEP flag:** robust z-score (rolling median + MAD) on ch1/ch2 > 5σ (cf. Fig. 36 of the RADEM article). Use it (a) to exclude points from the baseline, (b) as a feature, (c) to mark "undeterminable" predictions. TODO: also use the ch1/ch8 ratio (an SEP raises low energies much more). ⚠️ In Config 2, ch2 is zero in most minutes and ch1 in about half → per-minute median and MAD are 0 and the z-score is undefined: compute the flag on **hourly sums of ch1** (or ch1+ch2). ⚠️ As defined, the flag covers whole FD days, because ch1 stays high for days after the SEP peak (§2.5): use it for (a) and (b) only; for (c) it must first be redefined as contamination of the GCR channels.
+7. **SEP flag:** robust z-score (rolling median + MAD) on ch1/ch2 > 5σ (cf. Fig. 36 of the RADEM article). Use it (a) to exclude points from the baseline, (b) as a feature, (c) to mark "undeterminable" predictions. TODO: also use the ch1/ch8 ratio (an SEP raises low energies much more). ⚠️ In Config 2, ch2 is zero in most minutes and ch1 in about half → per-minute median and MAD are 0 and the z-score is undefined: compute the flag on **hourly sums of ch1** (or ch1+ch2). ⚠️ As defined, the flag covers whole FD days, because ch1 stays high for days after the SEP peak (§2.5): use it (column `sep_flag`, "SEP context") for (a) and (b) only. For (c) and for the detectors use `sep_gcr` (contamination of the combined GCR channel); `sep_tail` marks uncertain onsets (§2.5 point 5).
 8. **Baseline & detrending (key step):** `B(t)` = rolling **median** of the **previous** 14 days (try 7–27), excluding SEP-flagged points, computed within each configuration. `x_rel = C/B − 1`.
    - Median: robust to SEP peaks. **Causal** (past only): a centred window would include the FD itself and its 1–2-week recovery → baseline pulled down → depth underestimated.
    - Removes the slow trend (solar cycle, distance) and configuration jumps.
@@ -508,7 +528,7 @@ NASA predictions ─────────────────────
 ### 6.4 Matching with NASA (final stage)
 - For each prediction `t_pred`: look for detected FD onsets in `[t_pred − Δ, t_pred + Δ]`, **Δ = 24 h (main), 12 h (sensitivity)** (tutor's email, §1.2); also report the lag distribution with a wide window (e.g. ±3 days) to see a systematic bias of NASA. The tutors' "Yes" events have their minimum 19–63 h after `t_pred` (§3) → match on the **onset**, not on the minimum.
 - **List all candidates in the window** (onset, lag, score), not only the closest one: the brief asks that multiple detections around a CME time are at least identified. Mark the prediction **ambiguous** if there is more than one.
-- Status: **confirmed** (FD found), **not observed** (good data, no FD above the detection limit), **undeterminable** (gap, SEP contamination of the GCR channels — not simply the ch1 SEP flag, §2.5 —, ongoing recovery of a previous FD). "Not observed" means "no FD deeper than our detection limit" (~4% on daily sums, §3), not "no CME".
+- Status: **confirmed** (FD found), **not observed** (good data, no FD above the detection limit), **undeterminable** (gap, SEP contamination of the GCR channels, i.e. `sep_gcr` — not the ch1 SEP flag, §2.5 —, ongoing recovery of a previous FD). "Not observed" means "no FD deeper than our detection limit" (~4% on daily sums, §3), not "no CME".
 - **Groups of predictions:** several CMEs predicted within a few hours → match the group to one FD; do not count it as several hits. In 2025: 201 distinct predicted times in ~57 groups (48 h linkage). The matching must be **many-to-one** (one FD can confirm all predictions of a group); the current `evaluation.match_events` is one-to-one and has no `undeterminable` status (to fix).
 - **Null rate:** ±24 h windows around all 2025 predictions cover 58% of the year → the confirmed fraction means nothing without the rate obtained at random times.
 - **Graded validation (better than yes/no):** for each prediction take the max detector score in the window → probability-like confidence, with a null distribution from random windows without predictions.
@@ -525,7 +545,7 @@ Ladder from simple to complex; each step must be compared to the previous one wi
 | ID | Method | Training | Notes |
 |---|---|---|---|
 | **B0** | The tutors' method applied to our data: daily sums of ch8, baseline (mean of the previous 14 days without peaks), % deviation, threshold. Two versions: **B0-literal** (as Adel: missing minutes count as 0) and **B0-gaps** (missing minutes = NaN, rate = counts / valid minutes) → shows how much of the gain comes only from handling gaps | none | the "standard baseline" to beat; it does not need to match Adel's numbers before July 2024 (§4) |
-| **B1** | Threshold on smoothed x_rel / z-score with min duration, multi-channel coherence, SEP mask | none | implemented (`detection.threshold_detector`); first run 11/11: ~50 candidates at −3%, 24 h smoothing. On 2025 the −3% threshold is crossed in 15% of the hours → calibrate it at a fixed false-alarm rate; the centred 24 h smoothing moves the onset up to ~12 h earlier → refine on hourly data. Multi-channel coherence with the PSA channels (§2.4). Runs on the PSA hourly table, 2025 only (`scripts/02_baseline_detection.py --channel …`, default ch8): 17 candidates at −3% on ch8. ⚠️ It misses the two strongest FDs of 2025 (06–08/01, 24–27/10): 56 of 72 and 90 of 96 hours are SEP-flagged and removed before smoothing (§2.5) |
+| **B1** | Threshold on smoothed x_rel / z-score with min duration, multi-channel coherence, SEP mask | none | implemented (`detection.threshold_detector`); first run 11/11: ~50 candidates at −3%, 24 h smoothing. On 2025 the −3% threshold is crossed in 15% of the hours → calibrate it at a fixed false-alarm rate; the centred 24 h smoothing moves the onset up to ~12 h earlier → refine on hourly data. Multi-channel coherence with the PSA channels (§2.4). Runs on the PSA hourly table, 2025 only (`scripts/02_baseline_detection.py --channel … --sep-mask gcr|context|none`). With the old context flag it missed the two strongest FDs (56 of 72 and 90 of 96 hours removed). With `sep_gcr` (default): 17 candidates on `gcr`, including the January, February, June and October FDs (onsets marked `onset_in_sep_tail`, §2.5); 19 on ch8. Confirmed fraction of the Impact predictions at ±24 h: 19% (gcr, sep_gcr) vs 14% (gcr, context flag), still without null rate |
 | **B2** | **Template matching / matched filter** with the FD profile, then Poisson fit | none (template from physics) | probably the strongest classical method: integrates the signal over days → sensitive to ~1–2% depths |
 | **M1** | Gradient boosting (HistGradientBoosting / LightGBM) or Random Forest on window features | synthetic | interpretable (feature importance) |
 | **M2** | 1D CNN on multi-channel windows (Anscombe/z-score input), output P(onset in window) (+ onset regression) | synthetic | needs many labels → synthetic makes it possible |

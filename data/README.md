@@ -129,7 +129,7 @@ The housekeeping columns (`radem_mode` … `param_errors`) are NaN where no hous
 that minute (38 minutes).
 
 ### `radem_psa_hourly.parquet` — regular hourly grid
-9,280 rows × 265 columns (01/12/2024 00:00 → 22/12/2025 15:00). Index (unnamed): start of the hour.
+9,280 rows × 267 columns (01/12/2024 00:00 → 22/12/2025 15:00). Index (unnamed): start of the hour.
 **Every hour of the period is present**; hours without enough data are NaN.
 
 How it is built (`scripts/01_preprocess_psa.py`, NOTES.md §5):
@@ -148,7 +148,8 @@ How it is built (`scripts/01_preprocess_psa.py`, NOTES.md §5):
    every hour touched by the mask; the other channels of its group and `n_valid_<group>` are not changed.
    `scripts/00_psa_to_interim.py` checks the candidate channels for absurd minute counts and writes
    `results/tables/psa_anomalies.csv`, saying whether the masks cover them.
-7. Derived columns (SEP flag, baseline, x_rel, z) are added next to the counts.
+7. Derived columns are added next to the counts: SEP context flag, baseline, x_rel, z, then the two
+   SEP flags that need them (`sep_gcr` from `gcr_z`, `sep_tail` from `hi2_xrel`).
 
 | Column(s) | Type | Meaning |
 |---|---|---|
@@ -159,7 +160,9 @@ How it is built (`scripts/01_preprocess_psa.py`, NOTES.md §5):
 | `config_id` | float | highest `config_id` in the hour (NaN = no data) |
 | `phase` | category | mission phase of the first record of the hour |
 | `in_scope` | bool | True from 01/01/2025 (main scope, NOTES.md §1.4); December 2024 is only the warm-up of the baseline |
-| `sep_flag` | bool | True when the hourly rate of `ch1` or `ch2` is more than 5 robust σ (1.4826 × MAD) above its rolling 14-day median. ⚠️ It also covers whole FD days after strong SEPs: fine to exclude hours from the baseline, not to declare predictions undeterminable (NOTES.md §2.5) |
+| `sep_flag` | bool | **SEP context**: the hourly rate of `ch1` or `ch2` is more than 5 robust σ (1.4826 × MAD) above its rolling 14-day median (9.9% of the 2025 hours). These hours are excluded from the baseline. ⚠️ It also covers whole FD days after strong SEPs: do not use it to remove hours in the detectors or to declare predictions undeterminable (NOTES.md §2.5) |
+| `sep_gcr` | bool | **SEP contamination** of the combined channel: `gcr_z` above 3 × its robust std on quiet hours, extended by ±3 h (config `psa.sep`; 4.3% of the 2025 hours). The detectors remove these hours |
+| `sep_tail` | bool | **SEP tail**: 6 h centred mean of `hi2_xrel` above +50% (4.3% of the 2025 hours). Hours kept, but an FD onset found there is uncertain (an SEP tail can compensate the start of an FD) |
 | `<c>_baseline` (34) | float | causal baseline in counts per minute: median of `<c>_rate` over the **previous** 14 days, SEP hours excluded, never across a `config_id` change, at least 168 valid hours (50% of the window); values ≤ 0 → NaN |
 | `<c>_xrel` (34) | float | relative deviation `rate / baseline − 1` (−0.10 = 10% below the baseline) |
 | `<c>_z` (34) | float | Poisson z-score `(counts − baseline · n_valid) / √(baseline · n_valid)` |
@@ -181,5 +184,6 @@ summing counts, valid minutes and expected counts (`E = Σ baseline · n_valid`)
 ```python
 from radem_fd import preprocessing as pp
 d = pp.aggregate(h, "1D", ["ch8", "gcr"])   # columns: ch8_counts, ch8_n_valid, ch8_rate, ch8_rate_err,
-                                            # ch8_expected, ch8_xrel, ch8_z, ..., n_hours, sep_frac, in_scope
+                                            # ch8_expected, ch8_xrel, ch8_z, ..., n_hours, sep_frac,
+                                            # sep_gcr_frac, sep_tail_frac, in_scope
 ```
