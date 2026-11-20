@@ -1,5 +1,12 @@
-"""Standard plots (same layout as the tutors' quick-look: SEP channels on top, GCR channel below)."""
+"""Standard plots (same layout as the tutors' quick-look: SEP channels on top, GCR channel below).
+
+plot_event: old CSV pipeline (ch8 only), used by the notebooks 01 and 02.
+plot_psa_event: PSA hourly table (any channel, SEP flags, B1 curve, NASA predictions), used by
+scripts/04_plot_candidates.py.
+"""
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 
 
@@ -27,4 +34,180 @@ def plot_event(hourly: pd.DataFrame, center: pd.Timestamp, days: float = 14,
             a.axvline(t, color="r", ls=":", lw=1)
     fig.suptitle(title or f"Event around {center:%Y-%m-%d %H:%M} UTC")
     fig.tight_layout()
+    return fig
+
+
+# ---------------------------------------------------------------- PSA hourly table (NOTES §5, §7)
+# Validated categorical palette (fixed order) and neutral tones.
+_BLUE, _BLUE_LIGHT, _ORANGE = "#2a78d6", "#9ec5f4", "#eb6834"
+_VIOLET, _RED, _GREEN = "#6250d6", "#e34948", "#008300"
+_INK, _MUTED, _GRID, _SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
+_SHADE_CONTEXT, _SHADE_GCR, _SHADE_GAP = "#ecebe6", "#f6dcdc", "#d6d5cf"
+_TYPE_SHORT = {"Impact": "I", "Minor Impact": "MI", "Glancing Blow": "GB"}
+
+
+def _spans(flag: pd.Series, step: pd.Timedelta = pd.Timedelta("1h")) -> list[tuple]:
+    """Contiguous True intervals [start, end) of a boolean series on a regular grid."""
+    f = flag.fillna(False).astype(bool)
+    if not f.any():
+        return []
+    run = (f != f.shift()).cumsum()
+    return [(g.index[0], g.index[-1] + step) for _, g in f[f].groupby(run[f])]
+
+
+def plot_psa_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", before_d: float = 5,
+                   after_d: float = 10, onset: pd.Timestamp | None = None,
+                   t_min: pd.Timestamp | None = None, depth: float | None = None,
+                   onset_in_sep_tail: bool = False, predictions: pd.DataFrame | None = None,
+                   threshold: float = -0.03, smooth_h: int = 24, sep_mask: str | None = "sep_gcr",
+                   title: str | None = None):
+    """Quick-look of the PSA hourly table around `t0` (layout of the tutors' plots, NOTES §7):
+
+    (1) SEP context: ch1 and hi2 relative to their typical level (median of the quiet hours of the
+        whole table), log scale; grey = `sep_flag` hours.
+    (2) GCR channel `channel`: hourly rate, 6 h rate (preprocessing.aggregate) and causal baseline.
+    (3) x_rel of `channel`: hourly, and the B1 curve (`sep_mask` hours removed, centred `smooth_h`
+        mean) with the threshold; onset and minimum of the candidate if given.
+    Pink = `sep_gcr` (removed by B1), hatched amber = `sep_tail` (onset uncertain), hatched grey = no
+    data. NASA predictions (`predictions`: columns predicted_impact_time, impact_type) are dashed
+    lines, with the ±24 h tolerance as a bar at the bottom of panel 3. `h` must be the whole hourly
+    table.
+    Returns the matplotlib figure.
+    """
+    from . import preprocessing as pp
+
+    if f"{channel}_xrel" not in h.columns:
+        raise ValueError(f"no column {channel}_xrel in the hourly table")
+    t0 = pd.Timestamp(t0)
+    a, b = t0 - pd.Timedelta(days=before_d), t0 + pd.Timedelta(days=after_d)
+    w = h.loc[a - pd.Timedelta("1D"):b + pd.Timedelta("1D")]
+    quiet = (h["in_scope"].astype(bool) & ~h["sep_flag"].astype(bool)) if "sep_flag" in h else \
+        pd.Series(True, index=h.index)
+
+    fig, ax = plt.subplots(3, 1, figsize=(11, 8.2), sharex=True,
+                           gridspec_kw={"height_ratios": [1, 1, 1.3], "hspace": 0.08})
+    fig.patch.set_facecolor(_SURFACE)
+    for x in ax:
+        x.set_facecolor(_SURFACE)
+        x.grid(axis="y", color=_GRID, lw=0.6)
+        x.tick_params(colors=_MUTED, labelsize=8.5)
+        for s in ("top", "right"):
+            x.spines[s].set_visible(False)
+        for s in ("left", "bottom"):
+            x.spines[s].set_color(_MUTED)
+
+    # shaded hours
+    shade = {}
+    if "sep_flag" in w:
+        for s0, s1 in _spans(w["sep_flag"]):
+            ax[0].axvspan(s0, s1, color=_SHADE_CONTEXT, lw=0, zorder=0)
+        shade["sep_flag"] = True
+    for x in ax[1:]:
+        if "sep_gcr" in w:
+            for s0, s1 in _spans(w["sep_gcr"]):
+                x.axvspan(s0, s1, color=_SHADE_GCR, lw=0, zorder=0)
+        if "sep_tail" in w:
+            for s0, s1 in _spans(w["sep_tail"]):
+                x.axvspan(s0, s1, facecolor="none", edgecolor="#eda100", hatch="///", lw=0, alpha=0.6,
+                          zorder=0)
+        for s0, s1 in _spans(w[f"{channel}_rate"].isna()):
+            x.axvspan(s0, s1, facecolor="none", edgecolor=_SHADE_GAP, hatch="xx", lw=0, zorder=0)
+
+    # (1) SEP context
+    for c, col, lab in [("ch1", _VIOLET, "ch1 (protons ~6–9 MeV)"), ("hi2", _RED, "hi2 (heavy ions)")]:
+        if f"{c}_rate" in w:
+            ref = h[f"{c}_rate"][quiet].median()
+            r = (w[f"{c}_rate"] / ref).rolling(3, center=True, min_periods=1).mean()
+            ax[0].plot(r.index, r, color=col, lw=1.4, label=lab, zorder=3)
+    ax[0].set_yscale("log")
+    y0lo, y0hi = ax[0].get_ylim()
+    ax[0].set_ylim(min(y0lo, 0.5), max(y0hi, 3.0))   # quiet periods: flat around 1, readable ticks
+    from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
+    ax[0].yaxis.set_major_locator(LogLocator(subs=(1.0, 3.0)))
+    ax[0].yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"×{v:g}"))
+    ax[0].yaxis.set_minor_formatter(NullFormatter())
+    ax[0].axhline(1, color=_MUTED, lw=0.8, zorder=1)
+    ax[0].set_ylabel("rate / typical level", color=_INK, fontsize=9)
+
+    # (2) GCR channel rate
+    ax[1].plot(w.index, w[f"{channel}_rate"], color=_BLUE_LIGHT, lw=0.8, label="hourly rate", zorder=2)
+    a6 = pp.aggregate(w, "6h", [channel])
+    ax[1].step(a6.index, a6[f"{channel}_rate"], where="post", color=_BLUE, lw=1.6, label="6 h rate",
+               zorder=3)
+    if f"{channel}_baseline" in w:
+        ax[1].plot(w.index, w[f"{channel}_baseline"], color=_INK, lw=1.1, ls="--",
+                   label="baseline (median of previous 14 d)", zorder=4)
+    # y range from the hours not contaminated by SEPs, so that the FD stays visible (the SEP peak is
+    # clipped here; it is visible in panel 1)
+    core = w[f"{channel}_rate"].loc[a:b]
+    if "sep_gcr" in w:
+        core = core[~w["sep_gcr"].loc[a:b].astype(bool)]
+    vals = pd.concat([core, w[f"{channel}_baseline"].loc[a:b]]) if f"{channel}_baseline" in w else core
+    if vals.notna().any():
+        vlo, vhi = float(vals.min()), float(vals.max())
+        pad = 0.08 * max(vhi - vlo, 0.02 * vhi)
+        ax[1].set_ylim(vlo - pad, vhi + 2 * pad)
+    ax[1].set_ylabel(f"{channel} [counts/min]", color=_INK, fontsize=9)
+
+    # (3) x_rel and the B1 curve
+    xr = 100 * w[f"{channel}_xrel"]
+    masked = w[sep_mask].astype(bool) if sep_mask and sep_mask in w else pd.Series(False, index=w.index)
+    sm = 100 * w[f"{channel}_xrel"].where(~masked).rolling(smooth_h, center=True,
+                                                          min_periods=int(0.75 * smooth_h)).mean()
+    ax[2].plot(xr.index, xr, color=_BLUE_LIGHT, lw=0.8, label="hourly x_rel", zorder=2)
+    ax[2].plot(sm.index, sm, color=_ORANGE, lw=1.8, label=f"B1: {smooth_h} h mean", zorder=4)
+    ax[2].axhline(0, color=_MUTED, lw=0.8, zorder=1)
+    ax[2].axhline(100 * threshold, color=_ORANGE, lw=1, ls=":", zorder=3,
+                  label=f"B1 threshold {100 * threshold:+.0f}%")
+    lo = float(np.nanmin([xr.loc[a:b].min(), -20]))
+    hi = float(np.nanmax([min(sm.loc[a:b].max() + 10, 40), 15]))
+    ax[2].set_ylim(max(lo - 3, -40), hi)
+    ax[2].set_ylabel(f"{channel} x_rel [%]", color=_INK, fontsize=9)
+
+    # candidate and NASA predictions
+    if onset is not None:
+        for x in ax:
+            x.axvline(pd.Timestamp(onset), color=_GREEN, lw=1.4, zorder=5)
+        ax[2].annotate("onset" + (" (in SEP tail)" if onset_in_sep_tail else ""), (pd.Timestamp(onset), hi),
+                       xytext=(3, -12), textcoords="offset points", fontsize=8, color=_INK)
+    if t_min is not None and depth is not None:
+        ax[2].plot([pd.Timestamp(t_min)], [100 * depth], "o", ms=6, color=_ORANGE, mec=_SURFACE, zorder=6)
+        ax[2].annotate(f"min {100 * depth:+.1f}%", (pd.Timestamp(t_min), 100 * depth), xytext=(6, -10),
+                       textcoords="offset points", fontsize=8, color=_INK)
+    ymax0 = ax[0].get_ylim()[1]
+    y2lo, y2hi = ax[2].get_ylim()
+    ybar = y2lo + 0.04 * (y2hi - y2lo)
+    if predictions is not None and len(predictions):
+        p = predictions[(predictions["predicted_impact_time"] >= a) & (predictions["predicted_impact_time"] <= b)]
+        for t, g in p.groupby("predicted_impact_time"):
+            for x in ax:
+                x.axvline(t, color=_INK, lw=0.9, ls=(0, (4, 3)), zorder=5)
+            # ±24 h matching tolerance (NOTES §6.4) as a bar at the bottom of panel 3
+            ax[2].plot([t - pd.Timedelta("24h"), t + pd.Timedelta("24h")], [ybar, ybar], color=_MUTED,
+                       lw=2.2, alpha=0.6, solid_capstyle="butt", zorder=5)
+            types = "+".join(_TYPE_SHORT.get(s, s) for s in g["impact_type"])
+            ax[0].annotate(f"NASA {types}", (t, ymax0), xytext=(2, -10), textcoords="offset points",
+                           fontsize=7.5, color=_INK, rotation=90, va="top")
+
+    ax[2].set_xlim(a, b)
+    ax[2].xaxis.set_major_locator(mdates.DayLocator(interval=1 if (b - a).days <= 10 else 2))
+    ax[2].xaxis.set_minor_locator(mdates.HourLocator(byhour=[0, 12]))
+    ax[2].xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    ax[2].set_xlabel("UTC", color=_MUTED, fontsize=8.5)
+
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    handles = [h_ for x in ax for h_ in x.get_legend_handles_labels()[0]]
+    handles += [Line2D([], [], color=_GREEN, lw=1.4, label="B1 onset"),
+               Line2D([], [], color=_INK, lw=0.9, ls=(0, (4, 3)), label="NASA predicted arrival"),
+               Line2D([], [], color=_MUTED, lw=2.2, alpha=0.6, label="±24 h tolerance (bottom of panel 3)"),
+               Patch(color=_SHADE_CONTEXT, label="sep_flag (SEP context, ch1)"),
+               Patch(color=_SHADE_GCR, label="sep_gcr (removed by B1)"),
+               Patch(facecolor="none", edgecolor="#eda100", hatch="///", label="sep_tail (onset uncertain)"),
+               Patch(facecolor="none", edgecolor=_SHADE_GAP, hatch="xx", label="no data")]
+    fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, fontsize=8,
+               bbox_to_anchor=(0.5, -0.005))
+    fig.suptitle(title or f"{channel} around {t0:%d/%m/%Y %H:%M} UTC", x=0.08, ha="left", fontsize=11,
+                 fontweight="bold", color=_INK)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.92, bottom=0.15)
     return fig

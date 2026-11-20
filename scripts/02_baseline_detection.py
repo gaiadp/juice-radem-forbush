@@ -5,8 +5,9 @@ Usage (from the repo root):
                                             [--smooth-h 24] [--sep-mask gcr|context|none]
 Input : data/interim/radem_psa_hourly.parquet (scripts/01_preprocess_psa.py) and the NASA lists in
         data/raw/nasa/. Only the main scope is used (column `in_scope`, NOTES §1.4).
-Output: results/tables/candidates_B1_<channel>.csv
+Output: results/tables/candidates_B1_<channel>.csv  (one row per candidate + the B1 parameters used)
         results/tables/nasa_vs_B1_<channel>_tol{6,12,24}h.csv
+Figures of the candidates: scripts/04_plot_candidates.py.
 
 --channel: any channel with an `_xrel` column (config `psa.gcr_candidates`, or `gcr` = combined
 channel). e8, cu4, cu5 are masked from 02/11 and 02/12/2025 (stuck counters, NOTES §2.3).
@@ -64,6 +65,9 @@ def main():
     cand.insert(0, "channel", args.channel)
     if "sep_tail" in h.columns:  # onset inside an SEP tail -> uncertain (NOTES §2.5)
         cand["onset_in_sep_tail"] = h["sep_tail"].reindex(cand["onset"]).fillna(False).to_numpy(dtype=bool)
+    # B1 parameters, so that the figures (scripts/04_plot_candidates.py) redraw the same curve
+    cand["threshold"], cand["min_duration_h"] = args.threshold, args.min_duration_h
+    cand["smooth_h"], cand["sep_mask"] = args.smooth_h, mask_col or "none"
 
     tables = path(cfg, "tables_dir")
     tables.mkdir(parents=True, exist_ok=True)

@@ -25,7 +25,7 @@ times predicted by NASA (CCMC/DONKI, WSA-ENLIL+Cone) at JUICE.
 │   ├── features.py           # sliding windows + hand-crafted features
 │   ├── models.py             # ML models (GBM, 1D-CNN)
 │   ├── evaluation.py         # event matching, metrics, NASA comparison
-│   └── plotting.py
+│   └── plotting.py           # quick-look figures (tutors' layout): plot_event (CSV), plot_psa_event (PSA)
 ├── scripts/                  # pipeline steps, run in order (01_, 02_, ...)
 ├── notebooks/                # exploration (NN_topic_initials.ipynb)
 ├── results/{figures,tables}/ # generated outputs
@@ -85,6 +85,8 @@ python scripts/01_preprocess_psa.py        # -> data/interim/radem_psa_hourly.pa
 python scripts/02_baseline_detection.py    # B1 on 2025, --channel ch8 by default (--channel gcr = combined channel)
                                            #   -> results/tables/candidates_B1_<channel>.csv, nasa_vs_B1_<channel>_tol*h.csv
 python scripts/03_channel_selection.py     # -> results/tables/chsel_*.csv, report/figures/chsel_*.{pdf,png}
+python scripts/04_plot_candidates.py       # quick-look figure of each B1 candidate, --channel gcr by default
+                                           #   -> results/figures/candidates_B1_<channel>/*.png + index.csv
 
 # older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl
