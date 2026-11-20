@@ -68,3 +68,50 @@ def test_causal_baseline_fixed_min_periods_does_not_depend_on_length():
     # the old rule (min_periods from the series length) gives a different result
     old_full, old_short = pp.causal_baseline(rate, 14), pp.causal_baseline(short, 14)
     assert old_full[short.index].isna().sum() != old_short.isna().sum()
+
+
+def _minutes(n_hours=2, **cols):
+    idx = pd.date_range("2025-01-01", periods=60 * n_hours, freq="1min", tz="UTC")
+    return pd.DataFrame({c: float(v) for c, v in cols.items()}, index=idx)
+
+
+def test_channel_mask_keeps_the_other_channels_of_the_group():
+    df = _minutes(e2=10, e8=10)
+    df.iloc[90:, df.columns.get_loc("e8")] = 1e7          # e8 stuck from minute 90 (hour 2)
+    masks = [{"channels": ["e8"], "start": "2025-01-01 01:30", "end": None}]
+    masked = pp.channel_mask_minutes(df.index, ["e2", "e8"], masks)
+    assert masked["e8"].sum() == 30 and not masked["e2"].any()
+    h = pp.resample_counts_by_group(df, {"e": ["e2", "e8"]}, "1h", 0.8)
+    h = pp.mask_channels(h, masked.resample("1h").max())
+    assert h["e8_counts"].iloc[0] == 600 and np.isnan(h["e8_counts"].iloc[1])
+    assert h["e2_counts"].iloc[1] == 600 and h["n_valid_e"].iloc[1] == 60
+
+
+def test_combined_channel_needs_all_channels_present_and_unmasked():
+    df = _minutes(n_hours=1, ch8=6, e2=8, e3=9)
+    df.iloc[5, df.columns.get_loc("e3")] = np.nan
+    masked = pd.DataFrame(False, index=df.index, columns=["e2"])
+    masked.iloc[10, 0] = True
+    g = pp.combined_channel(df, ["ch8", "e2", "e3"], masked=masked)
+    assert g.iloc[0] == 23 and np.isnan(g.iloc[5]) and np.isnan(g.iloc[10]) and g.notna().sum() == 58
+
+
+def test_aggregate_is_exact_and_reproduces_the_hourly_values():
+    idx = pd.date_range("2025-01-01", periods=48, freq="1h", tz="UTC")
+    rng = np.random.default_rng(1)
+    n = np.full(48, 60)
+    n[30] = 50                                           # an hour with 50 valid minutes
+    counts = rng.poisson(6.0 * n).astype(float)
+    counts[40:] = np.nan                                 # last 8 hours missing
+    h = pd.DataFrame({"ch8_counts": counts, "n_valid_ch": n, "ch8_baseline": 6.0,
+                      "sep_flag": False, "in_scope": True}, index=idx)
+    h["ch8_rate"] = h["ch8_counts"] / h["n_valid_ch"]
+    a1 = pp.aggregate(h, "1h", ["ch8"])
+    np.testing.assert_allclose(a1["ch8_xrel"], h["ch8_rate"] / 6.0 - 1)
+    a6 = pp.aggregate(h, "6h", ["ch8"])
+    assert a6["ch8_counts"].iloc[0] == counts[:6].sum()
+    assert a6["ch8_n_valid"].iloc[5] == 350                 # hours 30-35: 5*60 + 50
+    np.testing.assert_allclose(a6["ch8_expected"].iloc[5], 6.0 * 350)
+    np.testing.assert_allclose(a6["ch8_z"].iloc[0], (counts[:6].sum() - 2160) / np.sqrt(2160))
+    assert np.isnan(a6["ch8_xrel"].iloc[7])                  # hours 42-47: no data
+    assert np.isnan(a6["ch8_xrel"].iloc[6])                  # hours 36-41: 4 of 6 hours -> 67% < 80%

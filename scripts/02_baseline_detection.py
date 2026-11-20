@@ -1,7 +1,19 @@
-"""Step 2: baseline detector (B1, threshold on x_rel) + comparison with NASA predictions.
+"""Step 2: baseline detector B1 (threshold on x_rel) + comparison with NASA predictions.
 
-Usage:  python scripts/02_baseline_detection.py [--threshold -0.03]
-Output: results/tables/candidates_B1.csv, results/tables/nasa_vs_B1_tol{6,12,24}h.csv
+Usage (from the repo root):
+    python scripts/02_baseline_detection.py [--channel ch8] [--threshold -0.03] [--min-duration-h 12] [--smooth-h 24]
+Input : data/interim/radem_psa_hourly.parquet (scripts/01_preprocess_psa.py) and the NASA lists in
+        data/raw/nasa/. Only the main scope is used (column `in_scope`, NOTES §1.4).
+Output: results/tables/candidates_B1_<channel>.csv
+        results/tables/nasa_vs_B1_<channel>_tol{6,12,24}h.csv
+
+--channel: any channel with an `_xrel` column (config `psa.gcr_candidates`). Avoid e8, cu4, cu5: their
+counters are stuck from 02/11/2025 (NOTES §2.3).
+
+Known limitations, to fix in PLAN phase 2 (NOTES §6.4, §7): fixed threshold (not calibrated on a
+false-alarm rate), one-to-one NASA matching without groups, no `undeterminable` status, no null rate
+from random times, the NASA date typo `0205` is not corrected yet. The SEP-flagged hours are removed
+before smoothing, and the current flag also covers whole FD days (NOTES §2.5).
 """
 import argparse
 import sys
@@ -19,29 +31,42 @@ from radem_fd.io import load_nasa_predictions  # noqa: E402
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--channel", default="ch8", help="channel with an _xrel column (default ch8)")
     ap.add_argument("--threshold", type=float, default=-0.03)
     ap.add_argument("--min-duration-h", type=int, default=12)
     ap.add_argument("--smooth-h", type=int, default=24)
     args = ap.parse_args()
 
     cfg = load_config()
-    h = pd.read_pickle(path(cfg, "interim_dir") / "radem_hourly.pkl")
-    # ch8 has only ~400-480 counts/h -> ~5% Poisson noise per hour: smooth over 24 h before
-    # thresholding (centred window: offline analysis, onset refined later on hourly data).
-    x = h["ch8_xrel"].where(~h["sep_flag"]).rolling(args.smooth_h, center=True,
-                                                    min_periods=int(0.75 * args.smooth_h)).mean()
+    per = cfg["period"]
+    h = pd.read_parquet(path(cfg, "psa_hourly"))
+    col = f"{args.channel}_xrel"
+    if col not in h.columns:
+        available = sorted(c[:-5] for c in h.columns if c.endswith("_xrel"))
+        raise SystemExit(f"no column {col} in {path(cfg, 'psa_hourly')}; available: {', '.join(available)}")
+    h = h[h["in_scope"]]
 
+    # ~5% Poisson noise per hour for ch8: smooth over 24 h before thresholding (centred window:
+    # offline analysis; the onset is refined later on hourly data).
+    x = h[col].where(~h["sep_flag"]).rolling(args.smooth_h, center=True,
+                                             min_periods=int(0.75 * args.smooth_h)).mean()
     cand = threshold_detector(x, args.threshold, args.min_duration_h)
+    cand.insert(0, "channel", args.channel)
+
     tables = path(cfg, "tables_dir")
     tables.mkdir(parents=True, exist_ok=True)
-    cand.to_csv(tables / "candidates_B1.csv", index=False)
-    print(f"{len(cand)} candidate FDs (threshold {args.threshold:.0%})")
+    cand.to_csv(tables / f"candidates_B1_{args.channel}.csv", index=False)
+    print(f"{len(cand)} candidate FDs on {args.channel} in {per['start']} -> {per['end']} "
+          f"(threshold {args.threshold:.0%}, >= {args.min_duration_h} h, {args.smooth_h} h smoothing)")
 
+    lo = pd.Timestamp(per["start"], tz="UTC")
+    hi = pd.Timestamp(per["end"], tz="UTC") + pd.Timedelta("1D")
     nasa = load_nasa_predictions(path(cfg, "nasa_dir"))
-    nasa = nasa[nasa.predicted_impact_time.between(h.index.min(), h.index.max())]
+    nasa = nasa[(nasa.predicted_impact_time >= lo) & (nasa.predicted_impact_time < hi)]
+    print(f"{len(nasa)} NASA predictions in the period")
     for tol in cfg["evaluation"]["tolerances_h"]:
         comp = nasa_comparison(cand, nasa, tol)
-        comp.to_csv(tables / f"nasa_vs_B1_tol{tol}h.csv", index=False)
+        comp.to_csv(tables / f"nasa_vs_B1_{args.channel}_tol{tol}h.csv", index=False)
         rate = comp.groupby("impact_type")["status"].apply(lambda s: (s == "confirmed").mean())
         print(f"  tol +-{tol:>2} h  confirmed fraction by impact type: {rate.round(2).to_dict()}")
 

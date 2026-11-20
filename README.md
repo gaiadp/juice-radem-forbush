@@ -40,6 +40,8 @@ times predicted by NASA (CCMC/DONKI, WSA-ENLIL+Cone) at JUICE.
 > to be reviewed (which optional libraries we keep, PyTorch for the 1D-CNN, version pins).
 
 Python **≥ 3.10** is required (the code uses `X | None` type hints). Two options, both run from the repository root.
+**Use option B (conda, `environment.yml`)**, so that the whole team runs the same library versions
+(NOTES §10); option A is only a fallback.
 
 **Option A: pip + venv**
 
@@ -80,10 +82,12 @@ Main scope: 2025 (see [`NOTES.md`](NOTES.md) §1.4).
 # main pipeline for 2025 (ESA PSA raw files, all channels)
 python scripts/00_psa_to_interim.py        # -> data/interim/radem_psa_minutes.parquet (+ checks vs RADEM_data.csv)
 python scripts/01_preprocess_psa.py        # -> data/interim/radem_psa_hourly.parquet
+python scripts/02_baseline_detection.py    # B1 on 2025, --channel ch8 by default (--channel gcr = combined channel)
+                                           #   -> results/tables/candidates_B1_<channel>.csv, nasa_vs_B1_<channel>_tol*h.csv
+python scripts/03_channel_selection.py     # -> results/tables/chsel_*.csv, report/figures/chsel_*.{pdf,png}
 
-# older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now
+# older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl
-python scripts/02_baseline_detection.py    # -> results/tables/candidates_B1.csv, nasa_vs_B1_*.csv (reads radem_hourly.pkl)
 
 pytest -q
 ```

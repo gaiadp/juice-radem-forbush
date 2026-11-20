@@ -110,6 +110,97 @@ def resample_counts_by_group(df_min: pd.DataFrame, groups: dict[str, list[str]],
     return pd.DataFrame(out)
 
 
+def channel_mask_minutes(index: pd.DatetimeIndex, channels, masks: list[dict] | None) -> pd.DataFrame:
+    """Per-channel mask (True = discard) on a minute index, from a list of
+    {channels: [...], start: "...", end: "..." or None} (config `psa.channel_masks`, NOTES §2.3).
+    end = None means until the end of the data. Channels not in `channels` are ignored."""
+    out = pd.DataFrame(False, index=index, columns=list(channels))
+    for mk in masks or []:
+        sel = index >= pd.Timestamp(mk["start"], tz="UTC")
+        if mk.get("end"):
+            sel &= index <= pd.Timestamp(mk["end"], tz="UTC")
+        for c in mk["channels"]:
+            if c in out.columns:
+                out.loc[sel, c] = True
+    return out
+
+
+def mask_channels(h: pd.DataFrame, bad: pd.DataFrame) -> pd.DataFrame:
+    """Set the binned values (`_counts`, `_rate`, `_rate_err`) of single channels to NaN where `bad`
+    is True (bool DataFrame on the bins, one column per channel). The other channels of the same
+    group and `n_valid_<group>` are not touched: a stuck counter does not invalidate its neighbours."""
+    h = h.copy()
+    for c in bad.columns:
+        m = bad[c].reindex(h.index, fill_value=False).to_numpy(dtype=bool)
+        if not m.any():
+            continue
+        for suffix in ("_counts", "_rate", "_rate_err"):
+            if f"{c}{suffix}" in h.columns:
+                h.loc[m, f"{c}{suffix}"] = np.nan
+    return h
+
+
+def combined_channel(counts: pd.DataFrame, channels: list[str], masked: pd.DataFrame | None = None,
+                     name: str = "gcr") -> pd.Series:
+    """Minute sum of the counts of `channels` (combined GCR channel, NOTES §2.4 and §5 step 11).
+    NaN when one of the channels is missing or masked in that minute, so that every valid minute of
+    the combined channel contains all of them."""
+    s = counts[channels].sum(axis=1, min_count=len(channels))
+    if masked is not None:
+        cols = [c for c in channels if c in masked.columns]
+        if cols:
+            s = s.where(~masked[cols].reindex(s.index, fill_value=False).any(axis=1))
+    return s.rename(name)
+
+
+def aggregate(h: pd.DataFrame, rule: str, channels: list[str] | None = None,
+              min_coverage: float = 0.8) -> pd.DataFrame:
+    """Aggregate the hourly table (scripts/01_preprocess_psa.py) to a coarser resolution ("6h", "12h",
+    "1D", ...) exactly: counts and valid minutes are summed, so the quantities keep the definitions of
+    the hourly table (data/README.md):
+
+        N = Σ counts      n = Σ valid minutes      rate = N / n      rate_err = √N / n
+        E = Σ baseline_h · n_h  (expected counts)   x_rel = N_E / E − 1      z = (N_E − E) / √E
+
+    N_E sums only the hours that also have a baseline. A bin is kept only if its valid minutes are
+    ≥ min_coverage × bin length (separately for N and for N_E), so bins at the edges of the table or
+    around gaps are NaN. With rule = "1h" the hourly values are returned unchanged.
+    Per channel: {c}_counts, {c}_n_valid, {c}_rate, {c}_rate_err and, for channels with a baseline,
+    {c}_expected, {c}_xrel, {c}_z. Also: n_hours, sep_frac (fraction of SEP-flagged hours), in_scope
+    (all hours of the bin in scope). channels: default every channel with a `_counts` column.
+    """
+    bin_min = pd.Timedelta(rule) / pd.Timedelta("1min")
+    if channels is None:
+        channels = [c[: -len("_counts")] for c in h.columns if c.endswith("_counts")]
+    out = {}
+    for c in channels:
+        nv = h[f"n_valid_{re.match(r'[a-z]+', c).group(0)}"]
+        cnt = h[f"{c}_counts"]
+        has = cnt.notna()
+        n = nv.where(has, 0).resample(rule).sum()
+        good = n >= min_coverage * bin_min
+        N = cnt.where(has).resample(rule).sum(min_count=1).where(good)
+        out[f"{c}_counts"] = N
+        out[f"{c}_n_valid"] = n
+        out[f"{c}_rate"] = N / n.where(good)
+        out[f"{c}_rate_err"] = np.sqrt(N) / n.where(good)
+        if f"{c}_baseline" in h.columns:
+            b = h[f"{c}_baseline"]
+            hb = has & b.notna()
+            ok = nv.where(hb, 0).resample(rule).sum() >= min_coverage * bin_min
+            NE = cnt.where(hb).resample(rule).sum(min_count=1)
+            E = (b * nv).where(hb).resample(rule).sum(min_count=1)
+            out[f"{c}_expected"] = E.where(ok)
+            out[f"{c}_xrel"] = (NE / E - 1).where(ok)
+            out[f"{c}_z"] = ((NE - E) / np.sqrt(E)).where(ok)
+    out["n_hours"] = pd.Series(1, index=h.index).resample(rule).sum()
+    if "sep_flag" in h.columns:
+        out["sep_frac"] = h["sep_flag"].astype(float).resample(rule).mean()
+    if "in_scope" in h.columns:
+        out["in_scope"] = h["in_scope"].astype(int).resample(rule).min().astype(bool)
+    return pd.DataFrame(out)
+
+
 def causal_baseline(rate: pd.Series, days: int = 14, mask: pd.Series | None = None,
                     segments: pd.Series | None = None, min_periods: int | None = None) -> pd.Series:
     """Rolling MEDIAN of the PREVIOUS `days` days (causal: the FD itself does not pull it down).

@@ -173,6 +173,8 @@ up in two steps: at **2024-07-04 12:00** (end of the tutors' offset correction, 
   - ⚠️ **Instrument anomaly at the end of 2025** (found 18/11): from **02/11/2025 01:32** ELECTRONS bin 8 and
     CUSTOM 5 (CUSTOM 4 from 02/12) count ~10⁷ per minute (median ~10) until the end of the data (22/12)
     → 12% of the 2025 minutes of e8/cu5 unusable; these channels are excluded (§2.4). To ask the tutors.
+    In the hourly table these channels are NaN from those hours on (config `psa.channel_masks`, §5 step 3);
+    `scripts/00_psa_to_interim.py` reports any candidate channel with absurd counts not covered by a mask.
   - Shared counts (minute residual correlations, §2.4): cu5 contains e8 (corr 0.70), cu4–cu5 0.65;
     neighbouring ELECTRONS bins 0.05–0.12, DD sensors ≤ 0.07, ch8 ≈ 0 with all.
 - Count uncertainty: √N (EAICD §6.1.1.1).
@@ -207,12 +209,17 @@ explained below):**
 - **Combined GCR channel = ch8 + ELECTRONS 2–7 (sum of counts)**, saved in config `psa.gcr_combined`.
   ~85,000 counts/day (ch8 alone 9,200). Hourly counting noise **5.1% → 1.9%**, 6 h noise **2.3% → 0.9%**.
   FD depth on the reference FDs unchanged (−8…−16% daily).
-- **Two kinds of noise.** On 286 quiet days of 2025 the *daily* scatter of ch8 x_rel is **2.6%**, not the
-  1.0% of Poisson: the rest is real GCR variability (CIRs, small decreases, modulation), common to all
-  channels → combining channels reduces only the counting part (daily scatter 2.6% → 2.2%). So the gain
-  is mainly at **hourly / 6 h resolution** (onset timing, short FDs); at daily resolution detection is
-  limited by real GCR variability, not by counts → the detector must use the **shape** (fast drop + slow
-  recovery, B2/M1/M2), not only the depth. The 3σ ≈ 4% per day of §3 is therefore optimistic.
+- **Two kinds of noise.** On 286 quiet days of 2025 the *daily* scatter of ch8 x_rel (relative to the
+  causal 14-day baseline) is **2.6%**, not the 1.0% of Poisson: the rest is real GCR variability (CIRs,
+  small decreases, modulation over days to weeks), common to all channels → relative to that baseline,
+  combining channels reduces only the counting part (2.6% → 2.2% per day). Relative to the local level
+  (neighbouring days) the daily scatter is close to Poisson and the combined channel halves it
+  (1.3% → 0.7%; definitions and table in §3). So the gain of the combined channel is large at
+  **hourly / 6 h resolution** (onset timing, short FDs) and, at daily scale, for methods that compare
+  with the level just before the drop; a plain threshold on x_rel is limited by the real GCR variability
+  → the detector must use the **shape** (fast drop + slow recovery, B2/M1/M2) with a local background,
+  not only the depth. 3σ limits per method: §3 (~8% per day for a threshold on x_rel with ch8, ~4% for a
+  local comparison).
 - Criteria and outcome per channel (details in the script docstring):
   - data quality: e8, cu5 (from 02/11) and cu4 (from 02/12) spiky → excluded (§2.3);
   - counting noise (high-frequency hourly part) ≈ Poisson for **all** channels (ratio 0.96–1.02);
@@ -346,10 +353,34 @@ group and the days of the event. Main points:
   23/12/2025 to 13/01/2026, 4 d from 28/10 to 01/11/2025.
 - **ch8 ≈ 480 counts/h in C1, ≈ 380 counts/h in C2** (median; ≈ 9,200 counts/day in C2).
   Poisson noise (1/√N): **~5% per hour, ~2% per 6 h, ~1% per day.**
-  Checked on 447 quiet days of C2 (13/11): per minute variance/mean ≈ 1.02 (Poisson); observed relative
-  noise 5.2% (1 h), 2.3% (6 h), **1.3% (1 day)**, slightly above Poisson on long blocks because of
-  slow GCR variations. A 3σ detection needs a drop of ~15% (1 h), ~7% (6 h), **~4% (1 day)**.
-  This is why the tutors used daily sums, and why template fitting / combining channels matters (§7).
+  Checked on 447 quiet days of C2 (13/11, `RADEM_data.csv`): per minute variance/mean ≈ 1.02 (Poisson);
+  scatter between neighbouring blocks 5.2% (1 h), 2.3% (6 h), 1.3% (1 day).
+- **Noise: the value depends on the reference.** Robust scatter (%) on the 286 quiet days of 2025 of
+  §2.4 (in scope, no SEP-flagged hour, outside the reference FDs), PSA hourly table:
+
+  | Series, bin | Poisson 1/√N | (A) vs causal 14-day baseline (= `x_rel`) | (B) bin to bin (consecutive bins, ÷√2) | (C) vs centred 7-day median |
+  |---|---|---|---|---|
+  | ch8, 1 h | 5.1 | 5.8 | 5.2 | 5.4 |
+  | ch8, 6 h | 2.1 | 3.2 | 2.2 | 2.3 |
+  | ch8, 1 day | 1.0 | **2.6** | **1.3** | 1.1 |
+  | ch8 + e2–e7, 1 h | 1.7 | 3.1 | 1.9 | 2.1 |
+  | ch8 + e2–e7, 6 h | 0.7 | 2.5 | 0.9 | 1.0 |
+  | ch8 + e2–e7, 1 day | 0.3 | 2.2 | 0.7 | 0.4 |
+
+  - The values of 13/11 above (5.2% / 2.3% / 1.3%) agree with (B): they are the scatter **between
+    neighbouring bins**, close to Poisson.
+  - (A) is the scatter of `x_rel`, used by the threshold detectors (B0, B1). On top of the counting noise
+    it contains the slow GCR variations (days to weeks, a few %) that a trailing 14-day median cannot
+    follow. They are common to all channels, so the combined channel reduces (A) only from 2.6% to 2.2%
+    per day (§2.4).
+  - Relative to the local level (B, C) the scatter is close to Poisson, and the combined channel halves it
+    at daily scale too (1.3% → 0.7% bin to bin).
+  - **3σ detection limit, depending on the method:**
+    - threshold on `x_rel` (A), ch8: ~17% (1 h), ~10% (6 h), **~8% (1 day)**; combined channel ~7% per day;
+    - comparison with the level just before the drop (B: template fit with a local background, §6.4, §7
+      B2), ch8: ~16% (1 h), ~7% (6 h), **~4% (1 day)**; combined channel ~6% (1 h), ~3% (6 h), **~2% (1 day)**.
+  - This is why the tutors used daily sums, and why template fitting with a local background and the
+    combined channel matter (§7).
 - ch1: ~285 counts/h in C1 → ~33 counts/h in C2 (channel becomes differential).
 - At the C1→C2 change x_rel shows an artificial −70%. It comes from the window 2024-07-04 12:00 →
   09/07/2024, where ch8 is at ~1,400 counts/h (not corrected), between ~470/h before and ~410/h after.
@@ -393,9 +424,9 @@ Implemented in `src/radem_fd/preprocessing.py`, run by `scripts/01_preprocess.py
 
 1. **Load & clean:** parse UTC times, sort, drop duplicate timestamps, rename `ch1..ch8`. PSA files: round `TIME_UTC` to the minute, fill value 4294967295 → NaN; check that every CDF is readable (a failed download can leave an error page saved as `.cdf`).
 2. **Regular minute grid:** missing minutes → **NaN, never 0** (a 0 would look like a huge decrease). Adel's daily sums do not do this (gaps and partial days give fake dips, §3): one of our improvements over B0 (§7).
-3. **Exclusions:** calibration/test/switch-off periods → NaN. With the PSA housekeeping: `RADEM_MODE` ≠ 15 (normal), a detector head OFF or system errors → NaN for the affected channels (a head switched off looks like a −100% FD); in 2025 the few minutes of safe mode have no science records anyway (§3). Implemented in `preprocessing.psa_bad_minutes`, applied per detector head. Also mask ±1 day around each configuration change (to do). Configuration masks are only needed for the extensions (§1.4); in the main scope only the gaps and the quality mask matter.
+3. **Exclusions:** calibration/test/switch-off periods → NaN. With the PSA housekeeping: `RADEM_MODE` ≠ 15 (normal), a detector head OFF or system errors → NaN for the affected channels (a head switched off looks like a −100% FD); in 2025 the few minutes of safe mode have no science records anyway (§3). Implemented in `preprocessing.psa_bad_minutes`, applied per detector head. **Per-channel masks** for anomalous counters (config `psa.channel_masks`: e8, cu5 from 02/11/2025, cu4 from 02/12/2025, §2.3): the channel is NaN in every hour touched by the mask, without invalidating the other channels of its group (`preprocessing.mask_channels`). Also mask ±1 day around each configuration change (to do). Configuration masks are only needed for the extensions (§1.4); in the main scope only the gaps and the quality mask matter.
 4. **Configuration id** per timestamp: from `CONFIGURATION_ID` in the PSA files (the table in `config/default.yaml` only as fallback); in the main scope it is 2 everywhere (§3). Never compute anything (baseline, normalisation, features) across a configuration change.
-5. **Resampling by SUMMING counts** (not averaging rates) over 1 h (storage), 6 h and 1 day (detection). Keep `n_valid` minutes per bin; bins with coverage < 80% → NaN; rate = counts / n_valid; error = √counts / n_valid.
+5. **Resampling by SUMMING counts** (not averaging rates) over 1 h (storage), 6 h and 1 day (detection). Keep `n_valid` minutes per bin; bins with coverage < 80% → NaN; rate = counts / n_valid; error = √counts / n_valid. Only the hourly table is stored; 6 h / 12 h / 1 day are derived exactly from it with `preprocessing.aggregate` (sums of counts, valid minutes and expected counts, so x_rel and z keep the same definitions).
 6. **Configuration normalisation:** divide each configuration by its median over a quiet period (multiplicative, since an FD is a relative effect). Tutors used an additive shift: compare both quickly, keep the simplest that removes the jump. The detrending of step 8 removes the jump anyway if the baseline is computed per configuration. → Not needed in the main scope (one configuration); kept for the C1 extension.
 7. **SEP flag:** robust z-score (rolling median + MAD) on ch1/ch2 > 5σ (cf. Fig. 36 of the RADEM article). Use it (a) to exclude points from the baseline, (b) as a feature, (c) to mark "undeterminable" predictions. TODO: also use the ch1/ch8 ratio (an SEP raises low energies much more). ⚠️ In Config 2, ch2 is zero in most minutes and ch1 in about half → per-minute median and MAD are 0 and the z-score is undefined: compute the flag on **hourly sums of ch1** (or ch1+ch2). ⚠️ As defined, the flag covers whole FD days, because ch1 stays high for days after the SEP peak (§2.5): use it for (a) and (b) only; for (c) it must first be redefined as contamination of the GCR channels.
 8. **Baseline & detrending (key step):** `B(t)` = rolling **median** of the **previous** 14 days (try 7–27), excluding SEP-flagged points, computed within each configuration. `x_rel = C/B − 1`.
@@ -405,7 +436,7 @@ Implemented in `src/radem_fd/preprocessing.py`, run by `scripts/01_preprocess.py
    - `min_periods` of the rolling median = a fixed fraction of the window (e.g. 50% of 336 h), not dependent on the length of the loaded series (the current code uses `len(s)//1000` → results change with the loaded period: to fix).
 9. **Poisson z-score:** `z = (C − B·n)/√(B·n)` → significance independent of the resolution and of the count level (C1 vs C2).
 10. **Optional:** Anscombe `2√(C + 3/8)` (Poisson → ~Gaussian, constant variance), useful as input to the CNN. Smoothing (moving average / Savitzky-Golay) **only for visualisation and threshold baselines**: it smears the sharp onset.
-11. **Combined GCR channel** from the PSA channels: **ch8 + ELECTRONS 2–7** (choice of 18/11, §2.4; config `psa.gcr_combined`), sum of counts; variance/mean of the sum 1.28. To add to `scripts/01_preprocess_psa.py` (to do).
+11. **Combined GCR channel** from the PSA channels: **ch8 + ELECTRONS 2–7** (choice of 18/11, §2.4; config `psa.gcr_combined`), sum of counts; variance/mean of the sum 1.28. In the hourly table as channel **`gcr`** (minute sum, valid only when all 7 channels are present and unmasked; own `n_valid_gcr`, baseline, x_rel, z; ~3,600 counts/h). Its z is not N(0, 1): robust std ~1.9 on quiet hours (shared counts + slow GCR variations relative to the causal baseline, §3) → calibrate thresholds on quiet data.
 
 **Sanity checks to do:**
 - PSA files: every CDF readable; `CONFIGURATION_ID` constant (= 2 over 01/12/2024 → 22/12/2025, also on the
@@ -494,7 +525,7 @@ Ladder from simple to complex; each step must be compared to the previous one wi
 | ID | Method | Training | Notes |
 |---|---|---|---|
 | **B0** | The tutors' method applied to our data: daily sums of ch8, baseline (mean of the previous 14 days without peaks), % deviation, threshold. Two versions: **B0-literal** (as Adel: missing minutes count as 0) and **B0-gaps** (missing minutes = NaN, rate = counts / valid minutes) → shows how much of the gain comes only from handling gaps | none | the "standard baseline" to beat; it does not need to match Adel's numbers before July 2024 (§4) |
-| **B1** | Threshold on smoothed x_rel / z-score with min duration, multi-channel coherence, SEP mask | none | implemented (`detection.threshold_detector`); first run 11/11: ~50 candidates at −3%, 24 h smoothing. On 2025 the −3% threshold is crossed in 15% of the hours → calibrate it at a fixed false-alarm rate; the centred 24 h smoothing moves the onset up to ~12 h earlier → refine on hourly data. Multi-channel coherence with the PSA channels (§2.4) |
+| **B1** | Threshold on smoothed x_rel / z-score with min duration, multi-channel coherence, SEP mask | none | implemented (`detection.threshold_detector`); first run 11/11: ~50 candidates at −3%, 24 h smoothing. On 2025 the −3% threshold is crossed in 15% of the hours → calibrate it at a fixed false-alarm rate; the centred 24 h smoothing moves the onset up to ~12 h earlier → refine on hourly data. Multi-channel coherence with the PSA channels (§2.4). Runs on the PSA hourly table, 2025 only (`scripts/02_baseline_detection.py --channel …`, default ch8): 17 candidates at −3% on ch8. ⚠️ It misses the two strongest FDs of 2025 (06–08/01, 24–27/10): 56 of 72 and 90 of 96 hours are SEP-flagged and removed before smoothing (§2.5) |
 | **B2** | **Template matching / matched filter** with the FD profile, then Poisson fit | none (template from physics) | probably the strongest classical method: integrates the signal over days → sensitive to ~1–2% depths |
 | **M1** | Gradient boosting (HistGradientBoosting / LightGBM) or Random Forest on window features | synthetic | interpretable (feature importance) |
 | **M2** | 1D CNN on multi-channel windows (Anscombe/z-score input), output P(onset in window) (+ onset regression) | synthetic | needs many labels → synthetic makes it possible |
@@ -557,6 +588,8 @@ from the Sun; configuration id. Library for automatic features: `tsfresh` (optio
 ## 10. Working conventions
 - **Git:** `main` always working; one branch per task (`gaia/preprocessing`, …); pull before starting; small commits with clear messages.
 - **Never commit data** (`.gitignore` already does it). Data in `data/raw/` with the layout of `data/README.md` (default paths), or your own paths via `config/local.yaml`.
+- **Same environment for everyone:** create it from `environment.yml` (conda env `radem-fd`, README Setup), so that everybody runs the same library versions.
+- **Intermediate files in Parquet**, which any pandas version can read. Do not use pickle (`.pkl`) for files passed between scripts: a pickle written by one pandas version may not load with another (it happened with `radem_hourly.pkl`).
 - **Notebooks** for exploration (`NN_topic_initials.ipynb`), **reusable code in `src/`**; `nbstripout` to avoid committing outputs.
 - Figures for the report → `report/figures/` (committed); everything else in `results/` (regenerable).
 - At the end of each work session: **one entry in LOGBOOK.md** (what, results, where to restart).

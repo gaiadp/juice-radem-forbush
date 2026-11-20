@@ -5,6 +5,8 @@ Input : data/raw/psa/**/radem_raw_{sc,hk}_YYYYMMDD__*.cdf (any number of PSA_* d
 Period: config `period`, from `warmup_start` to `end` (NOTES §1.4)
 Output: data/interim/radem_psa_minutes.parquet  minute table (see io.load_radem_psa)
         results/tables/psa_channel_levels.csv   counts per channel, to choose the GCR channels
+        results/tables/psa_anomalies.csv        channels with absurd minute counts (stuck counters),
+                                                and whether config `psa.channel_masks` covers them
         results/tables/psa_vs_csv_shifts.csv    PSA PROTONS vs ch1..ch8 of RADEM_data.csv
                                                 (NOTES §5 sanity checks)
 """
@@ -17,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from radem_fd import preprocessing as pp  # noqa: E402
 from radem_fd.config import load_config, path  # noqa: E402
 from radem_fd.io import load_radem, load_radem_psa, psa_count_columns  # noqa: E402
 
@@ -80,6 +83,26 @@ def channel_levels(df: pd.DataFrame, per_day: pd.Series) -> pd.DataFrame:
     })
 
 
+def anomaly_report(df: pd.DataFrame, cols: list[str], factor: float, offset: float,
+                   masks: list[dict] | None) -> pd.DataFrame:
+    """Channels with absurd minute counts (> factor x median + offset), e.g. stuck counters.
+    Checked only on the candidate GCR channels: the low-energy SEP channels (ch1-ch7, cu1-cu3, ...)
+    rise by x100-1000 during SEPs, which is physics, not an instrument problem.
+    Report only: the masking is done in scripts/01_preprocess_psa.py from config `psa.channel_masks`.
+    covered_by_masks = fraction of the anomalous minutes inside those masks (should be 1)."""
+    masked = pp.channel_mask_minutes(df.index, cols, masks)
+    rows = []
+    for c in cols:
+        bad = df[c] > factor * df[c].median() + offset
+        if bad.any():
+            t = df.index[bad.to_numpy()]
+            rows.append({"channel": c, "anomalous_minutes": int(bad.sum()), "fraction": bad.mean(),
+                         "first": t.min(), "last": t.max(), "max_count": df[c].max(),
+                         "covered_by_masks": masked.loc[bad, c].mean()})
+    return pd.DataFrame(rows, columns=["channel", "anomalous_minutes", "fraction", "first", "last",
+                                       "max_count", "covered_by_masks"])
+
+
 def compare_with_csv(psa: pd.DataFrame, csv: pd.DataFrame, shifts: list[int]) -> pd.DataFrame:
     """Agreement of the PSA PROTONS with ch1..ch8 of the CSV for several time shifts (minutes)
     applied to the PSA index. The right shift gives ~100% identical minutes (Poisson counts of
@@ -124,6 +147,20 @@ def main():
     with pd.option_context("display.max_rows", None):
         print("\nCounts per channel (median over complete days):")
         print(lev.to_string())
+
+    psa = cfg["psa"]
+    checked = [c for c in psa["gcr_candidates"] if c in df.columns]
+    anom = anomaly_report(df, checked, psa["anomaly_factor"], psa["anomaly_offset"], psa.get("channel_masks"))
+    anom.to_csv(tables / "psa_anomalies.csv", index=False)
+    print(f"\nAnomalous counters among the {len(checked)} candidate GCR channels "
+          f"(minutes > {psa['anomaly_factor']} x median + {psa['anomaly_offset']}):")
+    if anom.empty:
+        print("  none")
+    for r in anom.itertuples():
+        flag = "covered by psa.channel_masks" if r.covered_by_masks >= 0.999 else \
+            f"NOT covered by psa.channel_masks ({r.covered_by_masks:.0%}): add a mask in the config"
+        print(f"  {r.channel:5s} {r.anomalous_minutes:6d} min ({r.fraction:.1%}), {r.first} -> {r.last}, "
+              f"max {r.max_count:.3g} -> {flag}")
 
     if args.no_compare:
         return

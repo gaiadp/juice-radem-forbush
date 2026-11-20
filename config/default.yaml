@@ -57,7 +57,19 @@ psa:
                    "dd13", "dd14", "dd15", "dd20", "dd21", "dd22", "dd23", "dd24", "dd29", "dd30", "dd31",
                    "cu4", "cu5"]
   # Chosen combined GCR channel (scripts/03_channel_selection.py, NOTES §2.4, 18/11): sum of counts.
+  # scripts/01_preprocess_psa.py adds it to the hourly table as channel "gcr".
   gcr_combined: ["ch8", "e2", "e3", "e4", "e5", "e6", "e7"]
+  # Per-channel masks for anomalous counters (NOTES §2.3). In scripts/01_preprocess_psa.py the hourly
+  # values of the channel are set to NaN in every hour touched by the period; the other channels of
+  # the same group are kept. end: null = until the end of the data. UTC.
+  channel_masks:
+    - {channels: ["e8", "cu5"], start: "2025-11-02 01:32", end: null, reason: "counter stuck at ~1e7 counts/min"}
+    - {channels: ["cu4"], start: "2025-12-02 19:03", end: null, reason: "counter stuck at ~1e7 counts/min"}
+  # Automatic check in scripts/00_psa_to_interim.py (report only, nothing is masked there), on the
+  # gcr_candidates only (SEP channels rise x100-1000 during SEPs): minutes with counts >
+  # anomaly_factor x median + anomaly_offset; compared with channel_masks.
+  anomaly_factor: 20
+  anomaly_offset: 50
   compare_shifts_min: [-120, -60, -3, -2, -1, 0, 1, 2, 3, 60, 120]   # PSA vs CSV time shifts tested
 
 synthetic:

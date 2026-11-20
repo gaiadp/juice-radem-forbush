@@ -99,6 +99,11 @@ for several time shifts).
 | `hi` | HEAVY_IONS, bin 2 | `hi2` | PIDH | ions 30.9–90 and >100 MeV/n; the most SEP-sensitive channel (NOTES.md §2.5). Bin 1 is dead and not loaded |
 | `dd` | DD (directional) sensors | 20 columns: `dd1`–`dd7`, `dd10`–`dd15`, `dd20`–`dd24`, `dd29`–`dd31` | DDH (directional head) | electrons >0.3–0.5 MeV, also protons >~40–50 MeV. Sensors 8, 9, 16–19, 25–28 (shadowed by the spacecraft) are not loaded |
 | `cu` | CUSTOM, bins 1–12 | `cu1`–`cu12` | EDH + PIDH | combinations of other bins: never add them to the channels they contain. `cu7` and `cu10` are almost always 0 |
+| `gcr` | combined GCR channel (hourly table only) | `gcr` | PIDH + EDH | minute sum of `ch8` + `e2`–`e7` (config `psa.gcr_combined`, NOTES.md §2.4); ~3,600 counts/h. Not exactly Poisson: var/mean of the sum 1.28 |
+
+⚠️ **Stuck counters:** `e8`, `cu5` (from 02/11/2025 01:32) and `cu4` (from 02/12/2025 19:03) count ~10⁷
+per minute until the end of the data. The minute table keeps the raw values; in the hourly table these
+channels are NaN from those hours on (config `psa.channel_masks`, NOTES.md §2.3).
 
 ### `radem_psa_minutes.parquet` — one row per science record
 551,249 rows × 62 columns (01/12/2024 00:00 → 22/12/2025 15:33). Index `time`: minute of the record
@@ -124,7 +129,7 @@ The housekeeping columns (`radem_mode` … `param_errors`) are NaN where no hous
 that minute (38 minutes).
 
 ### `radem_psa_hourly.parquet` — regular hourly grid
-9,280 rows × 258 columns (01/12/2024 00:00 → 22/12/2025 15:00). Index (unnamed): start of the hour.
+9,280 rows × 265 columns (01/12/2024 00:00 → 22/12/2025 15:00). Index (unnamed): start of the hour.
 **Every hour of the period is present**; hours without enough data are NaN.
 
 How it is built (`scripts/01_preprocess_psa.py`, NOTES.md §5):
@@ -132,27 +137,49 @@ How it is built (`scripts/01_preprocess_psa.py`, NOTES.md §5):
    with `integration_s` ≠ 60 are removed for that group. In this period it removes nothing (the safe-mode
    minutes have no science record).
 2. **Regular minute grid.** For each group, a minute is valid when all channels of the group are present.
-3. **Hourly sums** of the counts of the valid minutes: `<c>_counts` is exactly the sum of the minute
+3. **Combined channel `gcr`:** minute sum of `psa.gcr_combined`, valid only when all its channels are
+   present and none is masked; it is its own group (`n_valid_gcr`).
+4. **Hourly sums** of the counts of the valid minutes: `<c>_counts` is exactly the sum of the minute
    counts, nothing else is changed.
-4. An hour is kept only if ≥ 80% of its minutes are valid (`preprocessing.min_coverage`: ≥ 48 of 60),
+5. An hour is kept only if ≥ 80% of its minutes are valid (`preprocessing.min_coverage`: ≥ 48 of 60),
    otherwise its counts and rates are NaN. The coverage is computed on the minutes of the grid, so the
    last, partial hour (22/12/2025 15:00, 34 minutes) is kept.
-5. Derived columns (SEP flag, baseline, x_rel, z) are added next to the counts.
+6. **Per-channel masks** (config `psa.channel_masks`): the hourly values of a masked channel are NaN in
+   every hour touched by the mask; the other channels of its group and `n_valid_<group>` are not changed.
+   `scripts/00_psa_to_interim.py` checks the candidate channels for absurd minute counts and writes
+   `results/tables/psa_anomalies.csv`, saying whether the masks cover them.
+7. Derived columns (SEP flag, baseline, x_rel, z) are added next to the counts.
 
 | Column(s) | Type | Meaning |
 |---|---|---|
-| `<c>_counts` (50) | float | sum of the counts of the valid minutes of the hour |
-| `<c>_rate` (50) | float | counts per minute = `<c>_counts / n_valid_<group>`. Use the rate, not the counts, to compare hours: an hour with 57 valid minutes has fewer counts |
-| `<c>_rate_err` (50) | float | Poisson error of the rate = √counts / n_valid |
-| `n_valid_ch`, `n_valid_e`, `n_valid_hi`, `n_valid_dd`, `n_valid_cu` | int | valid minutes in the hour for that group (0–60) |
+| `<c>_counts` (51: 50 channels + `gcr`) | float | sum of the counts of the valid minutes of the hour |
+| `<c>_rate` (51) | float | counts per minute = `<c>_counts / n_valid_<group>`. Use the rate, not the counts, to compare hours: an hour with 57 valid minutes has fewer counts |
+| `<c>_rate_err` (51) | float | Poisson error of the rate = √counts / n_valid |
+| `n_valid_ch`, `n_valid_e`, `n_valid_hi`, `n_valid_dd`, `n_valid_cu`, `n_valid_gcr` | int | valid minutes in the hour for that group (0–60) |
 | `config_id` | float | highest `config_id` in the hour (NaN = no data) |
 | `phase` | category | mission phase of the first record of the hour |
 | `in_scope` | bool | True from 01/01/2025 (main scope, NOTES.md §1.4); December 2024 is only the warm-up of the baseline |
 | `sep_flag` | bool | True when the hourly rate of `ch1` or `ch2` is more than 5 robust σ (1.4826 × MAD) above its rolling 14-day median. ⚠️ It also covers whole FD days after strong SEPs: fine to exclude hours from the baseline, not to declare predictions undeterminable (NOTES.md §2.5) |
-| `<c>_baseline` (33) | float | causal baseline in counts per minute: median of `<c>_rate` over the **previous** 14 days, SEP hours excluded, never across a `config_id` change, at least 168 valid hours (50% of the window); values ≤ 0 → NaN |
-| `<c>_xrel` (33) | float | relative deviation `rate / baseline − 1` (−0.10 = 10% below the baseline) |
-| `<c>_z` (33) | float | Poisson z-score `(counts − baseline · n_valid) / √(baseline · n_valid)` |
+| `<c>_baseline` (34) | float | causal baseline in counts per minute: median of `<c>_rate` over the **previous** 14 days, SEP hours excluded, never across a `config_id` change, at least 168 valid hours (50% of the window); values ≤ 0 → NaN |
+| `<c>_xrel` (34) | float | relative deviation `rate / baseline − 1` (−0.10 = 10% below the baseline) |
+| `<c>_z` (34) | float | Poisson z-score `(counts − baseline · n_valid) / √(baseline · n_valid)` |
 
 `_baseline`, `_xrel` and `_z` exist only for the 33 candidate GCR channels (`config/default.yaml` →
-`psa.gcr_candidates`): `ch8`, `hi2`, `e1`–`e8`, the 20 DD sensors, `cu4`, `cu5`. They are NaN until
-08/12/2024 01:00 (the baseline needs 168 valid hours) and in the gaps.
+`psa.gcr_candidates`: `ch8`, `hi2`, `e1`–`e8`, the 20 DD sensors, `cu4`, `cu5`) and for `gcr`. They are
+NaN until 08/12/2024 01:00 (the baseline needs 168 valid hours), in the gaps and, for masked channels,
+from the start of the mask (their rate is NaN).
+
+**`z` is not N(0, 1) on real data.** Its robust std on quiet hours of 2025 is ~1.14 for ch8 and ~1.9 for
+`gcr`: on top of the Poisson noise, x_rel contains slow GCR variations relative to the causal baseline
+(NOTES.md §3), and the electron bins of `gcr` share some counts. Calibrate thresholds on quiet data.
+
+### Coarser resolutions (6 h, 12 h, 1 day)
+They are not stored: `preprocessing.aggregate` derives them **exactly** from the hourly table, by
+summing counts, valid minutes and expected counts (`E = Σ baseline · n_valid`), so `rate`, `rate_err`,
+`xrel` and `z` keep the definitions above. A bin is kept only if ≥ 80% of its minutes are valid.
+
+```python
+from radem_fd import preprocessing as pp
+d = pp.aggregate(h, "1D", ["ch8", "gcr"])   # columns: ch8_counts, ch8_n_valid, ch8_rate, ch8_rate_err,
+                                            # ch8_expected, ch8_xrel, ch8_z, ..., n_hours, sep_frac, in_scope
+```

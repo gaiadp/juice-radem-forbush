@@ -8,10 +8,17 @@ Output: data/interim/radem_psa_hourly.parquet
 Differences from scripts/01_preprocess.py (CSV version, kept for now):
 - all PSA channels (config `psa.gcr_candidates`), not only ch8;
 - quality mask from the housekeeping (RADEM_MODE, detector heads), applied per detector head;
+- per-channel masks for anomalous counters (config `psa.channel_masks`): the hourly values of the
+  channel are NaN in every hour touched by the mask, the other channels of the group are kept;
+- combined GCR channel "gcr" = minute sum of `psa.gcr_combined` (valid only when all its channels are
+  present and unmasked), with its own n_valid_gcr, baseline, x_rel and z. gcr_z uses the Poisson
+  formula like every channel, but it is not N(0, 1): on quiet hours of 2025 its robust std is ~1.9
+  (shared counts between electron bins, var/mean 1.28, plus the slow GCR variations relative to the
+  causal baseline, NOTES §3) -> calibrate thresholds on quiet data;
 - valid minutes counted per detector head (preprocessing.resample_counts_by_group);
 - baseline with a fixed min_periods (config `preprocessing.baseline_min_frac`);
 - analysis period from the config (`period`): warm-up rows are kept but flagged in_scope = False;
-- Parquet output.
+- Parquet output. Coarser resolutions (6 h, 1 day): preprocessing.aggregate(h, "6h").
 """
 import sys
 from pathlib import Path
@@ -51,7 +58,20 @@ def main():
 
     grid = pp.to_minute_grid(counts)
     grid = pp.apply_exclusions(grid, cfg["excluded_periods"])
-    h = pp.resample_counts_by_group(grid, groups, rule, pc["min_coverage"])
+
+    # per-channel masks (stuck counters, NOTES §2.3) and combined GCR channel (NOTES §5 step 11)
+    masked = pp.channel_mask_minutes(grid.index, cols, psa.get("channel_masks"))
+    groups_h = dict(groups)
+    if psa.get("gcr_combined"):
+        grid["gcr"] = pp.combined_channel(grid, psa["gcr_combined"], masked=masked)
+        groups_h["gcr"] = ["gcr"]
+    h = pp.resample_counts_by_group(grid, groups_h, rule, pc["min_coverage"])
+    bad_h = masked.resample(rule).max()
+    bad_h = bad_h.loc[:, bad_h.any()]
+    h = pp.mask_channels(h, bad_h)
+    for c in bad_h.columns:
+        print(f"  channel mask: {c} set to NaN in {int(bad_h[c].sum())} hours "
+              f"(from {bad_h.index[bad_h[c].to_numpy()][0]})")
 
     extra = {}
     extra["config_id"] = df["config_id"].resample(rule).max().reindex(h.index)
@@ -67,8 +87,9 @@ def main():
     segments = extra["config_id"].ffill().bfill()
     bins_per_day = pd.Timedelta("1D") / pd.Timedelta(rule)
     min_periods = int(pc["baseline_min_frac"] * pc["baseline_days"] * bins_per_day)
-    group_of = {c: g for g, gc in groups.items() for c in gc}
-    for c in psa["gcr_candidates"]:
+    group_of = {c: g for g, gc in groups_h.items() for c in gc}
+    with_baseline = list(psa["gcr_candidates"]) + (["gcr"] if "gcr" in groups_h else [])
+    for c in with_baseline:
         if f"{c}_rate" not in h:
             print(f"  warning: candidate channel {c} not in the data, skipped")
             continue
@@ -88,7 +109,11 @@ def main():
     print(f"Saved {out} ({out.stat().st_size / 1e6:.1f} MB): {len(h):,} hourly bins "
           f"({len(s):,} in scope {per['start']} -> {per['end']}), {h.shape[1]} columns")
     print("  valid bins in scope per group: " + ", ".join(
-        f"{g} {s[f'{gc[0]}_counts'].notna().mean():.1%}" for g, gc in groups.items()))
+        f"{g} {s[f'{gc[0]}_counts'].notna().mean():.1%}" for g, gc in groups_h.items()))
+    if "gcr" in groups_h:
+        print(f"  combined channel gcr = {' + '.join(psa['gcr_combined'])}: median "
+              f"{s['gcr_counts'].median():.0f} counts/h ({1 / np.sqrt(s['gcr_counts'].median()):.1%} "
+              f"Poisson noise per hour)")
     print(f"  SEP-flagged hours in scope: {s['sep_flag'].mean():.1%}")
     print(f"  baseline min_periods: {min_periods} bins of {rule}")
 
