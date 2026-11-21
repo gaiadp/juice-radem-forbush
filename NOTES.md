@@ -59,7 +59,9 @@ Contents
       and CUSTOM 5 (CUSTOM 4 from 02/12) count ~10⁷ per minute (median ~10) until the end of the data
       (22/12), while all other channels look normal. Is it a known instrument issue (noisy/hot sensor,
       change of threshold or mode after the gap of 28/10 → 01/11)? Does it continue in 2026, and should
-      these channels be discarded from 02/11 on? (We exclude e8, cu4, cu5 for now, §2.4.)
+      these channels be discarded from 02/11 on? (We exclude e8, cu4, cu5 for now, §2.4.) Related:
+      ELECTRONS bin 2 steps up by ~+30% from 10/11/2025 ~15 UTC (§2.3). Was a setting of the electron
+      head changed then?
 - [x] **Configuration in 2025:** `CONFIGURATION_ID` = 2 in all PSA files from 01/12/2024 to
       22/12/2025 → a single configuration in the main scope. The third configuration of the PSA readme
       (04/08/2024, small change of proton bin 3 only) keeps id 2. Still to ask, only for the extensions: a
@@ -71,6 +73,11 @@ Contents
 - [ ] NASA predictions for 2026 (we have a 2026 csv: is it complete?) and 2023–2024 → only needed for the extensions (§1.4).
 - [ ] Can they confirm a few "sure" FDs to use as anchor events (e.g. 24/03/2024, the big dip of 2024)?
 - [ ] What output format is most useful for them (table like Adel's? per-event plots?).
+- [ ] **SEP response of HEAVY_IONS bin 2** (§2.5): relative to the combined GCR channel it changes a lot
+      from event to event (peak x_rel ratio hi2 / `gcr` ≈ 77 on 04–05/01/2025, ≈ 16 on 22/10/2025, 12 h
+      means). Our hypothesis: it reflects the composition of the SEP (a flare contribution makes an event
+      richer in heavy ions than a proton-rich, shock-accelerated one) or its energy spectrum. Is this
+      right? Can hi2, or the hi2 / `gcr` ratio, be used to characterise the SEP type?
 
 ### 1.4 Analysis scope (decision 17/11, replaces the decision of 13/11)
 - **Main scope: 2025 (01/01/2025 → 31/12/2025).** Detection, evaluation and NASA comparison are done on
@@ -175,6 +182,13 @@ up in two steps: at **2024-07-04 12:00** (end of the tutors' offset correction, 
     → 12% of the 2025 minutes of e8/cu5 unusable; these channels are excluded (§2.4). To ask the tutors.
     In the hourly table these channels are NaN from those hours on (config `psa.channel_masks`, §5 step 3);
     `scripts/00_psa_to_interim.py` reports any candidate channel with absurd counts not covered by a mask.
+  - ⚠️ **Step in ELECTRONS bin 2:** from **10/11/2025 ~15 UTC** to the end of the data, e2 counts about
+    +30% more relative to e3–e7 (median 8 → 11 counts/min), while e3–e7 and ch8 do not change. It is a
+    step, not an SEP, and too small for the automatic check of `scripts/00_psa_to_interim.py`. e2 is
+    ~14% of `gcr`, so `gcr` jumps by ~+4%: for about a week, until the baseline absorbs the step, `gcr`
+    is +6…+10% above its baseline (12–16/11); afterwards an FD looks shallower on `gcr` than on ch8
+    (18/11: ch8 −7.4%, `gcr` −1.4% daily). Not masked yet: a mask would leave `gcr` empty until 22/12.
+    Options: drop e2 from `gcr`, or restart the baseline of `gcr` at the step (to decide, §2.4).
   - Shared counts (minute residual correlations, §2.4): cu5 contains e8 (corr 0.70), cu4–cu5 0.65;
     neighbouring ELECTRONS bins 0.05–0.12, DD sensors ≤ 0.07, ch8 ≈ 0 with all.
 - Count uncertainty: √N (EAICD §6.1.1.1).
@@ -329,12 +343,23 @@ group and the days of the event. Main points:
    | Column | Definition | Use | % of the 2025 hours |
    |---|---|---|---|
    | `sep_flag` (context) | ch1 or ch2 > 5 robust σ above its 14-day median (§5 step 7) | excluded from the baseline; feature (SEP before the drop = CME signature) | 9.9% |
-   | `sep_gcr` (contamination) | `gcr_z` > 3 × its robust std on quiet hours (1.89), ±3 h | hours removed by the detectors; "undeterminable" if they fill the window of a prediction (§6.4) | 4.3% |
+   | `sep_gcr` (contamination) | `gcr_z` > 3 × its robust std on quiet hours (1.89), only within ±6 h of `sep_flag` or `sep_tail`, then ±3 h | hours removed by the detectors; "undeterminable" if they fill the window of a prediction (§6.4) | 2.6% |
    | `sep_tail` | 6 h centred mean of hi2 x_rel > +50% | hours kept; an FD onset found there is uncertain | 4.3% |
 
-   - `sep_gcr` flags only the hours in which the GCR channel is clearly *above* its baseline (371 hours
-     in 2025, `gcr` x_rel median +10%). The 647 hours flagged only by the context flag have `gcr` x_rel
+   - `sep_gcr` flags only the hours in which the GCR channel is clearly *above* its baseline (226 hours
+     in 2025, `gcr` x_rel median +16%). The 647 hours flagged only by the context flag have `gcr` x_rel
      median −2.2%: no visible contamination, they are mostly FD hours.
+   - Why the SEP context is required: without it, 145 more hours had `gcr` above the threshold with no
+     SEP anywhere near (the closest `sep_flag` or `sep_tail` hour ≥ 79 h away).
+     - 67 h (13–16/01, 02/05, 22–23/06, 14–19/07): all GCR channels +4…+7% together, ch1 and hi2 flat. The
+       causal baseline (median of the previous 14 days) follows slow GCR changes about a week late, e.g. after
+       the January FD the rate recovers above its December level while the baseline still holds the low days.
+     - 78 h (12–16/11): ELECTRONS bin 2 steps up by about +30% relative to e3–e7 from 10/11/2025 ~15 UTC
+       to the end of the data, with no change in the other channels: an instrumental step, about +4% on `gcr`
+       until the baseline absorbs it (§2.3).
+     The ±6 h margin keeps the start of real SEPs: `gcr` rises up to 4 h before ch1 crosses its threshold
+     (faster, high-energy particles arrive first), e.g. 20–21/11 (23 hours in 2025). The B1 candidates do
+     not change, because these hours are all above the baseline.
    - Limit: when the SEP tail overlaps the start of the FD the two effects compensate (23/10 12–24 h:
      `gcr` −7.7% on average while hi2 is still +173%), so these hours are not in `sep_gcr`; `sep_tail`
      marks them (all 12).

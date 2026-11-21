@@ -250,14 +250,25 @@ def robust_std(x: pd.Series) -> float:
 
 
 def sep_contamination_flag(z: pd.Series, quiet: pd.Series, n_sigma: float = 3.0,
-                           pad_h: int = 3) -> tuple[pd.Series, float]:
+                           pad_h: int = 3, context: pd.Series | None = None,
+                           context_pad_h: int = 6) -> tuple[pd.Series, float]:
     """`sep_gcr` (NOTES §2.5): hours in which a GCR channel is clearly ABOVE its baseline, i.e.
     contaminated by SEP particles. z > n_sigma × (robust std of z on the `quiet` hours), extended by
     ±pad_h bins. Returns the flag and the robust std used. An SEP that overlaps the start of an FD can
-    compensate it and stay unflagged: see `sep_tail_flag`."""
+    compensate it and stay unflagged: see `sep_tail_flag`.
+
+    context: optional SEP context (e.g. sep_flag | sep_tail). If given, an hour above the threshold
+    counts only within ±context_pad_h bins of a context hour. Without an SEP the GCR channel can also
+    rise above its causal baseline because the baseline lags slow GCR changes, or because of an
+    instrumental step. The margin keeps the start of a real SEP, which reaches the GCR channel (high
+    energy, fast particles) a few hours before ch1/ch2 cross their threshold."""
     s = robust_std(z[quiet.reindex(z.index, fill_value=False)])
-    f = (z > n_sigma * s).astype(float)
-    f = f.rolling(2 * pad_h + 1, center=True, min_periods=1).max()
+    hit = z > n_sigma * s
+    if context is not None:
+        near = context.reindex(z.index, fill_value=False).astype(float)
+        near = near.rolling(2 * context_pad_h + 1, center=True, min_periods=1).max()
+        hit &= near.fillna(0).astype(bool)
+    f = hit.astype(float).rolling(2 * pad_h + 1, center=True, min_periods=1).max()
     return f.fillna(0).astype(bool).rename("sep_gcr"), s
 
 

@@ -104,6 +104,8 @@ for several time shifts).
 ⚠️ **Stuck counters:** `e8`, `cu5` (from 02/11/2025 01:32) and `cu4` (from 02/12/2025 19:03) count ~10⁷
 per minute until the end of the data. The minute table keeps the raw values; in the hourly table these
 channels are NaN from those hours on (config `psa.channel_masks`, NOTES.md §2.3).
+`e2` steps up by about +30% from 10/11/2025 ~15 UTC to the end of the data; it is not masked, and it
+enters `gcr` (NOTES.md §2.3).
 
 ### `radem_psa_minutes.parquet` — one row per science record
 551,249 rows × 62 columns (01/12/2024 00:00 → 22/12/2025 15:33). Index `time`: minute of the record
@@ -161,7 +163,7 @@ How it is built (`scripts/01_preprocess_psa.py`, NOTES.md §5):
 | `phase` | category | mission phase of the first record of the hour |
 | `in_scope` | bool | True from 01/01/2025 (main scope, NOTES.md §1.4); December 2024 is only the warm-up of the baseline |
 | `sep_flag` | bool | **SEP context**: the hourly rate of `ch1` or `ch2` is more than 5 robust σ (1.4826 × MAD) above its rolling 14-day median (9.9% of the 2025 hours). These hours are excluded from the baseline. ⚠️ It also covers whole FD days after strong SEPs: do not use it to remove hours in the detectors or to declare predictions undeterminable (NOTES.md §2.5) |
-| `sep_gcr` | bool | **SEP contamination** of the combined channel: `gcr_z` above 3 × its robust std on quiet hours, extended by ±3 h (config `psa.sep`; 4.3% of the 2025 hours). The detectors remove these hours |
+| `sep_gcr` | bool | **SEP contamination** of the combined channel: `gcr_z` above 3 × its robust std on quiet hours, counted only within ±6 h of `sep_flag` or `sep_tail` (without an SEP, `gcr` above its baseline is baseline lag or an instrumental step), then extended by ±3 h (config `psa.sep`; 2.6% of the 2025 hours). The detectors remove these hours |
 | `sep_tail` | bool | **SEP tail**: 6 h centred mean of `hi2_xrel` above +50% (4.3% of the 2025 hours). Hours kept, but an FD onset found there is uncertain (an SEP tail can compensate the start of an FD) |
 | `<c>_baseline` (34) | float | causal baseline in counts per minute: median of `<c>_rate` over the **previous** 14 days, SEP hours excluded, never across a `config_id` change, at least 168 valid hours (50% of the window); values ≤ 0 → NaN |
 | `<c>_xrel` (34) | float | relative deviation `rate / baseline − 1` (−0.10 = 10% below the baseline) |

@@ -26,7 +26,7 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [ ] B — Load the 2025 NASA list + tutors' tables: fix the `0205` date typo, groups of predictions (§3, §6.4)
 - [ ] B — Reproduce Adel's plots on 2–3 events of 2025 (e.g. 02/06/2025 and the "Yes" events): daily sums must match (§5 sanity checks)
 - [ ] C — Synthetic injector: check it on quiet periods (§6.3)
-- [ ] Questions for the call (§1.3): our channel choice (ch8 + e2–e7, hi2 not usable as GCR channel: show `chsel_*` figures), the e8/cu4/cu5 anomaly from 02/11/2025, configuration ids in 2025, UTC timestamps of the CSV
+- [ ] Questions for the call (§1.3): our channel choice (ch8 + e2–e7, hi2 not usable as GCR channel: show `chsel_*` figures), the e8/cu4/cu5 anomaly from 02/11/2025, configuration ids in 2025, UTC timestamps of the CSV, why the SEP response of hi2 varies so much between events (SEP composition?)
 
 ### Phase 2 · 23 Nov → call Mon 30 Nov — baselines and evaluation framework
 - [ ] B — Gold set: labelling protocol + independent labelling + consensus, blind (RADEM data only, before running models; compare with Adel afterwards) (§6.3)

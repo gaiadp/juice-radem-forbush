@@ -129,6 +129,19 @@ def test_sep_contamination_flag_uses_quiet_sigma_and_padding():
     assert not f.iloc[150]
 
 
+def test_sep_contamination_flag_needs_sep_context_when_given():
+    idx = pd.date_range("2025-01-01", periods=200, freq="1h", tz="UTC")
+    z = pd.Series(np.random.default_rng(3).normal(0, 2.0, 200), index=idx)
+    z.iloc[50] = 30.0                     # GCR channel high, no SEP nearby (baseline lag): not flagged
+    z.iloc[100] = 30.0                    # 4 h before the SEP context starts: flagged
+    context = pd.Series(False, index=idx)
+    context.iloc[104:120] = True
+    quiet = pd.Series(True, index=idx)
+    f, _ = pp.sep_contamination_flag(z, quiet, n_sigma=3.0, pad_h=3, context=context, context_pad_h=6)
+    assert not f.iloc[45:56].any()
+    assert f.iloc[97:104].all()
+
+
 def test_sep_tail_flag_on_centred_mean():
     idx = pd.date_range("2025-01-01", periods=48, freq="1h", tz="UTC")
     x = pd.Series(0.0, index=idx)

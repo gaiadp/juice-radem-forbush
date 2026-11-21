@@ -105,14 +105,19 @@ def main():
     # SEP flags (NOTES §2.5): sep_flag = context (above); sep_gcr = contamination of the GCR channel;
     # sep_tail = SEP tail (hi2 high), onset uncertain
     sc = psa["sep"]
-    quiet = extra["in_scope"] & ~sep
-    gz = f"{sc['gcr_channel']}_z"
-    if gz in extra:
-        extra["sep_gcr"], sigma_gcr = pp.sep_contamination_flag(extra[gz], quiet, sc["gcr_sigma"],
-                                                                sc["gcr_pad_h"])
     tx = f"{sc['tail_channel']}_xrel"
     if tx in extra:
         extra["sep_tail"] = pp.sep_tail_flag(extra[tx], sc["tail_window_h"], sc["tail_xrel"])
+    quiet = extra["in_scope"] & ~sep
+    gz = f"{sc['gcr_channel']}_z"
+    if gz in extra:
+        # sep_gcr only near an SEP seen by ch1/ch2 or hi2 (NOTES §2.5): outside, a GCR channel above
+        # its baseline is baseline lag or an instrumental step, not SEP contamination
+        ctx_pad = sc.get("gcr_context_pad_h")
+        ctx = None if ctx_pad is None else sep | extra.get("sep_tail", False)
+        extra["sep_gcr"], sigma_gcr = pp.sep_contamination_flag(
+            extra[gz], quiet, sc["gcr_sigma"], sc["gcr_pad_h"], context=ctx,
+            context_pad_h=ctx_pad if ctx_pad is not None else 0)
     h = pd.concat([h, pd.DataFrame(extra, index=h.index)], axis=1)
 
     out = path(cfg, "psa_hourly")
