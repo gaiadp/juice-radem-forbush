@@ -18,7 +18,8 @@ the January and October FDs. Candidates whose onset falls in an SEP tail (`sep_t
 `onset_in_sep_tail` = True: their onset is uncertain.
 
 Known limitations, to fix in PLAN phase 2 (NOTES §7): fixed threshold (not calibrated on a
-false-alarm rate), onset from the 24 h smoothed curve (up to ~12 h early).
+false-alarm rate), onset = first hour of the 24 h centred mean below the threshold (the centring moves
+it earlier, the threshold later than the start of the drop).
 """
 import argparse
 import sys
