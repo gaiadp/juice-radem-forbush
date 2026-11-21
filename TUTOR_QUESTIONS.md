@@ -87,7 +87,12 @@ Status: **open** · **answered** · **dropped**. Source = where the question cam
     channel, ch8, ch1/hi2 for SEPs; no NASA times, no detector output), where you click the onset and
     minimum of each FD you see and give a confidence. Would you (and colleagues used to FD identification)
     be willing to do it? By when? Is the format fine? (Show the prototype.)
-    — Source: Gaia/Claudia, 21/11. — Status: open
+    In particular we would like **Adel** to do it, even though he already judged the predictions: his table
+    looks only at windows around the NASA predictions, partly uses the NASA simulation for "Yes" and gives no
+    onset times, while the quiz is blind to NASA, covers the whole period and asks for onset and minimum.
+    Comparing his blind answers with his table would also show how much NASA guided the earlier judgement.
+    If the whole quiz is too long, could he do a subset of panels chosen by us (clear events and quiet periods)?
+    — Source: Gaia/Claudia, 21/11; Claudia 21/11 (request to Adel). — Status: open
 14. **Extension to all of Config 2.** Done on 21/11: we analyse **01/12/2024 → 06/07/2026** (last day with
     only `CONFIGURATION_ID` 2, question 6), with 15–30/11/2024 as warm-up of the baseline. OK for you?
     The housekeeping gives `RADEM_MODE` = 15 (normal) in every minute of this period that has housekeeping
@@ -112,6 +117,24 @@ Status: **open** · **answered** · **dropped**. Source = where the question cam
     events (tests, calibrations, threshold or high-voltage changes)? We mask e1–e7 in these periods
     (without the mask our detector found a −75% "FD" on 19/03/2026).
     — Source: Claudia 21/11; NOTES §1.3, §1.4. — Status: open
+19. **Adel's baseline (for our baseline B0).** From the data inside your html plots we reconstructed the
+    baseline "average counts from previous 14 days no peak" as: daily sums cut to the window t_pred ± 14 d
+    (missing minutes and days without data count as 0), then the mean of the daily sums **below their mean**,
+    over the 2nd–14th days of the list (the first day is partial). This reproduces the baseline of all 154
+    plots of 2025. Is this the rule you used? Was keeping only the values below the mean intended as the
+    peak (SEP) removal? It puts the baseline ~1.7% below the 13-day mean, so depths come out smaller.
+    — Source: Claudia 21/11; NOTES §3, §7 (B0). — Status: open
+20. **"lmedium" in the backward catalogue.** One row has certainty "lmedium": is it "medium" (typo) or
+    "low–medium"? We read it as medium for now.
+    — Source: Claudia 21/11 (`src/radem_fd/tutors.py`). — Status: open
+21. **Quiz v1 and a later v2 with synthetic FDs.** (a) Is v1 fine as it is (panel length, channels shown,
+    onset / minimum / confidence, tags), or should we change something before you and the team label?
+    (b) Would you also do a short **v2** later (phase 2, after the injector)? It would mix real panels with
+    panels where we inject artificial FDs into quiet real data (binomial thinning, NOTES §6.3), without saying
+    which is which: for each panel you say whether you see an FD and whether it looks real or artificial. This
+    tells us whether our synthetic FDs are realistic (the synthetic-to-real gap is the main risk of training
+    on them), and gives a human detection limit to compare with our detectors (recall vs depth).
+    — Source: Claudia 21/11; NOTES §6.3. — Status: open
 
 ---
 
