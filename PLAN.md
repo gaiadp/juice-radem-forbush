@@ -6,8 +6,9 @@ Tick `[x]` when done and write the details in [`LOGBOOK.md`](LOGBOOK.md).
 **Key dates:** lab registration form 12 Nov · team of 3 by 18 Nov · calls every Monday from 23 Nov ·
 **final submission Thu 17 Dec 2026, 16:00** (report PDF + link to the final GitHub commit).
 
-**Scope:** 2025 (NOTES §1.4, decision 17/11); data from 01/12/2024 only as warm-up of the baseline.
-The rest of Config 2 and Config 1 only as possible extensions (end of this file).
+**Scope:** all of Config 2 covered by the PSA data, from 01/12/2024 to the last Config 2 day of 2026 (decision
+21/11, replaces the 2025-only scope of 17/11; end date to be fixed from `CONFIGURATION_ID`); data from
+15/11/2024 only as warm-up of the baseline. Config 1 only as a possible extension (end of this file).
 
 Suggested split (3 parallel tracks, rotate if needed):
 **A** data & preprocessing · **B** labels, NASA matching & evaluation · **C** synthetic data & models.
@@ -17,16 +18,16 @@ Suggested split (3 parallel tracks, rotate if needed):
 ### Phase 1 · until call Mon 23 Nov — data, preprocessing, first look
 *(optional quick call Fri 13 Nov 17:00 if blocked)*
 - [x] Repository + structure + notes (Gaia, 11/11)
-- [ ] Everyone: environment set up, data local, `scripts/01_preprocess.py` runs (README)
-- [ ] Read Cane 2000 + RADEM article + NOTES §2 (everyone)
-- [ ] A — EDA: gaps, configurations, count levels, noise vs resolution (§3, §4)
+- [x] Everyone: environment set up (conda env `radem-fd`), data local, PSA pipeline (`scripts/00_psa_to_interim.py` → `01_preprocess_psa.py`) runs; Windows fixes in phase 4 (README)
+- [x] Read Cane 2000 + RADEM article + NOTES §2 (everyone)
+- [x] A — EDA: gaps, count levels, noise vs resolution (§3, §4); configuration ids over the whole period → Config 2 extension (phase 2)
 - [x] A — Preprocessing for 2025, PSA version (`scripts/01_preprocess_psa.py`): gaps, quality mask, SEP flag on hourly ch1–ch2, fixed `min_periods` of the baseline, all candidate channels (§1.4, §5)
 - [x] A — PSA loader + checks (`scripts/00_psa_to_interim.py`): `CONFIGURATION_ID`, PSA PROTONS = CSV ch1–ch8 (except a corrupted day in the CSV), counts per channel (§2.3, §3, §5)
 - [x] A — **Priority:** choose the GCR channels to combine (`scripts/03_channel_selection.py`, Gaia 18/11): **ch8 + ELECTRONS 2–7**, hourly noise 5.1% → 1.9%; hi2 only as SEP feature; e8/cu4/cu5 anomalous from 02/11/2025 (§2.3, §2.4)
 - [ ] B — Load the 2025 NASA list + tutors' tables: fix the `0205` date typo, groups of predictions (§3, §6.4). NASA part done (`io.load_nasa_predictions`, groups in `scripts/05_nasa_comparison.py`); tutors' tables to do
-- [ ] B — Reproduce Adel's plots on 2–3 events of 2025 (e.g. 02/06/2025 and the "Yes" events): daily sums must match (§5 sanity checks)
+- [ ] B — Reproduce Adel's plots on 2–3 events of 2025 (e.g. 02/06/2025 and the reference FDs): daily sums must match (§5 sanity checks). `notebooks/02_reproduce_tutor_plots.ipynb` is still a stub (old `.pkl`); do it together with B0 (phase 2)
 - [ ] C — Synthetic injector: check it on quiet periods (§6.3)
-- [ ] Questions for the call (§1.3): our channel choice (ch8 + e2–e7, hi2 not usable as GCR channel: show `chsel_*` figures), the e8/cu4/cu5 anomaly from 02/11/2025, configuration ids in 2025, UTC timestamps of the CSV, why the SEP response of hi2 varies so much between events (SEP composition?)
+- [x] Questions for the call (§1.3): collected in `TUTOR_QUESTIONS.md` (channel choice ch8 + e3–e7 and the e2 step, e8/cu4/cu5 anomaly, configuration ids, SEP response of hi2, label quiz)
 
 ### Phase 2 · 23 Nov → call Mon 30 Nov — baselines and evaluation framework
 - [ ] B — Gold set: quiz v1 built (`scripts/06_label_quiz.py`, branch `claudia/label-quiz`, tutor review 23 Nov); still open: independent labelling by the 3 students + tutors, consensus, blind (RADEM data only, before running models; compare with Adel afterwards) (§6.3)
@@ -34,6 +35,7 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [x] A — Add the combined channel (`psa.gcr_combined`) to `scripts/01_preprocess_psa.py` as channel `gcr`: summed counts, baseline, x_rel, z (§5 step 11); per-channel masks for the stuck counters e8/cu4/cu5 (§2.3, §5 step 3); `preprocessing.aggregate` for 6 h / 1 day (§5 step 5)
 - [x] A — Port `scripts/02_baseline_detection.py` to the PSA hourly table (`--channel`, 2025 only); it misses the Jan and Oct FDs because of the broad SEP flag (NOTES §2.5, §7)
 - [x] A — Redefine the SEP flag as contamination of the GCR channels: three levels `sep_flag` (context) / `sep_gcr` / `sep_tail` (NOTES §2.5); B1 now finds the Jan, Feb, Jun and Oct FDs on `gcr`
+- [ ] A — Extend the pipeline to all of Config 2: `CONFIGURATION_ID` check in `scripts/00_psa_to_interim.py` (first/last day per id), NASA 2024 list +1 h fix, config `period`, baseline restart after the long gap; rerun 00 → 01 → 02 → 05 and the quiz (§1.4)
 - [ ] A — Baselines B0 (literal + gaps handled) and B1 (threshold at a fixed false-alarm rate); multi-channel coherence with the PSA channels (§7)
 - [ ] C — Template matching + Poisson fit B2, onset refinement (§6.4, §7)
 - [ ] C — Injector on the 7 channels of the combined channel with the same f(t) (§6.3)
@@ -46,7 +48,7 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [ ] A — Error analysis on real data: top false positives / negatives (§7.3)
 - [ ] B — Full run on 2025 → FD catalogue + NASA matching table v1, ±24 h main tolerance (§1.4, §6.4)
 - [ ] All — Report outline + list of figures (§9)
-- [ ] For the call: comparison table B0–M2, choose the final pipeline; go / no-go for an extension beyond 2025
+- [ ] For the call: comparison table B0–M2, choose the final pipeline; go / no-go for Config 1
 
 ### Phase 4 · 7 Dec → call Mon 14 Dec — final results and report draft
 - [ ] Freeze experiments by ~10 Dec (only fixes afterwards)
@@ -67,5 +69,5 @@ Suggested split (3 parallel tracks, rotate if needed):
 ---
 
 ### Extensions · only if the 2025 pipeline is finished (decision at the call of 7 Dec)
-- [ ] Rest of Config 2: Jul–Nov 2024 (extra quiet data for the injection) and Jan–Mar 2026 (21 NASA predictions); check the configuration ids (NOTES §1.4)
+- [ ] Config 2 before 15/11/2024 (Jul–Nov 2024, extra quiet data for the injection): not downloaded yet; the rest of Config 2 is now in the main scope (phase 2)
 - [ ] Config 1 (30/08/2023 → 04/07/2024): configuration masks and normalisation (NOTES §1.4, §5 steps 3, 4, 6), then rerun detection and NASA matching
