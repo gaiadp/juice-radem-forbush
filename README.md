@@ -80,6 +80,8 @@ Main scope: 2025 (see [`NOTES.md`](NOTES.md) §1.4).
 
 ```bash
 # main pipeline for 2025 (ESA PSA raw files, all channels)
+python scripts/download_psa.py            # ESA PSA raw files (sc + hk) -> data/raw/psa/archive/
+                                          #   (period of config `period`, or --start / --end; --dry-run to list)
 python scripts/00_psa_to_interim.py        # -> data/interim/radem_psa_minutes.parquet (+ checks vs RADEM_data.csv)
 python scripts/01_preprocess_psa.py        # -> data/interim/radem_psa_hourly.parquet
 python scripts/02_baseline_detection.py    # B1 on 2025, --channel ch8 by default (--channel gcr = combined channel)

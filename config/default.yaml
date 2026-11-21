@@ -48,6 +48,8 @@ period:
 
 # PSA pipeline (scripts/00_psa_to_interim.py, scripts/01_preprocess_psa.py).
 psa:
+  # PSA HTTP archive of the raw RADEM files (scripts/download_psa.py).
+  download_url: https://archives.esac.esa.int/psa/ftp/Juice/juice_radem/data_raw/
   sep_channels: ["ch1", "ch2"]
   # Candidate GCR channels in Config 2 (NOTES §2.3): baseline, x_rel and z-score are computed for
   # all of them, to choose which ones to combine. Dead/shadowed bins are dropped at loading.
