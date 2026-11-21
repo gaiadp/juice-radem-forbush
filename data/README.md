@@ -101,13 +101,13 @@ for several time shifts).
 | `hi` | HEAVY_IONS, bin 2 | `hi2` | PIDH | ions 30.9–90 and >100 MeV/n; the most SEP-sensitive channel (NOTES.md §2.5). Bin 1 is dead and not loaded |
 | `dd` | DD (directional) sensors | 20 columns: `dd1`–`dd7`, `dd10`–`dd15`, `dd20`–`dd24`, `dd29`–`dd31` | DDH (directional head) | electrons >0.3–0.5 MeV, also protons >~40–50 MeV. Sensors 8, 9, 16–19, 25–28 (shadowed by the spacecraft) are not loaded |
 | `cu` | CUSTOM, bins 1–12 | `cu1`–`cu12` | EDH + PIDH | combinations of other bins: never add them to the channels they contain. `cu7` and `cu10` are almost always 0 |
-| `gcr` | combined GCR channel (hourly table only) | `gcr` | PIDH + EDH | minute sum of `ch8` + `e2`–`e7` (config `psa.gcr_combined`, NOTES.md §2.4); ~3,600 counts/h. Not exactly Poisson: var/mean of the sum 1.28 |
+| `gcr` | combined GCR channel (hourly table only) | `gcr` | PIDH + EDH | minute sum of `ch8` + `e3`–`e7` (config `psa.gcr_combined`, NOTES.md §2.4; e2 dropped 21/11); ~3,060 counts/h. Not exactly Poisson: var/mean of the sum 1.28 |
 
 ⚠️ **Stuck counters:** `e8`, `cu5` (from 02/11/2025 01:32) and `cu4` (from 02/12/2025 19:03) count ~10⁷
 per minute until the end of the data. The minute table keeps the raw values; in the hourly table these
 channels are NaN from those hours on (config `psa.channel_masks`, NOTES.md §2.3).
-`e2` steps up by about +30% from 10/11/2025 ~15 UTC to the end of the data; it is not masked, and it
-enters `gcr` (NOTES.md §2.3).
+`e2` steps up by about +30% from 10/11/2025 ~15 UTC to the end of the data; it is not masked, but it is
+no longer part of `gcr` (NOTES.md §2.3, §2.4).
 
 ### `radem_psa_minutes.parquet` — one row per science record
 551,249 rows × 62 columns (01/12/2024 00:00 → 22/12/2025 15:33). Index `time`: minute of the record

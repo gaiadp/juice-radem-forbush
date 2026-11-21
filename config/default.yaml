@@ -57,8 +57,9 @@ psa:
                    "dd13", "dd14", "dd15", "dd20", "dd21", "dd22", "dd23", "dd24", "dd29", "dd30", "dd31",
                    "cu4", "cu5"]
   # Chosen combined GCR channel (scripts/03_channel_selection.py, NOTES §2.4, 18/11): sum of counts.
+  # e2 dropped on 21/11 (instrumental step of ~+30% from 10/11/2025 ~15 UTC, NOTES §2.3).
   # scripts/01_preprocess_psa.py adds it to the hourly table as channel "gcr".
-  gcr_combined: ["ch8", "e2", "e3", "e4", "e5", "e6", "e7"]
+  gcr_combined: ["ch8", "e3", "e4", "e5", "e6", "e7"]
   # Per-channel masks for anomalous counters (NOTES §2.3). In scripts/01_preprocess_psa.py the hourly
   # values of the channel are set to NaN in every hour touched by the period; the other channels of
   # the same group are kept. end: null = until the end of the data. UTC.
