@@ -53,6 +53,10 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [ ] Final tables/figures with bootstrap CIs (§8)
 - [ ] Report draft complete, incl. ethics section and AI-usage appendix (§9)
 - [ ] README reproducibility: run everything from a clean clone
+  - `environment.yml`: fix the pytest crash on a fresh install (`platformdirs` plugin not found: pin a working `platformdirs` or add `variables: {PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"}`); check it installs on Windows and Linux
+  - `requirements.txt`: exact versions exported from the working environment (course: "including version numbers")
+  - PSA data: download script or step-by-step instructions that work on Windows too (course: "ideally automatic download scripts"); say that `00_psa_to_interim.py` needs `RADEM_data.csv` unless `--no-compare`
+  - `pytest -q` passes on Windows and Linux
 - [ ] For the call: send the draft report to the tutors before the call
 
 ### Phase 5 · 14 Dec → **Thu 17 Dec 16:00** — submission

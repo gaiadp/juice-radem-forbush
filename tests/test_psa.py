@@ -1,5 +1,6 @@
 """Tests of the PSA loading helpers and of the PSA preprocessing (no real data needed).
 Run: pytest -q"""
+import os
 import sys
 from pathlib import Path
 
@@ -18,8 +19,9 @@ def test_psa_files_latest_version_phase_and_period(tmp_path):
         "PSA_2/juice_radem/data_raw/cruise/sc/202501/radem_raw_sc_20250101__1_1.cdf": None,
         "PSA_1/juice_radem/data_raw/planetary_flybys/venus_flyby/sc/202508/radem_raw_sc_20250831__1_0.cdf": None,
         "PSA_1/juice_radem/data_raw/cruise/sc/202412/radem_raw_sc_20241130__1_0.cdf": None,
-        "PSA_1/juice_radem/data_raw/cruise/sc/202501/radem_raw_sc_20250102__1_0.cdf:Zone.Identifier": None,
     }
+    if os.name != "nt":  # on Windows ":" opens an NTFS alternate data stream of the .cdf itself
+        names["PSA_1/juice_radem/data_raw/cruise/sc/202501/radem_raw_sc_20250102__1_0.cdf:Zone.Identifier"] = None
     for n in names:
         p = tmp_path / n
         p.parent.mkdir(parents=True, exist_ok=True)
