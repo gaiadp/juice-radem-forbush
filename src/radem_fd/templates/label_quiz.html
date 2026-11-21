@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RADEM Forbush decrease labelling</title>
+<style>
+  :root { --ink:#1d2430; --muted:#5b6575; --line:#d9dee6; --bg:#f6f7f9; --accent:#1f5fa8; --onset:#1a8a4a; --min:#c0392b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { position:sticky; top:0; z-index:5; display:flex; gap:16px; align-items:center; padding:10px 18px;
+           background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; font-weight:650; }
+  .sp { flex:1; }
+  header .who { color:var(--muted); }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+  button:hover { border-color:#aab3c0; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.on { background:#fdecea; border-color:var(--min); color:var(--min); }
+  button.done { background:#e8f5ee; border-color:var(--onset); color:var(--onset); }
+  button:disabled { opacity:.5; cursor:default; }
+  main { max-width:1180px; margin:0 auto; padding:18px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px; margin-bottom:16px; }
+  .intro h2 { margin:.2em 0 .4em; font-size:20px; }
+  .intro h3 { margin:1.1em 0 .3em; font-size:15px; }
+  .intro p, .intro li { max-width:860px; }
+  .form { display:grid; grid-template-columns:220px 1fr; gap:10px 14px; align-items:center; max-width:760px; }
+  .form input[type=text], .form select, .form input[type=number] { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; width:100%; }
+  .nav { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .nav .title { font-weight:650; font-size:15px; }
+  .dots { display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; }
+  .dot { width:26px; height:22px; border-radius:4px; border:1px solid var(--line); font-size:10px; display:flex; align-items:center;
+         justify-content:center; cursor:pointer; background:#fff; color:var(--muted); }
+  .dot.rev { background:#e8f5ee; border-color:#9fd3b4; color:var(--onset); }
+  .dot.cur { outline:2px solid var(--accent); }
+  .practice { background:#fff7e0; border:1px solid #f0d58a; padding:6px 10px; border-radius:6px; }
+  .toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:8px 0; }
+  .status { color:var(--muted); }
+  .status.warn { color:var(--min); }
+  svg { width:100%; height:auto; display:block; background:#fff; border:1px solid var(--line); border-radius:8px; cursor:crosshair; user-select:none; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-weight:600; color:var(--muted); font-size:12px; }
+  td input[type=text] { width:100%; font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:5px; }
+  .tags label { margin-right:10px; white-space:nowrap; }
+  .muted { color:var(--muted); }
+  .hidden { display:none; }
+  .legend span { margin-right:14px; white-space:nowrap; }
+  .sw { display:inline-block; width:14px; height:3px; vertical-align:middle; margin-right:4px; }
+  kbd { border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:12px; background:#fafafa; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RADEM / JUICE — Forbush decrease labelling</h1>
+  <span class="muted" id="ver"></span>
+  <span class="sp"></span>
+  <span class="who" id="who"></span>
+  <span class="muted" id="progress"></span>
+  <button id="btnIntro">Instructions</button>
+  <button class="primary" id="btnDownload">Download answers (CSV)</button>
+</header>
+<main>
+  <section id="intro" class="intro">
+    <div class="card">
+      <h2>Thank you for helping us!</h2>
+      <p>We are a student team (EPFL CS-433 Machine Learning, project with the RADEM team) detecting
+      <b>Forbush decreases (FDs)</b> in the raw counts of the RADEM radiation monitor on board JUICE. There is no
+      catalogue of confirmed FDs for these data, so we ask people who can recognise FDs by eye to mark them.
+      Your labels will be used <b>only to test</b> our detectors, never to train them.</p>
+      <h3>What you will see</h3>
+      <ul>
+        <li>The period is cut into panels. Mark FDs whose <b>onset</b> is in the <b>white part</b>
+          (<span class="sdays"></span> days). The grey part on the left is context (it belongs to the previous panel);
+          the grey part on the right (<span class="tdays"></span> days) is only there so that the <b>minimum</b> of a
+          late FD can be marked. Every day is labelled once.</li>
+        <li><b>Top:</b> combined GCR channel = sum of <span class="gsum"></span> (in this configuration all of them
+          count protons above ~45–70 MeV), as % relative to the panel median; <span class="binh"></span>-hour points with
+          ±1σ counting error bars and a daily line. <b>Middle:</b> PROTONS bin 8 alone, same scale (noisier).
+          <b>Bottom:</b> PROTONS bin 1 (~6–9 MeV and >70 MeV) and HEAVY_IONS bin 2 (also protons from ~10 MeV), hourly
+          counts on a log scale, to see solar energetic particle (SEP) events.</li>
+        <li><b>Grey hatched bands</b> = periods with no data at all. A point that is too high or too low for the
+          plot is drawn as a small triangle on the upper or lower border. All times are UTC.</li>
+        <li><b>Deliberately not shown:</b> NASA CME arrival predictions, the output of our detectors, our SEP flags.</li>
+      </ul>
+      <h3>What to do</h3>
+      <ol>
+        <li>For every FD whose <b>onset</b> is in the white part: press <b>+ Mark an FD</b> (or <kbd>M</kbd>), click the
+          <b>onset</b> (the moment the counts start to fall), then the <b>minimum</b> (the moment the counts are lowest,
+          i.e. the bottom of the decrease, before the recovery starts). Click on any of the three plots.</li>
+        <li>Choose a <b>confidence</b> (sure / probable / unsure). Optionally tick <b>tags</b> (short labels for
+          special cases: two-step decrease, SEP event just before, close to a data gap, slow / possibly recurrent)
+          and write a short note. You do not need to measure the depth: it is computed automatically as the drop
+          from the median of the 3 days before the onset to the average around your minimum, on the top plot
+          (the combined GCR channel, the least noisy one).</li>
+        <li>If you see no FD in the white part, press <b>No FD here</b>, so that we know the panel was checked.</li>
+        <li>Use your own judgement: we do not impose a depth threshold. Slower, smoother decreases that may come back every
+          ~27 days (typically caused by corotating interaction regions, CIRs, not by CMEs) should be marked too:
+          just tick the tag "slow / possibly recurrent".</li>
+        <li>Move with <b>Next</b> / <b>Previous</b> (or <kbd>←</kbd> <kbd>→</kbd>). Your answers are kept in this browser;
+          you can stop and come back later on the same computer.</li>
+        <li>At the end press <b>Download answers (CSV)</b> and send the file back to the student who sent you this page.</li>
+      </ol>
+      <p class="muted">About <span class="npanels"></span> panels, 20–40 minutes. The first panel is a <b>practice panel with
+      simulated data</b> (one moderate FD), only to try the buttons; real FDs differ in depth and shape. Nothing from the practice panel is saved.
+      If a channel has missing points but there is no hatching, only that channel has no data there (the others do).</p>
+    </div>
+    <div class="card">
+      <div class="form">
+        <label for="fName">Name or initials *</label><input type="text" id="fName" autocomplete="name">
+        <label for="fExp">Background</label>
+        <select id="fExp">
+          <option value="">— choose —</option>
+          <option>Cosmic-ray / Forbush decrease expert</option>
+          <option>Space weather / heliophysics scientist</option>
+          <option>Other scientist or engineer</option>
+          <option>Student / project team member</option>
+        </select>
+        <label for="fYears">Years identifying FDs (approx.)</label><input type="number" id="fYears" min="0" step="1">
+        <label for="fAck">Acknowledgement</label>
+        <label><input type="checkbox" id="fAck"> You may thank me by name in the report</label>
+        <span></span><div><button class="primary" id="btnStart" disabled>Start</button>
+        <span class="muted" id="resumeNote"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="quiz" class="hidden">
+    <div class="card">
+      <div class="nav">
+        <button id="btnPrev">← Previous</button>
+        <span class="title" id="pTitle"></span>
+        <button id="btnNext">Next →</button>
+        <span class="sp"></span>
+        <span id="pBanner"></span>
+      </div>
+      <div class="dots" id="dots"></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <button id="btnMark">+ Mark an FD</button>
+        <button id="btnCancel" class="hidden">Cancel</button>
+        <button id="btnNone">No FD here</button>
+        <span class="status" id="status"></span>
+      </div>
+      <div id="chart"></div>
+      <div class="legend muted" id="legend"></div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>#</th><th>Onset (UTC)</th><th>Minimum (UTC)</th><th>Depth (auto)</th><th>Confidence *</th>
+        <th>Tags</th><th>Note</th><th></th></tr></thead>
+        <tbody id="events"></tbody>
+      </table>
+      <p class="muted" id="noEvents">No FD marked in this panel.</p>
+      <div class="form" style="margin-top:10px">
+        <label for="pComment">Comment on this panel</label><input type="text" id="pComment" placeholder="optional (data quality, doubts, ...)">
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const DATA = /*__QUIZ_DATA__*/null;
+const META = DATA.meta;
+const KEY = "radem_fd_quiz_" + META.version;
+const PANELS = [Object.assign({}, DATA.example, {practice: true})].concat(DATA.panels);
+const TAGS = [["two_step", "two-step"], ["sep_before", "SEP before"], ["near_gap", "near a gap"], ["slow", "slow / possibly recurrent"]];
+const COLORS = {gcr: "#1f5fa8", ch8: "#2e7d32", ch1: "#e67e22", hi2: "#c2185b"};
+const NAMES = {gcr: "combined GCR (" + (META.gcr_sum || []).join(" + ") + ")", ch8: "PROTONS bin 8 (ch8)",
+               ch1: "PROTONS bin 1 (ch1)", hi2: "HEAVY_IONS bin 2 (hi2)"};
+const PKEY = p => p.label_t0;
+
+let state = {annotator: {}, panels: {}, cur: 0};
+let practice = {events: [], no_fd: false, comment: ""};
+let mode = null, pending = null, hoverH = null;
+
+function load() { try { const s = localStorage.getItem(KEY); if (s) state = Object.assign(state, JSON.parse(s)); } catch (e) {} }
+let saveOk = true;
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); saveOk = localStorage.getItem(KEY) !== null; }
+  catch (e) { saveOk = false; }
+  if (!saveOk) setStatus("This browser does not keep your answers: download the CSV before closing the page.", true);
+  updateHeader();
+}
+function pstate(i) {
+  const p = PANELS[i];
+  if (p.practice) return practice;
+  if (!state.panels[PKEY(p)]) state.panels[PKEY(p)] = {events: [], no_fd: false, comment: ""};
+  return state.panels[PKEY(p)];
+}
+function reviewed(i) { const s = pstate(i); return s.no_fd || s.events.length > 0; }
+
+const $ = id => document.getElementById(id);
+function fmt(p, h) {
+  const d = new Date(Date.parse(p.t0) + Math.round(h) * 3600e3);
+  const z = n => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${z(d.getUTCMonth() + 1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}:00`;
+}
+function fmtDay(p, h) { const d = new Date(Date.parse(p.t0) + h * 3600e3); return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`; }
+
+// ---------- chart ----------
+const W = 1120, ML = 64, MR = 16, ROWS = [{key: "g0", y: 12, h: 205}, {key: "g1", y: 237, h: 205}, {key: "sep", y: 462, h: 140}];
+const H = 640, PW = W - ML - MR;
+const SEP_LO = 10, SEP_HI = 1e5;
+
+function xs(p, h) { return ML + PW * h / p.hours; }
+function hx(p, x) { return Math.max(0, Math.min(p.hours, (x - ML) / PW * p.hours)); }
+function ys(row, v) { const [lo, hi] = META.y_limits; return row.y + row.h * (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo); }
+function ysep(row, v) {
+  const l = Math.log10(Math.max(SEP_LO, Math.min(SEP_HI, v)));
+  return row.y + row.h * (Math.log10(SEP_HI) - l) / (Math.log10(SEP_HI) - Math.log10(SEP_LO));
+}
+
+function depthAuto(p, onset, minimum) {
+  const s = p.gcr[META.gcr_channels[0]];
+  const pre = [], near = [];
+  s.t.forEach((t, k) => {
+    const y = s.y[k]; if (y === null) return;
+    if (t >= onset - 72 && t < onset) pre.push(y);
+    if (Math.abs(t - minimum) <= 6) near.push(y);
+  });
+  if (!pre.length || !near.length) return null;
+  pre.sort((a, b) => a - b);
+  const m = pre.length % 2 ? pre[(pre.length - 1) / 2] : (pre[pre.length / 2 - 1] + pre[pre.length / 2]) / 2;
+  const v = near.reduce((a, b) => a + b, 0) / near.length;
+  return Math.round(1000 * (1 - (1 + v / 100) / (1 + m / 100))) / 10;
+}
+
+function draw() {
+  const i = state.cur, p = PANELS[i], st = pstate(i);
+  const out = [];
+  out.push(`<svg viewBox="0 0 ${W} ${H}" id="svg">`);
+  out.push(`<rect x="${ML}" y="0" width="${xs(p, p.label_h) - ML}" height="${H - 26}" fill="#eef1f5"/>`);
+  out.push(`<text x="${ML + 6}" y="${H - 32}" font-size="11" fill="#7b8594">context (not labelled here)</text>`);
+  out.push(`<rect x="${xs(p, p.label_end_h)}" y="0" width="${xs(p, p.hours) - xs(p, p.label_end_h)}" height="${H - 26}" fill="#eef1f5"/>`);
+  out.push(`<text x="${xs(p, p.label_end_h) + 4}" y="${H - 32}" font-size="11" fill="#7b8594">minimum only</text>`);
+  out.push(`<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <line x1="0" y1="0" x2="0" y2="6" stroke="#b9c0cb" stroke-width="2"/></pattern></defs>`);
+  for (const [a, b] of p.gaps) out.push(`<rect x="${xs(p, a)}" y="0" width="${Math.max(1, xs(p, b) - xs(p, a))}" height="${H - 26}" fill="url(#hatch)" opacity=".7"/>`);
+  for (let d = 0; d <= p.hours / 24; d++) {
+    const x = xs(p, d * 24), lab = d < p.hours / 24 && d % 2 === 0;
+    out.push(`<line x1="${x}" x2="${x}" y1="${ROWS[0].y}" y2="${H - 30}" stroke="#eceff3"/>`);
+    if (lab) out.push(`<text x="${x + 2}" y="${H - 12}" font-size="11" fill="#5b6575">${fmtDay(p, d * 24)}</text>`);
+  }
+  META.gcr_channels.forEach((c, r) => {
+    const row = ROWS[r], s = p.gcr[c];
+    out.push(`<rect x="${ML}" y="${row.y}" width="${PW}" height="${row.h}" fill="none" stroke="#cfd5de"/>`);
+    const [lo, hi] = META.y_limits;
+    for (let v = Math.ceil(lo / 5) * 5; v <= hi; v += 5) {
+      out.push(`<line x1="${ML}" x2="${ML + PW}" y1="${ys(row, v)}" y2="${ys(row, v)}" stroke="${v === 0 ? "#9aa4b2" : "#eceff3"}"/>`);
+      out.push(`<text x="${ML - 6}" y="${ys(row, v) + 4}" font-size="11" text-anchor="end" fill="#5b6575">${v > 0 ? "+" : ""}${v}%</text>`);
+    }
+    out.push(`<text x="${ML + 6}" y="${row.y + 14}" font-size="12" font-weight="600" fill="${COLORS[c]}">${NAMES[c]}</text>`);
+    s.t.forEach((t, k) => {
+      const y = s.y[k]; if (y === null) return;
+      const x = xs(p, t), e = s.err[k] || 0;
+      if (y < lo || y > hi) {
+        const tip = y < lo ? row.y + row.h - 1 : row.y + 1, base = y < lo ? tip - 7 : tip + 7;
+        out.push(`<path d="M${x - 4},${base} L${x + 4},${base} L${x},${tip} Z" fill="${COLORS[c]}"/>`);
+      } else {
+        out.push(`<line x1="${x}" x2="${x}" y1="${ys(row, y - e)}" y2="${ys(row, y + e)}" stroke="${COLORS[c]}" stroke-opacity=".35"/>`);
+        out.push(`<circle cx="${x}" cy="${ys(row, y)}" r="2.3" fill="${COLORS[c]}"/>`);
+      }
+    });
+    let d = "", pen = false;
+    s.td.forEach((t, k) => {
+      const y = s.yd[k];
+      if (y === null) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${xs(p, t - 12)},${ys(row, y)} L${xs(p, t + 12)},${ys(row, y)} `; pen = true;
+    });
+    out.push(`<path d="${d}" fill="none" stroke="#111" stroke-width="1.6" stroke-opacity=".75"/>`);
+  });
+  const row = ROWS[2];
+  out.push(`<rect x="${ML}" y="${row.y}" width="${PW}" height="${row.h}" fill="none" stroke="#cfd5de"/>`);
+  for (let e = Math.log10(SEP_LO); e <= Math.log10(SEP_HI); e++) {
+    out.push(`<line x1="${ML}" x2="${ML + PW}" y1="${ysep(row, 10 ** e)}" y2="${ysep(row, 10 ** e)}" stroke="#eceff3"/>`);
+    out.push(`<text x="${ML - 6}" y="${ysep(row, 10 ** e) + 4}" font-size="11" text-anchor="end" fill="#5b6575">1e${e}</text>`);
+  }
+  out.push(`<text x="${ML + 6}" y="${row.y + 14}" font-size="12" font-weight="600" fill="#444">SEP context: counts per hour (log)</text>`);
+  META.sep_channels.forEach(c => {
+    const s = p.sep[c]; let d = "", pen = false;
+    s.t.forEach((t, k) => {
+      const y = s.y[k];
+      if (y === null) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${xs(p, t)},${ysep(row, y)} `; pen = true;
+    });
+    out.push(`<path d="${d}" fill="none" stroke="${COLORS[c]}" stroke-width="1.3"/>`);
+  });
+  st.events.forEach((ev, k) => {
+    const x0 = xs(p, ev.onset_h), x1 = xs(p, ev.min_h);
+    out.push(`<rect x="${x0}" y="0" width="${Math.max(2, x1 - x0)}" height="${H - 26}" fill="#c0392b" opacity=".09"/>`);
+    out.push(`<line x1="${x0}" x2="${x0}" y1="0" y2="${H - 26}" stroke="#1a8a4a" stroke-width="2"/>`);
+    out.push(`<line x1="${x1}" x2="${x1}" y1="0" y2="${H - 26}" stroke="#c0392b" stroke-width="2" stroke-dasharray="5 3"/>`);
+    out.push(`<text x="${x0 + 4}" y="${ROWS[0].y + 30}" font-size="13" font-weight="700" fill="#1a8a4a">#${k + 1}</text>`);
+  });
+  if (pending) {
+    const x0 = xs(p, pending.onset_h);
+    out.push(`<line x1="${x0}" x2="${x0}" y1="0" y2="${H - 26}" stroke="#1a8a4a" stroke-width="2"/>`);
+  }
+  out.push(`<line id="cross" x1="0" x2="0" y1="0" y2="${H - 26}" stroke="#333" stroke-opacity=".35" class="hidden"/>`);
+  out.push(`<text id="crossTxt" x="0" y="${ROWS[0].y + 12}" font-size="11" fill="#333"></text>`);
+  out.push(`<rect id="hit" x="${ML}" y="0" width="${PW}" height="${H - 26}" fill="transparent"/>`);
+  out.push(`</svg>`);
+  $("chart").innerHTML = out.join("");
+  const svg = $("svg");
+  const toH = ev => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    return Math.round(hx(p, pt.matrixTransform(svg.getScreenCTM().inverse()).x)); };
+  $("hit").addEventListener("mousemove", ev => {
+    const h = toH(ev), x = xs(p, h), cr = $("cross"), tx = $("crossTxt");
+    cr.setAttribute("x1", x); cr.setAttribute("x2", x); cr.classList.remove("hidden");
+    tx.setAttribute("x", Math.min(x + 6, W - 150)); tx.textContent = fmt(p, h) + " UTC";
+  });
+  $("hit").addEventListener("mouseleave", () => { $("cross").classList.add("hidden"); $("crossTxt").textContent = ""; });
+  $("hit").addEventListener("click", ev => onClick(toH(ev)));
+}
+
+function setStatus(msg, warn) { const s = $("status"); s.textContent = msg || ""; s.className = "status" + (warn ? " warn" : ""); }
+
+function startMark() {
+  mode = "onset"; pending = null;
+  $("btnMark").classList.add("on"); $("btnCancel").classList.remove("hidden");
+  setStatus("Click the ONSET of the decrease (start of the drop).");
+}
+function cancelMark() {
+  mode = null; pending = null;
+  $("btnMark").classList.remove("on"); $("btnCancel").classList.add("hidden");
+  setStatus(""); draw();
+}
+function onClick(h) {
+  const p = PANELS[state.cur];
+  if (mode === "onset") {
+    if (h < p.label_h) { setStatus("This onset is in the grey part on the left: it belongs to the previous panel.", true); return; }
+    if (h >= p.label_end_h) { setStatus("This onset is in the grey part on the right: it belongs to the next panel.", true); return; }
+    pending = {onset_h: h}; mode = "min";
+    setStatus("Now click the MINIMUM of the decrease."); draw();
+  } else if (mode === "min") {
+    if (h <= pending.onset_h) { setStatus("The minimum must be after the onset.", true); return; }
+    const st = pstate(state.cur);
+    st.events.push({onset_h: pending.onset_h, min_h: h, depth: depthAuto(p, pending.onset_h, h),
+                    confidence: "", tags: [], note: ""});
+    st.events.sort((a, b) => a.onset_h - b.onset_h);
+    st.no_fd = false;
+    mode = null; pending = null;
+    $("btnMark").classList.remove("on"); $("btnCancel").classList.add("hidden");
+    setStatus("FD added: choose its confidence below.");
+    save(); render();
+  }
+}
+
+function renderEvents() {
+  const i = state.cur, p = PANELS[i], st = pstate(i), tb = $("events");
+  tb.innerHTML = "";
+  $("noEvents").classList.toggle("hidden", st.events.length > 0);
+  st.events.forEach((ev, k) => {
+    const tr = document.createElement("tr");
+    const conf = ["sure", "probable", "unsure"].map(c =>
+      `<label><input type="radio" name="c${k}" value="${c}" ${ev.confidence === c ? "checked" : ""}> ${c}</label>`).join(" ");
+    const tags = TAGS.map(([v, l]) => `<label><input type="checkbox" value="${v}" ${ev.tags.includes(v) ? "checked" : ""}> ${l}</label>`).join("");
+    tr.innerHTML = `<td><b>#${k + 1}</b></td><td>${fmt(p, ev.onset_h)}</td><td>${fmt(p, ev.min_h)}</td>
+      <td>${ev.depth === null ? "—" : ev.depth + " %"}</td><td>${conf}</td><td class="tags">${tags}</td>
+      <td><input type="text" value="${esc(ev.note || "")}"></td><td><button>Delete</button></td>`;
+    tr.querySelectorAll("input[type=radio]").forEach(r => r.addEventListener("change", () => { ev.confidence = r.value; save(); }));
+    tr.querySelectorAll("input[type=checkbox]").forEach(c => c.addEventListener("change", () => {
+      ev.tags = [...tr.querySelectorAll("input[type=checkbox]:checked")].map(x => x.value); save(); }));
+    tr.querySelector("input[type=text]").addEventListener("input", e => { ev.note = e.target.value; save(); });
+    tr.querySelector("button").addEventListener("click", () => { st.events.splice(k, 1); save(); render(); });
+    tb.appendChild(tr);
+  });
+  $("pComment").value = st.comment || "";
+  $("btnNone").classList.toggle("done", st.no_fd);
+  $("btnNone").textContent = st.no_fd ? "✓ No FD here" : "No FD here";
+}
+
+function renderNav() {
+  const i = state.cur, p = PANELS[i];
+  $("pTitle").textContent = p.practice ? "Practice panel" :
+    `${p.id} · onsets from ${fmt(p, p.label_h).slice(0, 10)} to ${fmt(p, p.label_end_h - 1).slice(0, 10)}  (${i} of ${PANELS.length - 1})`;
+  $("pBanner").innerHTML = p.practice ? `<span class="practice">PRACTICE — simulated data, not saved</span>` : "";
+  $("btnPrev").disabled = i === 0; $("btnNext").disabled = i === PANELS.length - 1;
+  const dots = $("dots"); dots.innerHTML = "";
+  PANELS.forEach((q, k) => {
+    const b = document.createElement("div");
+    b.className = "dot" + (k === i ? " cur" : "") + (!q.practice && reviewed(k) ? " rev" : "");
+    b.textContent = q.practice ? "ex" : q.id.slice(1);
+    b.title = q.practice ? "practice" : q.id;
+    b.addEventListener("click", () => go(k));
+    dots.appendChild(b);
+  });
+  $("legend").innerHTML = META.gcr_channels.concat(META.sep_channels).map(c =>
+    `<span><i class="sw" style="background:${COLORS[c]}"></i>${NAMES[c]}</span>`).join("") +
+    `<span><i class="sw" style="background:#111"></i>daily value</span><span>hatched = data gap</span>`;
+}
+
+function render() { renderNav(); draw(); renderEvents(); }
+function go(k) { if (k < 0 || k >= PANELS.length) return; if (mode) cancelMark(); state.cur = k; save(); render(); window.scrollTo(0, 0); }
+
+function updateHeader() {
+  const n = DATA.panels.length, r = PANELS.filter((q, k) => !q.practice && reviewed(k)).length;
+  $("progress").textContent = `${r} / ${n} panels checked`;
+  $("who").textContent = state.annotator.name ? `Annotator: ${state.annotator.name}` : "";
+}
+
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
+function csvCell(v) { const s = v === null || v === undefined ? "" : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
+function download() {
+  const a = state.annotator, now = new Date().toISOString().slice(0, 16).replace("T", " ");
+  const head = ["record_type", "quiz_version", "annotator", "background", "years_fd", "acknowledge", "panel_id",
+    "label_start_utc", "label_end_utc_excl", "panel_status", "panel_comment", "event_no", "onset_utc", "minimum_utc",
+    "depth_auto_pct", "confidence", "tags", "note", "exported_utc"];
+  const rows = [head];
+  const base = [META.version, a.name || "", a.exp || "", a.years ?? "", a.ack ? "yes" : "no"];
+  let missingConf = 0;
+  DATA.panels.forEach((p, j) => {
+    const st = pstate(j + 1);
+    const status = st.events.length ? "fd_marked" : (st.no_fd ? "no_fd" : "not_checked");
+    const ls = fmt(p, p.label_h), le = fmt(p, p.label_end_h);
+    rows.push(["panel", ...base, p.id, ls, le, status, st.comment || "", "", "", "", "", "", "", "", now]);
+    st.events.forEach((ev, k) => {
+      if (!ev.confidence) missingConf++;
+      rows.push(["event", ...base, p.id, ls, le, status, "", k + 1, fmt(p, ev.onset_h), fmt(p, ev.min_h),
+        ev.depth ?? "", ev.confidence, ev.tags.join(";"), ev.note || "", now]);
+    });
+  });
+  const csv = rows.map(r => r.map(csvCell).join(",")).join("\n");
+  const blob = new Blob(["\ufeff" + csv], {type: "text/csv;charset=utf-8"});
+  const link = document.createElement("a");
+  const who = (a.name || "anonymous").replace(/[^A-Za-z0-9_-]+/g, "_");
+  link.href = URL.createObjectURL(blob); link.download = `radem_fd_labels_${who}_${META.version}.csv`;
+  document.body.appendChild(link); link.click(); link.remove();
+  const n = DATA.panels.length, r = DATA.panels.filter((p, j) => reviewed(j + 1)).length;
+  if (!$("quiz").classList.contains("hidden"))
+    setStatus(`CSV downloaded (${r} of ${n} panels checked` + (missingConf ? `, ${missingConf} FD without confidence` : "") +
+      "). You can download again at any time.", r < n || missingConf > 0);
+}
+
+function showIntro() { $("intro").classList.remove("hidden"); $("quiz").classList.add("hidden"); }
+function showQuiz() { $("intro").classList.add("hidden"); $("quiz").classList.remove("hidden"); render(); }
+
+function init() {
+  load();
+  $("ver").textContent = `quiz ${META.version} · data ${META.period[0]} → ${META.period[1]}`;
+  document.querySelectorAll(".pdays").forEach(e => e.textContent = META.panel_days);
+  document.querySelectorAll(".sdays").forEach(e => e.textContent = META.step_days);
+  document.querySelectorAll(".binh").forEach(e => e.textContent = META.bin_h);
+  document.querySelectorAll(".npanels").forEach(e => e.textContent = DATA.panels.length);
+  document.querySelectorAll(".tdays").forEach(e => e.textContent = META.tail_days);
+  document.querySelectorAll(".gsum").forEach(e => e.textContent = (META.gcr_sum || []).join(" + "));
+  const a = state.annotator;
+  $("fName").value = a.name || ""; $("fExp").value = a.exp || ""; $("fYears").value = a.years ?? ""; $("fAck").checked = !!a.ack;
+  const upd = () => { $("btnStart").disabled = !$("fName").value.trim(); };
+  $("fName").addEventListener("input", upd); upd();
+  if (a.name) $("resumeNote").textContent = " Your previous answers in this browser are kept.";
+  $("btnStart").addEventListener("click", () => {
+    state.annotator = {name: $("fName").value.trim(), exp: $("fExp").value, years: $("fYears").value === "" ? null : +$("fYears").value,
+                       ack: $("fAck").checked};
+    save(); showQuiz();
+  });
+  $("btnIntro").addEventListener("click", showIntro);
+  $("btnDownload").addEventListener("click", download);
+  $("btnPrev").addEventListener("click", () => go(state.cur - 1));
+  $("btnNext").addEventListener("click", () => go(state.cur + 1));
+  $("btnMark").addEventListener("click", () => mode ? cancelMark() : startMark());
+  $("btnCancel").addEventListener("click", cancelMark);
+  $("btnNone").addEventListener("click", () => {
+    const st = pstate(state.cur);
+    if (st.events.length) { setStatus("Delete the marked FDs first, or keep them.", true); return; }
+    st.no_fd = !st.no_fd; save(); renderEvents(); renderNav();
+  });
+  $("pComment").addEventListener("input", e => { pstate(state.cur).comment = e.target.value; save(); });
+  document.addEventListener("keydown", e => {
+    if ($("quiz").classList.contains("hidden")) return;
+    const t = e.target, typing = t.tagName === "SELECT" || (t.tagName === "INPUT" && !["radio", "checkbox"].includes(t.type));
+    if (typing) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); t.blur && t.blur(); }
+    if (e.key === "ArrowRight") go(state.cur + 1);
+    else if (e.key === "ArrowLeft") go(state.cur - 1);
+    else if (e.key === "m" || e.key === "M") mode ? cancelMark() : startMark();
+    else if (e.key === "Escape" && mode) cancelMark();
+  });
+  if (state.cur >= PANELS.length) state.cur = 0;
+  updateHeader();
+}
+init();
+</script>
+</body>
+</html>

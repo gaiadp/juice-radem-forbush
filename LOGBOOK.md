@@ -16,6 +16,29 @@ Template (copy it):
 
 ---
 
+## 2026-11-21 - Label quiz v1 and PSA download
+
+Done:
+- Downloaded RADEM raw PSA products (Config 2 files) with the PSA Python bundle scripts.
+- Dropped e2 from the combined GCR channel.
+- Built the blind labelling quiz v1 (panels, practice panel, CSV export) with tests.
+- Added TUTOR_QUESTIONS.md for the Monday call.
+
+Results:
+- pytest: 29 passed.
+- Quiz generator: 17 panels for 2025.
+
+Problems:
+- PSA archive returns HTTP 401 from our network; used the PSA search-page Python scripts instead.
+- Quiz covers 2025 only until the period is extended to Config 2.
+
+Next:
+- Extend period to the end of Config 2, add config-id check in script 00, fix NASA 2024 +1 h.
+- Rerun 00 -> 01 -> 02 on the extended data.
+- Tutor review of the quiz on Monday; script 07 to merge answers.
+
+AI usage: Claude: reviewed quiz code and tests, drafted quiz template and labelling instructions, drafted TUTOR_QUESTIONS.md and this entry.
+
 ## 2026-11-21 — Paolo — candidate figures, `sep_gcr` refined, NASA comparison (script 05)
 **Done:**
 - Candidate figures: `plotting.plot_psa_event` (three panels: SEP context ch1/hi2; rate of the channel with

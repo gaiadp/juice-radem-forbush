@@ -558,6 +558,15 @@ NASA predictions ─────────────────────
    - Never tune hyper-parameters on it repeatedly (otherwise it is no longer a test set): tune on synthetic/val.
    - **Blind labelling:** we label the gold set **on the RADEM data only**, before running our models and
      without looking at Adel's labels or the NASA simulation; Adel's Yes/Maybe/No are compared afterwards.
+   - **Labelling tool (v1, 21/11/2026):** the protocol is implemented as a local HTML quiz
+     (`scripts/06_label_quiz.py`). Each panel is 28 days long: the 21 central days are labelled, 4 grey days on
+     the left are context and 3 grey days on the right are only there to see the minimum of a late FD. Annotators
+     see the combined GCR channel (6 h and daily values, % relative to the panel median), ch8, and the SEP
+     channels (ch1 and hi2, hourly). NASA predictions, detector outputs and SEP flags are not shown. Annotators
+     mark onset and minimum, a confidence (sure / probable / unsure), optional tags (two-step, SEP before, near a
+     gap, slow / possibly recurrent) and a note; "No FD here" records a checked panel. The depth is computed from
+     the GCR channel only. Answers are exported as CSV and merged later. The first panel is a practice panel with
+     simulated data, not saved. The tool is not yet reviewed by the tutors (call of 23 Nov).
 
 *Optional extensions (only if time):* self-training (add high-confidence real detections as pseudo-labels and retrain); PU-learning using NASA *Impact* as unlabeled-positive mix — **only as an ablation**, clearly declaring the circularity.
 
