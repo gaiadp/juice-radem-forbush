@@ -16,6 +16,17 @@ Template (copy it):
 
 ---
 
+## 2026-11-21 — Claudia — B0 baseline, tutors' tables, reproduction of Adel's plots
+**Done:** B0-literal and B0-gaps in `src/radem_fd/baseline_b0.py` (event view as in Adel's plots + causal detector) with tests; tutors' tables in `src/radem_fd/tutors.py` + `scripts/08_tutor_tables.py` (clean Parquet in `data/processed/`, NASA activity_id via DONKI id) with tests; `notebooks/02_reproduce_tutor_plots.ipynb` redone on the PSA hourly table; config blocks `b0`, `tutors`; NOTES §3, §7 (B0); PLAN phase 1 B items ticked.
+**Results:**
+- Adel's baseline = mean of the daily sums below their mean, positions 1–13 of the window list (window t_pred ± 14 d, missing minutes and gap days = 0): reproduces 154/154 of his 2025 plots on his data; from the PSA hourly table 123/154 identical, the other 31 all contain 14/10, 12/07 or a gap-edge day.
+- The "no peak" baseline is ~1.7% below the 13-day mean → depths underestimated; after a gap the literal baseline collapses to the partial day.
+- B0 detector (−5%, ≥ 2 days, provisional) on the whole scope: gaps 4 candidates = the 4 reference FDs; literal 5 (extra −100% at the 22/12/2025 gap; Oct FD depth −100% vs −12%).
+- Tutors' tables: matching 273 rows (272 with a NASA id), catalogue 32 rows (31 with a NASA id).
+**Problems / doubts:** catalogue certainty "lmedium" read as medium; B0 threshold not calibrated; ask the tutors (at least Adel) to do the blind quiz too.
+**Next:** run the B0 catalogues through `scripts/05_nasa_comparison.py`; calibrate the B0 threshold at the B1 false-alarm rate; synthetic injector on quiet periods (last open point of phase 1); after the blind quiz, compare the gold set with the tutors' tables.
+**AI usage:** Claude: reconstructed Adel's baseline from his html plots, drafted baseline_b0.py, tutors.py, script 08, tests, notebook 02, and the NOTES/PLAN/LOGBOOK updates.
+
 ## 2026-11-21 — Claudia — scope extended to all of Config 2
 **Done:**
 - `scripts/00_psa_to_interim.py`: `CONFIGURATION_ID` scan over all the downloaded `sc` files (`results/tables/psa_configuration_ids.csv`, `--config-ids-only`), warning if the id changes in the period; `--from/--to/--out`; anomaly check on monthly medians, one row per channel and month.

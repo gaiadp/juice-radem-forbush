@@ -24,8 +24,8 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [x] A — Preprocessing for 2025, PSA version (`scripts/01_preprocess_psa.py`): gaps, quality mask, SEP flag on hourly ch1–ch2, fixed `min_periods` of the baseline, all candidate channels (§1.4, §5)
 - [x] A — PSA loader + checks (`scripts/00_psa_to_interim.py`): `CONFIGURATION_ID`, PSA PROTONS = CSV ch1–ch8 (except a corrupted day in the CSV), counts per channel (§2.3, §3, §5)
 - [x] A — **Priority:** choose the GCR channels to combine (`scripts/03_channel_selection.py`, Gaia 18/11): **ch8 + ELECTRONS 2–7**, hourly noise 5.1% → 1.9%; hi2 only as SEP feature; e8/cu4/cu5 anomalous from 02/11/2025 (§2.3, §2.4)
-- [ ] B — Load the 2025 NASA list + tutors' tables: fix the `0205` date typo, groups of predictions (§3, §6.4). NASA part done (`io.load_nasa_predictions`, groups in `scripts/05_nasa_comparison.py`); tutors' tables to do
-- [ ] B — Reproduce Adel's plots on 2–3 events of 2025 (e.g. 02/06/2025 and the reference FDs): daily sums must match (§5 sanity checks). `notebooks/02_reproduce_tutor_plots.ipynb` is still a stub (old `.pkl`); do it together with B0 (phase 2)
+- [x] B — Load the 2025 NASA list + tutors' tables: fix the `0205` date typo, groups of predictions (§3, §6.4). NASA part done (`io.load_nasa_predictions`, groups in `scripts/05_nasa_comparison.py`); tutors' tables done 21/11 (`src/radem_fd/tutors.py`, `scripts/08_tutor_tables.py` → `data/processed/`; they contain the labels: open them only after the blind quiz)
+- [x] B — Reproduce Adel's plots on 2–3 events of 2025 (e.g. 02/06/2025 and the reference FDs): daily sums must match (§5 sanity checks). Done 21/11 (`notebooks/02_reproduce_tutor_plots.ipynb`, PSA hourly table): 123 of his 154 plots of 2025 identical, the other 31 all contain a day where his CSV differs from the PSA files (14/10, 12/07, gap edges); his baseline rule reconstructed (§3, §7 B0)
 - [ ] C — Synthetic injector: check it on quiet periods (§6.3)
 - [x] Questions for the call (§1.3): collected in `TUTOR_QUESTIONS.md` (channel choice ch8 + e3–e7 and the e2 step, e8/cu4/cu5 anomaly, configuration ids, SEP response of hi2, label quiz)
 
@@ -36,7 +36,7 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [x] A — Port `scripts/02_baseline_detection.py` to the PSA hourly table (`--channel`, 2025 only); it misses the Jan and Oct FDs because of the broad SEP flag (NOTES §2.5, §7)
 - [x] A — Redefine the SEP flag as contamination of the GCR channels: three levels `sep_flag` (context) / `sep_gcr` / `sep_tail` (NOTES §2.5); B1 now finds the Jan, Feb, Jun and Oct FDs on `gcr`
 - [x] A — Extend the pipeline to all of Config 2 (Claudia, 21/11): `CONFIGURATION_ID` check in `scripts/00_psa_to_interim.py` (Config 2 until 07/07/2026 17:39), NASA 2024 list −1 h fix, config `period`, baseline restart after the long gap accepted, masks for the electron-head anomalies of Mar–Apr 2026; rerun 00 → 01 → 02 → 05 and the quiz (§1.4)
-- [ ] A — Baselines B0 (literal + gaps handled) and B1 (threshold at a fixed false-alarm rate); multi-channel coherence with the PSA channels (§7)
+- [ ] A — Baselines B0 (literal + gaps handled) and B1 (threshold at a fixed false-alarm rate); multi-channel coherence with the PSA channels (§7). B0 done 21/11 (`src/radem_fd/baseline_b0.py`, config `b0`); its threshold (−5%, provisional) to calibrate at the same false-alarm rate as B1
 - [ ] C — Template matching + Poisson fit B2, onset refinement (§6.4, §7)
 - [ ] C — Injector on the 7 channels of the combined channel with the same f(t) (§6.3)
 - [ ] C — Synthetic dataset v1 + hard negatives (time-block splits, ±14 d buffer around gold-set events), detection-limit curve for B1/B2 (§6.3)
