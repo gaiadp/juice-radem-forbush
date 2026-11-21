@@ -1,0 +1,173 @@
+"""Step 5: compare an FD catalogue with the NASA predictions of 2025 (NOTES §6.4).
+
+Usage (from the repo root):
+    python scripts/05_nasa_comparison.py [--candidates results/tables/candidates_B1_gcr.csv]
+Input : an FD catalogue with a column `onset` (any detector: B1 from scripts/02_baseline_detection.py,
+        later B0, B2, M1; optional columns channel, depth, onset_in_sep_tail),
+        data/interim/radem_psa_hourly.parquet (which hours can be judged), the NASA lists in data/raw/nasa/
+Output (results/tables/, <name> = candidate file name without "candidates_", e.g. B1_gcr):
+    nasa_vs_<name>_tol<T>h.csv         one row per prediction: group, status, candidates in the window,
+                                       nearest onset and lag, bad_frac of the window
+    nasa_vs_<name>_groups_tol<T>h.csv  one row per group of predictions
+    nasa_vs_<name>_summary.csv         per tolerance, level and impact type: counts per status, confirmed
+                                       fraction, the same fraction under the two null models, ratio, p-value
+    nasa_vs_<name>_pairs.csv           all candidate-prediction pairs within +-72 h (lag distribution)
+
+The detector never sees NASA: this script only reads its output.
+
+Levels:
+- prediction: confirmed if at least one FD onset is within +-T (many-to-one: one FD can confirm all the
+  predictions of a burst); otherwise undeterminable if more than half of the window is a gap, has no
+  baseline or is SEP-contaminated (`sep_gcr`); otherwise not_observed;
+- group: predictions within 48 h of the first one of a group count once (config evaluation.nasa);
+- fd: share of the FD candidates with at least one prediction within +-T.
+Confirmed fraction = confirmed / (confirmed + not_observed). Null models, with the same rules:
+- uniform: random times over the period instead of the predictions;
+- shift: the whole prediction list shifted by +-7 to 60 days, wrapped around inside the period. It keeps
+  the bursts and the mix of impact types (predictions and FDs both cluster in active periods).
+  p_shift = share of the shifts with a fraction >= the observed one.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from radem_fd.config import load_config, path  # noqa: E402
+from radem_fd.evaluation import (IMPACT_RANK, candidate_prediction_pairs, candidates_near,  # noqa: E402
+                                 confirmed_fraction, group_table, nasa_comparison, prediction_status,
+                                 shift_circular, window_bad_fraction)
+from radem_fd.io import load_nasa_predictions  # noqa: E402
+
+
+def statuses(onsets, times, tol, bad, max_bad):
+    n, _, _ = candidates_near(onsets, times, tol)
+    return prediction_status(n, window_bad_fraction(bad, times, tol), max_bad)
+
+
+def fractions(status, types, groups, group_types, type_list):
+    """Confirmed fraction per impact type, at prediction and at group level."""
+    s = pd.Series(status)
+    conf = s.eq("confirmed").groupby(groups).any().to_numpy()
+    usable = s.eq("not_observed").groupby(groups).any().to_numpy()
+    gstatus = np.where(conf, "confirmed", np.where(usable, "not_observed", "undeterminable"))
+    out = {}
+    for ty in type_list:
+        m = np.ones(len(s), bool) if ty == "all" else (types == ty)
+        gm = np.ones(len(gstatus), bool) if ty == "all" else (group_types == ty)
+        out[("prediction", ty)] = confirmed_fraction(s[m])
+        out[("group", ty)] = confirmed_fraction(gstatus[gm])
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--candidates", default=None,
+                    help="FD catalogue with an `onset` column (default results/tables/candidates_B1_gcr.csv)")
+    args = ap.parse_args()
+
+    cfg = load_config()
+    ev = cfg["evaluation"]["nasa"]
+    tables = path(cfg, "tables_dir")
+    src = Path(args.candidates) if args.candidates else tables / "candidates_B1_gcr.csv"
+    if not src.exists():
+        raise SystemExit(f"{src} not found: run scripts/02_baseline_detection.py --channel gcr first")
+    name = src.stem.removeprefix("candidates_")
+    cand = pd.read_csv(src)
+    cand["onset"] = pd.to_datetime(cand["onset"], utc=True)
+    channel = str(cand["channel"].iloc[0]) if "channel" in cand and len(cand) else "gcr"
+
+    per = cfg["period"]
+    start = pd.Timestamp(per["start"], tz="UTC")
+    end = pd.Timestamp(per["end"], tz="UTC") + pd.Timedelta("1D")
+
+    # hours that cannot be judged: no data or no baseline (x_rel NaN), or SEP contamination of the GCR
+    # channel (sep_gcr; not sep_flag, which covers whole FD days, NOTES §2.5); outside the table -> bad
+    h = pd.read_parquet(path(cfg, "psa_hourly"))
+    bad = h[f"{channel}_xrel"].isna() | h["sep_gcr"].astype(bool)
+    grid = pd.date_range(start - pd.Timedelta("3D"), end + pd.Timedelta("3D"), freq="1h", inclusive="left")
+    bad = bad.reindex(grid, fill_value=True)
+
+    nasa = load_nasa_predictions(path(cfg, "nasa_dir"))
+    nasa = nasa[(nasa.predicted_impact_time >= start) & (nasa.predicted_impact_time < end)]
+    nasa = nasa.sort_values("predicted_impact_time").reset_index(drop=True)
+    type_list = ["all"] + sorted(nasa["impact_type"].unique(), key=lambda x: IMPACT_RANK.get(x, 99))
+    types = nasa["impact_type"].to_numpy()
+    print(f"{len(cand)} FD candidates in {src.name} (channel {channel}); {len(nasa)} NASA predictions "
+          f"in {per['start']} -> {per['end']} ({nasa.predicted_impact_time.nunique()} distinct times)")
+
+    rng = np.random.default_rng(ev["seed"])
+    span_s = int((end - start).total_seconds())
+    uni = pd.to_datetime(start.value // 10**9 + rng.integers(0, span_s, ev["null_times"]), unit="s", utc=True)
+    uni_ok = uni[~bad.reindex(uni.floor("h")).to_numpy(dtype=bool)]        # random times with usable data
+    d0, d1 = ev["null_shift_d"]
+    offsets = rng.uniform(d0 * 24, d1 * 24, ev["null_shifts"]) * rng.choice([-1, 1], ev["null_shifts"])
+
+    rows = []
+    for tol in ev["tolerances_h"]:
+        pp = nasa_comparison(cand, nasa, tol, bad, ev["max_bad_frac"], ev["group_span_h"], ev["group_rule"])
+        gt = group_table(pp)
+        pp.to_csv(tables / f"nasa_vs_{name}_tol{tol}h.csv", index=False)
+        gt.to_csv(tables / f"nasa_vs_{name}_groups_tol{tol}h.csv", index=False)
+        groups = pp["group"].to_numpy()
+        group_types = gt["impact_type"].to_numpy()
+
+        # null models
+        null_u = confirmed_fraction(statuses(cand.onset, uni, tol, bad, ev["max_bad_frac"]))
+        n_fd_u, _, _ = candidates_near(nasa.predicted_impact_time, uni_ok, tol)
+        null_fd_u = float((n_fd_u > 0).mean())
+        shifted, shifted_fd = [], []
+        for off in offsets:
+            ts = shift_circular(nasa.predicted_impact_time, off, start, end)
+            shifted.append(fractions(statuses(cand.onset, ts, tol, bad, ev["max_bad_frac"]),
+                                     types, groups, group_types, type_list))
+            n_fd, _, _ = candidates_near(ts, cand.onset, tol)
+            shifted_fd.append(float((n_fd > 0).mean()) if len(cand) else np.nan)
+        shifted = pd.DataFrame(shifted)
+
+        def row(level, ty, status, frac, null_shift, null_uniform):
+            st = pd.Series(status)
+            null_shift = np.asarray(null_shift, dtype=float)
+            ok = ~np.isnan(null_shift)
+            mean = float(null_shift[ok].mean()) if ok.any() else np.nan
+            return {"tol_h": tol, "level": level, "impact_type": ty, "n": len(st),
+                    "confirmed": int((st == "confirmed").sum()),
+                    "not_observed": int((st == "not_observed").sum()),
+                    "undeterminable": int((st == "undeterminable").sum()),
+                    "confirmed_frac": frac, "null_uniform": null_uniform, "null_shift_mean": mean,
+                    "null_shift_p95": float(np.quantile(null_shift[ok], 0.95)) if ok.any() else np.nan,
+                    "ratio_shift": frac / mean if mean else np.nan,
+                    "p_shift": float((1 + (null_shift[ok] >= frac - 1e-12).sum()) / (1 + ok.sum()))
+                    if ok.any() else np.nan}
+
+        for ty in type_list:
+            m = np.ones(len(pp), bool) if ty == "all" else (pp["impact_type"] == ty).to_numpy()
+            rows.append(row("prediction", ty, pp.loc[m, "status"], confirmed_fraction(pp.loc[m, "status"]),
+                            shifted[("prediction", ty)], null_u))
+            gm = np.ones(len(gt), bool) if ty == "all" else (gt["impact_type"] == ty).to_numpy()
+            rows.append(row("group", ty, gt.loc[gm, "status"], confirmed_fraction(gt.loc[gm, "status"]),
+                            shifted[("group", ty)], null_u))
+        n_fd, _, _ = candidates_near(nasa.predicted_impact_time, cand.onset, tol)
+        fd_status = np.where(n_fd > 0, "confirmed", "not_observed")           # = with / without a prediction
+        rows.append(row("fd", "all", fd_status, confirmed_fraction(fd_status), shifted_fd, null_fd_u))
+
+    summary = pd.DataFrame(rows)
+    summary.to_csv(tables / f"nasa_vs_{name}_summary.csv", index=False)
+    pairs = candidate_prediction_pairs(cand, nasa, ev["lag_window_h"])
+    pairs.to_csv(tables / f"nasa_vs_{name}_pairs.csv", index=False)
+
+    show = summary[(summary.level == "fd") | (summary.impact_type != "all") | (summary.level == "group")]
+    with pd.option_context("display.width", 200, "display.max_columns", 20):
+        print(show[["tol_h", "level", "impact_type", "n", "confirmed", "not_observed", "undeterminable",
+                    "confirmed_frac", "null_uniform", "null_shift_mean", "ratio_shift", "p_shift"]]
+              .round(3).to_string(index=False))
+    print("level fd: confirmed = candidates with a prediction within the tolerance; null_uniform = share of "
+          "the usable hours with a prediction within the tolerance")
+    print(f"Tables in {tables}: nasa_vs_{name}_tol*h.csv, _groups_tol*h.csv, _summary.csv, _pairs.csv")
+
+
+if __name__ == "__main__":
+    main()

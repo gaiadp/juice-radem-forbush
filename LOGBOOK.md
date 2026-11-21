@@ -16,6 +16,51 @@ Template (copy it):
 
 ---
 
+## 2026-11-21 — Paolo — candidate figures, `sep_gcr` refined, NASA comparison (script 05)
+**Done:**
+- Candidate figures: `plotting.plot_psa_event` (three panels: SEP context ch1/hi2; rate of the channel with
+  6 h values and baseline; x_rel with the B1 curve, threshold, onset and minimum; SEP flags, gaps and NASA
+  predictions ±24 h drawn on top) and `scripts/04_plot_candidates.py` →
+  `results/figures/candidates_B1_<channel>/*.png` + `index.csv`. `scripts/02_baseline_detection.py` saves the
+  B1 parameters in the candidate table, so the figures redraw the same curve. `plot_event` unchanged.
+- `sep_gcr` counts an hour above the threshold only within ±6 h of `sep_flag` or `sep_tail` (config
+  `psa.sep.gcr_context_pad_h`), then ±3 h as before.
+- NASA loader: an impact time with a wrong year gets the year of the CME launch from the `activity_id` (the
+  `0205-08-17` typo of the 2025 list), with a warning; only `.csv` / `.xlsx` files are read.
+- New `scripts/05_nasa_comparison.py` + functions in `evaluation.py`: many-to-one matching, groups (48 h from
+  the first prediction of a group), `undeterminable` status (> 50% of the window without data, without baseline
+  or with `sep_gcr`), all candidates in the window, `ambiguous`, two null models (random times; whole
+  prediction list shifted by ±7–60 days), candidate–prediction pairs within ±72 h for the lag distribution.
+  `scripts/02_baseline_detection.py` now only detects. Config `evaluation.nasa` (tolerances 24 and 12 h).
+- Docs: NOTES §1.3 (questions on hi2 and e2), §2.3, §2.5, §6.4, §7; README; `data/README.md`; PLAN.
+  Tests: 20.
+**Results:**
+- `sep_gcr`: 371 → 226 hours (4.3% → 2.6%), B1 candidates unchanged. The 145 hours removed had no SEP within
+  79 h: 67 h of baseline lag (13–16/01, 02/05, 22–23/06, 14–19/07: all GCR channels +4…+7%, ch1 and hi2
+  flat) and 78 h from the e2 step below (12–16/11). Real SEP onsets are kept: `gcr` rises up to 4 h before
+  ch1 crosses its threshold.
+- Robust std 1.89 of `gcr_z`: 1.13 from hour to hour (√1.28, shared counts) plus ~1.4 from slow GCR changes
+  relative to the causal baseline; with a centred 7-day median it would be 1.25.
+- ⚠️ ELECTRONS bin 2 steps up by ~+30% relative to e3–e7 from 10/11/2025 ~15 UTC to the end of the data
+  (8 → 11 counts/min) → `gcr` +4%; after it an FD looks shallower on `gcr` (18/11: ch8 −7.4%, `gcr` −1.4%
+  daily). Not masked yet.
+- NASA, B1 on `gcr`, ±24 h: Impact 21/56 confirmed (37.5%) against ~10% by chance (p < 0.001); Minor Impact
+  10% and Glancing Blow 13%, at chance level; groups with an Impact 12/32 against 13%; 15 of the 17 candidates
+  near a prediction against 58% expected; 14 predictions undeterminable. ±12 h: Impact 19% against 5%.
+  B1 on ch8: Impact 31% at ±24 h.
+**Problems / doubts:**
+- e2 in `gcr`: drop it (ch8 + e3–e7, ~8% more noise) or restart the baseline of `gcr` at the step? To decide
+  together (channel choice, §2.4) and to ask the tutors (NOTES §1.3).
+- The SEP response of hi2 relative to `gcr` changes a lot between events (~77 in January, ~16 in October):
+  question for the tutors (NOTES §1.3).
+- The candidates of 01/01 and 03/01 (baseline lag) confirm 7 predictions; the lags are not reliable while the
+  onset comes from the 24 h centred mean.
+- The 2026 list has an impact time 340 days after its CME (`2026-01-22T01:26:00-CME-001`), outside the scope.
+**Next:** B1 threshold at a fixed false-alarm rate and onset refined on hourly data, then rerun script 05;
+decision on e2; superposed epoch analysis; tutors' tables (PLAN phases 1–2).
+**AI usage:** Claude (Claude Code): plotting function, analysis and change of `sep_gcr`, NASA
+loader fix, tests, NOTES/README/PLAN updates.
+
 ## 2026-11-20 — Paolo — channel masks, combined channel `gcr`, three SEP flags
 **Done:**
 - Per-channel masks for the stuck counters (config `psa.channel_masks`: e8, cu5 from 02/11/2025 01:32, cu4

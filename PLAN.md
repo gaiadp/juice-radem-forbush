@@ -23,14 +23,14 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [x] A — Preprocessing for 2025, PSA version (`scripts/01_preprocess_psa.py`): gaps, quality mask, SEP flag on hourly ch1–ch2, fixed `min_periods` of the baseline, all candidate channels (§1.4, §5)
 - [x] A — PSA loader + checks (`scripts/00_psa_to_interim.py`): `CONFIGURATION_ID`, PSA PROTONS = CSV ch1–ch8 (except a corrupted day in the CSV), counts per channel (§2.3, §3, §5)
 - [x] A — **Priority:** choose the GCR channels to combine (`scripts/03_channel_selection.py`, Gaia 18/11): **ch8 + ELECTRONS 2–7**, hourly noise 5.1% → 1.9%; hi2 only as SEP feature; e8/cu4/cu5 anomalous from 02/11/2025 (§2.3, §2.4)
-- [ ] B — Load the 2025 NASA list + tutors' tables: fix the `0205` date typo, groups of predictions (§3, §6.4)
+- [ ] B — Load the 2025 NASA list + tutors' tables: fix the `0205` date typo, groups of predictions (§3, §6.4). NASA part done (`io.load_nasa_predictions`, groups in `scripts/05_nasa_comparison.py`); tutors' tables to do
 - [ ] B — Reproduce Adel's plots on 2–3 events of 2025 (e.g. 02/06/2025 and the "Yes" events): daily sums must match (§5 sanity checks)
 - [ ] C — Synthetic injector: check it on quiet periods (§6.3)
 - [ ] Questions for the call (§1.3): our channel choice (ch8 + e2–e7, hi2 not usable as GCR channel: show `chsel_*` figures), the e8/cu4/cu5 anomaly from 02/11/2025, configuration ids in 2025, UTC timestamps of the CSV, why the SEP response of hi2 varies so much between events (SEP composition?)
 
 ### Phase 2 · 23 Nov → call Mon 30 Nov — baselines and evaluation framework
 - [ ] B — Gold set: labelling protocol + independent labelling + consensus, blind (RADEM data only, before running models; compare with Adel afterwards) (§6.3)
-- [ ] B — Evaluation code: event metrics; NASA matching many-to-one on groups, with `undeterminable` status and null rate from random times; superposed epoch analysis with medians and SEPs masked (§6.4, §8)
+- [ ] B — Evaluation code: event metrics; NASA matching many-to-one on groups, with `undeterminable` status and null rate from random times; superposed epoch analysis with medians and SEPs masked (§6.4, §8). Matching, `undeterminable` and null rate done (`scripts/05_nasa_comparison.py`); superposed epoch analysis to do
 - [x] A — Add the combined channel (`psa.gcr_combined`) to `scripts/01_preprocess_psa.py` as channel `gcr`: summed counts, baseline, x_rel, z (§5 step 11); per-channel masks for the stuck counters e8/cu4/cu5 (§2.3, §5 step 3); `preprocessing.aggregate` for 6 h / 1 day (§5 step 5)
 - [x] A — Port `scripts/02_baseline_detection.py` to the PSA hourly table (`--channel`, 2025 only); it misses the Jan and Oct FDs because of the broad SEP flag (NOTES §2.5, §7)
 - [x] A — Redefine the SEP flag as contamination of the GCR channels: three levels `sep_flag` (context) / `sep_gcr` / `sep_tail` (NOTES §2.5); B1 now finds the Jan, Feb, Jun and Oct FDs on `gcr`

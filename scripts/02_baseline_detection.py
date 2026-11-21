@@ -1,13 +1,13 @@
-"""Step 2: baseline detector B1 (threshold on x_rel) + comparison with NASA predictions.
+"""Step 2: baseline detector B1 (threshold on x_rel).
 
 Usage (from the repo root):
     python scripts/02_baseline_detection.py [--channel ch8] [--threshold -0.03] [--min-duration-h 12]
                                             [--smooth-h 24] [--sep-mask gcr|context|none]
-Input : data/interim/radem_psa_hourly.parquet (scripts/01_preprocess_psa.py) and the NASA lists in
-        data/raw/nasa/. Only the main scope is used (column `in_scope`, NOTES §1.4).
+Input : data/interim/radem_psa_hourly.parquet (scripts/01_preprocess_psa.py). Only the main scope is
+        used (column `in_scope`, NOTES §1.4).
 Output: results/tables/candidates_B1_<channel>.csv  (one row per candidate + the B1 parameters used)
-        results/tables/nasa_vs_B1_<channel>_tol{6,12,24}h.csv
-Figures of the candidates: scripts/04_plot_candidates.py.
+Figures of the candidates: scripts/04_plot_candidates.py. Comparison with the NASA predictions:
+scripts/05_nasa_comparison.py (the detector never sees NASA).
 
 --channel: any channel with an `_xrel` column (config `psa.gcr_candidates`, or `gcr` = combined
 channel). e8, cu4, cu5 are masked from 02/11 and 02/12/2025 (stuck counters, NOTES §2.3).
@@ -17,9 +17,8 @@ smoothing; `--sep-mask context` uses the old ch1/ch2 flag, which also covers who
 the January and October FDs. Candidates whose onset falls in an SEP tail (`sep_tail`) are marked
 `onset_in_sep_tail` = True: their onset is uncertain.
 
-Known limitations, to fix in PLAN phase 2 (NOTES §6.4, §7): fixed threshold (not calibrated on a
-false-alarm rate), one-to-one NASA matching without groups, no `undeterminable` status, no null rate
-from random times, the NASA date typo `0205` is not corrected yet.
+Known limitations, to fix in PLAN phase 2 (NOTES §7): fixed threshold (not calibrated on a
+false-alarm rate), onset from the 24 h smoothed curve (up to ~12 h early).
 """
 import argparse
 import sys
@@ -31,8 +30,6 @@ import pandas as pd  # noqa: E402
 
 from radem_fd.config import load_config, path  # noqa: E402
 from radem_fd.detection import threshold_detector  # noqa: E402
-from radem_fd.evaluation import nasa_comparison  # noqa: E402
-from radem_fd.io import load_nasa_predictions  # noqa: E402
 
 
 def main():
@@ -76,16 +73,8 @@ def main():
           f"(threshold {args.threshold:.0%}, >= {args.min_duration_h} h, {args.smooth_h} h smoothing, "
           f"SEP mask: {mask_col or 'none'}, {masked.mean():.1%} of the hours)")
 
-    lo = pd.Timestamp(per["start"], tz="UTC")
-    hi = pd.Timestamp(per["end"], tz="UTC") + pd.Timedelta("1D")
-    nasa = load_nasa_predictions(path(cfg, "nasa_dir"))
-    nasa = nasa[(nasa.predicted_impact_time >= lo) & (nasa.predicted_impact_time < hi)]
-    print(f"{len(nasa)} NASA predictions in the period")
-    for tol in cfg["evaluation"]["tolerances_h"]:
-        comp = nasa_comparison(cand, nasa, tol)
-        comp.to_csv(tables / f"nasa_vs_B1_{args.channel}_tol{tol}h.csv", index=False)
-        rate = comp.groupby("impact_type")["status"].apply(lambda s: (s == "confirmed").mean())
-        print(f"  tol +-{tol:>2} h  confirmed fraction by impact type: {rate.round(2).to_dict()}")
+    print(f"NASA comparison: python scripts/05_nasa_comparison.py "
+          f"--candidates results/tables/candidates_B1_{args.channel}.csv")
 
 
 if __name__ == "__main__":

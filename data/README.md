@@ -47,9 +47,11 @@ data/
 ## Known format quirks (handled in `src/radem_fd/io.py` unless marked *to do*)
 - `Juice_impacts_2024...csv`: `;` separator, dates `dd/mm/yyyy HH:MM`.
 - `Juice_impacts_2026...csv`: `,` separator, ISO dates with `Z`.
-- `Juice_impacts_2025...xlsx`: Excel, ISO dates with `Z`. *To do:* the row of activity
-  `2025-08-14T19:15:00-CME-001` has the date `0205-08-17T10:00Z` → `2025-08-17T10:00Z` (today it is
-  silently dropped).
+- `Juice_impacts_2025...xlsx`: Excel, ISO dates with `Z`. The original row of activity
+  `2025-08-14T19:15:00-CME-001` has the date `0205-08-17T10:00Z`: `io.load_nasa_predictions` gives it
+  the year of the CME launch (2025-08-17 10:00), with a warning.
+- Only `Juice_impacts_*.csv` / `.xlsx` are read: other files in the folder (e.g. the `:Zone.Identifier`
+  copies left by Windows) are ignored.
 - PSA CDF files (read by `io.load_radem_psa` with `cdflib`; `scripts/00_psa_to_interim.py` builds the
   minute table): one file per day and type, 1440 records;
   `TIME_UTC` a few seconds after the minute (round to the minute); fill value 4294967295; version

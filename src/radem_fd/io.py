@@ -1,5 +1,6 @@
 """Loading of RADEM counts, NASA predictions and the tutors' previous work."""
 import re
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -159,21 +160,53 @@ def _parse_time(s: pd.Series) -> pd.Series:
     return iso.fillna(dmy)
 
 
+def _fix_prediction_years(raw: pd.Series, t: pd.Series, activity_id: pd.Series,
+                          max_days: float = 30) -> pd.Series:
+    """A predicted impact comes a few days after the CME, whose launch time starts the activity_id
+    (e.g. `2025-08-14T19:15:00-CME-001`). An impact time that is missing or not within `max_days`
+    after the launch gets the launch year (or the next one) instead of its own, with a warning:
+    the 2025 list has `0205-08-17T10:00Z` for 2025-08-17 (activity 2025-08-14T19:15:00-CME-001)."""
+    launch = pd.to_datetime(activity_id.astype(str).str[:19], utc=True, errors="coerce",
+                            format="%Y-%m-%dT%H:%M:%S")
+    lag_d = (t - launch) / pd.Timedelta("1D")
+    t = t.copy()
+    for i in np.flatnonzero((launch.notna() & ~lag_d.between(0, max_days)).to_numpy()):
+        s, l0 = str(raw.iloc[i]).strip(), launch.iloc[i]
+        fixed = None
+        for y in (l0.year, l0.year + 1):
+            c = _parse_time(pd.Series([f"{y}{s[4:]}"])).iloc[0]
+            if pd.notna(c) and 0 <= (c - l0) / pd.Timedelta("1D") <= max_days:
+                fixed = c
+                break
+        if fixed is not None:
+            warnings.warn(f"NASA prediction of {activity_id.iloc[i]}: impact time {s!r} read as {fixed}")
+            t.iloc[i] = fixed
+        else:
+            warnings.warn(f"NASA prediction of {activity_id.iloc[i]}: impact time {s!r} more than "
+                          f"{max_days:g} days after the CME, left unchanged (check the file)")
+    return t
+
+
 def load_nasa_predictions(nasa_dir: Path) -> pd.DataFrame:
-    """All Juice_impacts_* files in one table.
+    """All Juice_impacts_*.{csv,xlsx} files in one table (other files, e.g. the `:Zone.Identifier`
+    copies left by Windows, are ignored).
 
     Columns: activity_id, link, predicted_impact_time (UTC), impact_type, source_file.
     The same CME can appear in several files and several CMEs can share the same
     predicted time: duplicates on (activity_id, predicted_impact_time) are dropped.
+    Impact times with a wrong year are corrected from the activity_id (`_fix_prediction_years`).
     """
     frames = []
     for f in sorted(Path(nasa_dir).glob("Juice_impacts_*")):
+        if f.suffix.lower() not in {".csv", ".xlsx", ".xls"}:
+            continue
         d = _read_any(f)
         d.columns = [c.strip() for c in d.columns]
         d["source_file"] = f.name
         frames.append(d)
     df = pd.concat(frames, ignore_index=True)
-    df["predicted_impact_time"] = _parse_time(df["predicted_impact_time"])
+    raw = df["predicted_impact_time"]
+    df["predicted_impact_time"] = _fix_prediction_years(raw, _parse_time(raw), df["activity_id"])
     df["impact_type"] = df["impact_type"].astype(str).str.strip()
     df = df.drop_duplicates(subset=["activity_id", "predicted_impact_time"])
     return df.sort_values("predicted_impact_time").reset_index(drop=True)

@@ -83,10 +83,13 @@ Main scope: 2025 (see [`NOTES.md`](NOTES.md) §1.4).
 python scripts/00_psa_to_interim.py        # -> data/interim/radem_psa_minutes.parquet (+ checks vs RADEM_data.csv)
 python scripts/01_preprocess_psa.py        # -> data/interim/radem_psa_hourly.parquet
 python scripts/02_baseline_detection.py    # B1 on 2025, --channel ch8 by default (--channel gcr = combined channel)
-                                           #   -> results/tables/candidates_B1_<channel>.csv, nasa_vs_B1_<channel>_tol*h.csv
+                                           #   -> results/tables/candidates_B1_<channel>.csv
 python scripts/03_channel_selection.py     # -> results/tables/chsel_*.csv, report/figures/chsel_*.{pdf,png}
 python scripts/04_plot_candidates.py       # quick-look figure of each B1 candidate, --channel gcr by default
                                            #   -> results/figures/candidates_B1_<channel>/*.png + index.csv
+python scripts/05_nasa_comparison.py       # FD catalogue vs NASA predictions (default candidates_B1_gcr.csv):
+                                           #   many-to-one, undeterminable, null rate from random times
+                                           #   -> results/tables/nasa_vs_<name>_{tol*h,groups_tol*h,summary,pairs}.csv
 
 # older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl

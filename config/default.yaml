@@ -91,7 +91,17 @@ synthetic:
   two_step_prob: 0.4
 
 evaluation:
-  tolerances_h: [6, 12, 24]    # matching windows (tutors: start 6 h, then up to 24 h)
+  # Comparison of an FD catalogue with the NASA predictions (scripts/05_nasa_comparison.py, NOTES §6.4)
+  nasa:
+    tolerances_h: [24, 12]     # +-24 h main, +-12 h sensitivity (tutors' email, NOTES §1.2)
+    group_span_h: 48           # predictions within 48 h of the first one of a group = one group ...
+    group_rule: "span"         # ... ("chain": within 48 h of the previous one; chains last days)
+    max_bad_frac: 0.5          # undeterminable: > 50% of the window is gap / no baseline / sep_gcr
+    lag_window_h: 72           # all candidate-prediction pairs within +-72 h -> lag table
+    null_times: 5000           # null 1: random times, uniform over the period
+    null_shifts: 1000          # null 2: the whole prediction list shifted in time (keeps the groups) ...
+    null_shift_d: [7, 60]      # ... by +-7 to 60 days, wrapped around inside the period
+    seed: 0
 
 # Channel selection (scripts/03_channel_selection.py, NOTES §2.4).
 channel_selection:
