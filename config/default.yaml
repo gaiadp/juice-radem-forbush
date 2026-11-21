@@ -146,3 +146,21 @@ label_quiz:
   y_limits_pct: [-20, 15]     # fixed range of the GCR panels; points outside are drawn on the border
   err_scale: {gcr: 1.13}      # error bars = Poisson x this (summed channels share counts, NOTES §2.4)
   example_seed: 7             # simulated practice panel
+
+# B0 = the tutors' method on daily sums (src/radem_fd/baseline_b0.py, NOTES §7). Definition reconstructed
+# from the data in Adel's html plots of 2025 (baseline and deviation reproduced in all 154 plots).
+b0:
+  channel: "ch8"
+  window_days: 14          # plot window t_pred +- 14 d; deviation on the days after the day of t_pred
+  baseline_days: 13        # days D-13 .. D-1 (Adel: positions 1-13 of the window, the first day is partial)
+  min_baseline_days: 7     # B0-gaps and detector: fewer valid days -> no baseline
+  min_coverage: 0.8        # B0-gaps: days with fewer valid minutes are NaN
+  threshold: -0.05         # detector, PROVISIONAL: calibrate at a fixed false-alarm rate (as B1)
+  min_days: 2              # consecutive days below the threshold, relative to the baseline of the first one
+  merge_gap_d: 2           # candidates with onsets closer than this are merged
+
+# Tutors' tables in clean form (scripts/08_tutor_tables.py, src/radem_fd/tutors.py). They contain the
+# tutors' labels: do not open them before the blind labelling (NOTES §6.3).
+tutors:
+  matching_out: data/processed/tutors_matching.parquet
+  catalogue_out: data/processed/tutors_catalogue.parquet
