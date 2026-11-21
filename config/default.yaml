@@ -125,3 +125,17 @@ channel_selection:
   fd_ratio_min: 0.5            # FD depth of the channel's group relative to ch8 (median of reference FDs)
   fd_lag_max_h: 12             # |lag| of the group's FD half-depth time relative to ch8
   greedy_min_gain: 0.02        # stop when adding a channel reduces the hourly counting noise by < 2%
+
+# Labelling quiz for experts and team members (scripts/06_label_quiz.py, NOTES §6.3): one offline HTML page.
+label_quiz:
+  version: "v1"
+  panel_days: 28              # days shown per panel ...
+  step_days: 21               # ... labelled part = last step_days; the first panel_days - step_days are context
+  tail_days: 3                # extra days on the right: only the minimum of a late FD can be marked there
+  bin: "6h"                   # resolution of the points of the GCR panels (+ daily line)
+  min_coverage: 0.8           # bins with fewer valid minutes are left empty
+  gcr_channels: ["gcr", "ch8"]   # shown as % relative to the panel median, same y range
+  sep_channels: ["ch1", "hi2"]   # shown as hourly counts, log scale
+  y_limits_pct: [-20, 15]     # fixed range of the GCR panels; points outside are drawn on the border
+  err_scale: {gcr: 1.13}      # error bars = Poisson x this (summed channels share counts, NOTES §2.4)
+  example_seed: 7             # simulated practice panel

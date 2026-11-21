@@ -29,7 +29,7 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [ ] Questions for the call (§1.3): our channel choice (ch8 + e2–e7, hi2 not usable as GCR channel: show `chsel_*` figures), the e8/cu4/cu5 anomaly from 02/11/2025, configuration ids in 2025, UTC timestamps of the CSV, why the SEP response of hi2 varies so much between events (SEP composition?)
 
 ### Phase 2 · 23 Nov → call Mon 30 Nov — baselines and evaluation framework
-- [ ] B — Gold set: labelling protocol + independent labelling + consensus, blind (RADEM data only, before running models; compare with Adel afterwards) (§6.3)
+- [ ] B — Gold set: quiz v1 built (`scripts/06_label_quiz.py`, branch `claudia/label-quiz`, tutor review 23 Nov); still open: independent labelling by the 3 students + tutors, consensus, blind (RADEM data only, before running models; compare with Adel afterwards) (§6.3)
 - [ ] B — Evaluation code: event metrics; NASA matching many-to-one on groups, with `undeterminable` status and null rate from random times; superposed epoch analysis with medians and SEPs masked (§6.4, §8). Matching, `undeterminable` and null rate done (`scripts/05_nasa_comparison.py`); superposed epoch analysis to do
 - [x] A — Add the combined channel (`psa.gcr_combined`) to `scripts/01_preprocess_psa.py` as channel `gcr`: summed counts, baseline, x_rel, z (§5 step 11); per-channel masks for the stuck counters e8/cu4/cu5 (§2.3, §5 step 3); `preprocessing.aggregate` for 6 h / 1 day (§5 step 5)
 - [x] A — Port `scripts/02_baseline_detection.py` to the PSA hourly table (`--channel`, 2025 only); it misses the Jan and Oct FDs because of the broad SEP flag (NOTES §2.5, §7)
