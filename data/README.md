@@ -24,7 +24,11 @@ data/
 ## Sources
 - **RADEM raw counts**: shared by the tutors (Nov 2026). Official archive: ESA PSA
   (https://psa.esa.int, JUICE / RADEM). Quick-look plots: AMDA (http://amda.irap.omp.eu).
-- **RADEM raw files with all channels (PSA)**: search page https://psa.esa.int/psa/#/pages/search →
+- **RADEM raw files with all channels (PSA)**, automatic download (Windows, macOS, Linux, standard library only):
+  `python scripts/download_psa.py [--start YYYY-MM-DD --end YYYY-MM-DD] [--dry-run]` reads the PSA HTTP archive
+  (config `psa.download_url`, https://archives.esac.esa.int/psa/ftp/Juice/juice_radem/data_raw/), keeps the
+  latest version of each day and saves the files in `data/raw/psa/archive/` with the archive layout; files
+  already present are skipped. Manual alternative: search page https://psa.esa.int/psa/#/pages/search →
   JUICE / RADEM, raw data, products `radem_raw_sc_*` (science: PROTONS, ELECTRONS, HEAVY_IONS, DD, CUSTOM,
   `CONFIGURATION_ID`) and `radem_raw_hk_*` (housekeeping: instrument mode and status), period
   **01/12/2024 → 31/12/2025**.

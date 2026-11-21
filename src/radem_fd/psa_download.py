@@ -1,0 +1,121 @@
+"""Download of the ESA PSA raw RADEM files (sc + hk CDF) from the PSA HTTP archive (data/README.md).
+
+Archive layout below the base URL: <phase>[/<sub-phase>]/<sc|hk>/<YYYYMM>/radem_raw_<kind>_<YYYYMMDD>__<v>_<r>.cdf
+"""
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import pandas as pd
+
+from .io import _PSA_NAME
+
+_HREF = re.compile(r'href="([^"?#]+)"', re.IGNORECASE)
+_MONTH = re.compile(r"^\d{6}$")
+KINDS = ("sc", "hk")
+
+
+USER_AGENT = "Mozilla/5.0 (compatible; radem-fd PSA downloader)"
+
+
+def _get(url: str, timeout: float = 60, tries: int = 4) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or i == tries - 1:  # client errors (401, 403, 404) are not retried
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if i == tries - 1:
+                raise
+        time.sleep(2 ** i)
+
+
+def parse_listing(html: str) -> tuple[list[str], list[str]]:
+    """Apache directory listing -> (sub-directory names, file names), without parent / sort links."""
+    dirs, files = [], []
+    for href in _HREF.findall(html):
+        if href.startswith(("/", "http:", "https:", "..", "./", "mailto:")):
+            continue
+        name = urllib.parse.unquote(href)
+        (dirs if name.endswith("/") else files).append(name.rstrip("/"))
+    return dirs, files
+
+
+def find_remote(base_url: str, start, end, kinds=KINDS) -> pd.DataFrame:
+    """Walk the archive and keep the latest version of each (kind, day) with start <= day <= end.
+
+    Only the month folders (YYYYMM) of the period are opened. Returns columns
+    kind, day, version, phase, rel (path relative to base_url), url.
+    """
+    base_url = base_url.rstrip("/") + "/"
+    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    months = {f"{m:%Y%m}" for m in pd.date_range(start.replace(day=1), end, freq="MS")}
+    rows, todo = [], [""]
+    while todo:
+        rel = todo.pop()
+        dirs, files = parse_listing(_get(base_url + rel).decode("utf-8", "replace"))
+        for d in dirs:
+            if (_MONTH.match(d) and d not in months) or (d in KINDS and d not in kinds):
+                continue
+            todo.append(f"{rel}{d}/")
+        for f in files:
+            m = _PSA_NAME.search(f)
+            if not m or m.group(1) not in kinds:
+                continue
+            day = pd.Timestamp(m.group(2))
+            if start <= day <= end:
+                parts = Path(rel).parts  # <phase...>/<kind>/<YYYYMM>
+                rows.append({"kind": m.group(1), "day": day, "version": (int(m.group(3)), int(m.group(4))),
+                             "phase": parts[-3] if len(parts) >= 3 else "unknown",
+                             "rel": rel + f, "url": base_url + rel + f})
+    cols = ["kind", "day", "version", "phase", "rel", "url"]
+    out = pd.DataFrame(rows, columns=cols)
+    if out.empty:
+        return out
+    out = out.sort_values(["kind", "day", "version"]).drop_duplicates(["kind", "day"], keep="last")
+    return out.reset_index(drop=True)
+
+
+MIN_BYTES = 1024  # a daily CDF is ~0.3-0.5 MB; anything smaller is an error
+
+
+def _is_html(head: bytes) -> bool:
+    return head.lstrip().lower().startswith((b"<", b"<!doctype", b"<html"))
+
+
+def download_file(url: str, dest: Path, timeout: float = 120) -> str:
+    """Download url to dest (written via a .part file). Existing valid files are skipped.
+    Returns 'skipped' or 'downloaded'; raises on errors or when the server returns an error page."""
+    if dest.exists() and dest.stat().st_size >= MIN_BYTES:
+        with open(dest, "rb") as f:
+            if not _is_html(f.read(512)):
+                return "skipped"
+    data = _get(url, timeout)
+    if len(data) < MIN_BYTES or _is_html(data[:512]):
+        raise ValueError(f"server returned an error page or a tiny file ({len(data)} bytes)")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".part")
+    tmp.write_bytes(data)
+    tmp.replace(dest)
+    return "downloaded"
+
+
+def day_ranges(days) -> list[str]:
+    """Sorted days -> 'dd/mm/yyyy -> dd/mm/yyyy' strings for consecutive runs."""
+    out, cur = [], None
+    for d in sorted(days):
+        if cur and (d - cur[1]).days == 1:
+            cur[1] = d
+        else:
+            if cur:
+                out.append(cur)
+            cur = [d, d]
+    if cur:
+        out.append(cur)
+    return [f"{a:%d/%m/%Y}" if a == b else f"{a:%d/%m/%Y} -> {b:%d/%m/%Y}" for a, b in out]
