@@ -30,16 +30,22 @@ Status: **open** · **answered** · **dropped**. Source = where the question cam
    from 02/12) count ~10⁷ per minute until the end of the data (22/12), other channels normal. Known
    instrument issue (hot sensor, change of threshold or mode after the gap 28/10 → 01/11)? Does it
    continue in 2026? Should these channels be discarded from 02/11 on? (We mask them for now.)
-   — Source: Gaia, LOGBOOK 18/11; NOTES §1.3, §2.3. — Status: open
+   Update 21/11, with the 2026 data: e8 and cu5 stay stuck (~10⁷ counts/min) until **25/02/2026 01:01** and
+   are normal afterwards; cu4 is stuck only until the start of the long gap (22/12/2025 15:33) and normal
+   from 14/01/2026 (apart from the electron-head bursts of 2026, question 18). Do you know what happened on
+   25/02/2026 (reset, new setting)? Can we shorten the masks to these dates?
+   — Source: Gaia, LOGBOOK 18/11; Claudia 21/11; NOTES §1.3, §2.3. — Status: open
 5. **Step in ELECTRONS bin 2.** From 10/11/2025 ~15 UTC to the end of the data, e2 counts ~+30% more
    relative to e3–e7 (8 → 11 counts/min), with no change in the other channels. Was a setting of the
    electron head changed then? Should we drop e2 from the combined channel, or treat it as a level
    change (restart the baseline)?
    — Source: Paolo, LOGBOOK 21/11; NOTES §2.3. — Status: open
 6. **Configuration ids.** `CONFIGURATION_ID` = 2 in all PSA files 01/12/2024 → 22/12/2025, also after the
-   04/08/2024 change of proton bin 3. A PSA file of 12/10/2026 has `CONFIGURATION_ID = 4`. Which id is
-   which configuration, and what changed in 2026? (Only needed for the extension to 2026.)
-   — Source: NOTES §1.3, §2.3. — Status: open
+   04/08/2024 change of proton bin 3. Scan of all our PSA files (21/11): id 2 from 15/11/2024 to
+   **07/07/2026 17:39**, id 3 from 07/07/2026 17:40 to 05/08/2026 08:40, id 4 from 05/08/2026 08:50 to the
+   last file (12/10/2026). Which settings define configurations 3 and 4, and is there an EAICD annex for
+   them? (We stop the analysis on 06/07/2026.)
+   — Source: NOTES §1.3, §1.4, §2.3. — Status: open
 
 ### B. Labels and ground truth
 
@@ -54,11 +60,15 @@ Status: **open** · **answered** · **dropped**. Source = where the question cam
 ### C. NASA lists
 
 9. **2026 list.** Is the 2026 list complete? One entry has an impact time 340 days after its CME
-   (`2026-01-22T01:26:00-CME-001`): error in the list? (Only for the extension.)
-   — Source: Paolo, LOGBOOK 21/11; NOTES §1.3. — Status: open
+   (`2026-01-22T01:26:00-CME-001`, `2026-12-28T05:00Z`, Glancing Blow), while all the other predictions of
+   the list come 2–7 days after their CME. We read it as **28/01/2026 05:00** (month typo; 6 days of
+   transit): correct? It matters because our detector B1 has an FD onset on 28/01/2026 04:00. The public
+   DONKI page of the CME (44131) does not show the simulation, so we could not check it ourselves.
+   — Source: Paolo, LOGBOOK 21/11; Claudia 21/11 (loader fix); NOTES §1.4. — Status: open
 10. **Time stamps of the 2024 list.** All 25 rows of `Juice_impacts_2024…csv` are exactly 1 h later than the
     raw list `Juice_impacts_20200101_20260108.xlsx` and Adel's table (e.g. 12:34 vs 11:34Z). We will use the
-    raw-list times (UTC): correct? Two of these rows are Impact predictions of 01/01/2025.
+    raw-list times (UTC): correct? Two of these rows are Impact predictions of 01/01/2025. (Applied on 21/11:
+    the loader shifts the 2024 list by −1 h, NOTES §1.4.)
     — Source: NOTES §3. — Status: open
 
 ### D. Scope and output
@@ -78,10 +88,11 @@ Status: **open** · **answered** · **dropped**. Source = where the question cam
     minimum of each FD you see and give a confidence. Would you (and colleagues used to FD identification)
     be willing to do it? By when? Is the format fine? (Show the prototype.)
     — Source: Gaia/Claudia, 21/11. — Status: open
-14. **Extension to all of Config 2.** We plan to analyse 01/12/2024 → end of Config 2 in 2026 (PSA raw files).
-    When did the configuration change in 2026 (CONFIGURATION_ID 3 and 4: dates and what changed)? Were the
-    Feb–Mar 2026 `payload_checkout` days in normal science mode?
-    — Source: team decision 21/11; PSA folder `payload_checkout/sc/202602–202603`. — Status: open
+14. **Extension to all of Config 2.** Done on 21/11: we analyse **01/12/2024 → 06/07/2026** (last day with
+    only `CONFIGURATION_ID` 2, question 6), with 15–30/11/2024 as warm-up of the baseline. OK for you?
+    The housekeeping gives `RADEM_MODE` = 15 (normal) in every minute of this period that has housekeeping
+    (73 minutes have none), including the `payload_checkout` days: can we treat those days as normal science data?
+    — Source: team decision 21/11; NOTES §1.4. — Status: open
 15. **ELECTRONS bin 2 dropped.** We removed e2 from the combined channel because of the step of 10/11/2025
     (question 5). Does the step continue in 2026, and are e3–e7 stable there?
     — Source: team decision 21/11. — Status: open
@@ -94,6 +105,13 @@ Status: **open** · **answered** · **dropped**. Source = where the question cam
 17. **AMDA.** Which RADEM parameters does AMDA expose (all channels or only protons; raw counts or fluxes)?
     We use the PSA raw files for all channels; AMDA only for quick-looks.
     — Source: tutor's email (AMDA + PSA links). — Status: open
+18. **Electron-head events in 2026.** On 18/03, 19/03, 24/04 and 26/04/2026, between 00 and 07 UTC, the
+    ELECTRONS bins burst for 3–7 h (e2 up to ~1.5·10⁶ counts/min). After the burst of 19/03, e1–e7 stay
+    down to −90% of their baseline until 21/03 ~06 UTC; e1 alone is down to −85% on 25–26/04. ch8 stays
+    flat, `RADEM_MODE` = 15, and the days 18–21/03 and 24–26/04 are partially missing. Are these known
+    events (tests, calibrations, threshold or high-voltage changes)? We mask e1–e7 in these periods
+    (without the mask our detector found a −75% "FD" on 19/03/2026).
+    — Source: Claudia 21/11; NOTES §1.3, §1.4. — Status: open
 
 ---
 

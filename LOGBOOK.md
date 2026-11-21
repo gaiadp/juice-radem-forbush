@@ -16,6 +16,37 @@ Template (copy it):
 
 ---
 
+## 2026-11-21 — Claudia — scope extended to all of Config 2
+**Done:**
+- `scripts/00_psa_to_interim.py`: `CONFIGURATION_ID` scan over all the downloaded `sc` files (`results/tables/psa_configuration_ids.csv`, `--config-ids-only`), warning if the id changes in the period; `--from/--to/--out`; anomaly check on monthly medians, one row per channel and month.
+- `io.load_nasa_predictions`: 2024 list shifted by −1 h (`NASA_TIME_OFFSETS`), before dropping duplicates. Tests: `tests/test_psa.py` (PSA bundle structure, configuration runs, monthly anomalies), new `tests/test_nasa.py`.
+- `io._fix_prediction_years`: also fixes a wrong month (launch month or the next one) when no year works.
+- `config/default.yaml`: `period` 15/11/2024 (warm-up) → 01/12/2024 → 06/07/2026; channel masks for the electron head in Mar–Apr 2026. `scripts/05` docstring. NOTES §1.3, §1.4 (rewritten), §2.3, §5; PLAN; TUTOR_QUESTIONS 4, 6, 9, 10, 14, 18.
+- Rerun 00 → 01 → 02 → 05 → 06 on the new period. The 2025-only B1 tables are kept locally in `results/tables/scope2025/`.
+
+**Results:**
+- Config 2 (id 2) until 07/07/2026 17:39, then id 3 (→ 05/08/2026) and id 4 (→ 12/10/2026) → `period.end` = 06/07/2026.
+- Script 00 on 01/12/2024 → 31/12/2025 reproduces the old minute table exactly (551,249 rows, all columns). New period: 823,859 minutes, 574 of 599 days.
+- Electron head 2026: bursts on 18–19/03, 24/04, 26/04 and e1–e7 at −90% on 19–21/03 with ch8 flat → masked; without the mask B1 found a −75% "FD" on 19/03/2026.
+- Baseline restarts: 14/01 → 26/01/2026 (289 h, 121 h with `sep_flag`) and 01/11 → 07/11/2025 (146 h).
+- B1 on `gcr`: 23 candidates (3 in Dec 2024, 16 in 2025 — the 01/01/2025 one is now part of the 28/12/2024 one — 4 in 2026).
+- NASA, 329 predictions (264 distinct times), ±24 h: Impact 25/78 confirmed (0.32 vs null shift 0.08, p 0.001); groups 0.18 vs 0.12 (p 0.006); FD candidates with a prediction 18/23 (0.78 vs 0.52, p 0.006). 2025 only: groups 0.20 vs 0.13, FD 15/17.
+- CME `2026-01-22T01:26:00-CME-001`: impact `2026-12-28T05:00Z` read as 28/01/2026 05:00 (month typo; the loader now also tries the launch month) → it matches the B1 candidate of 28/01/2026 04:00.
+- Stuck counters: e8 and cu5 until 25/02/2026 01:01, cu4 until 22/12/2025, normal afterwards.
+- Quiz v1 regenerated: 28 panels, 01/12/2024 → 06/07/2026. pytest: 34 passed.
+
+**Problems / doubts:**
+- The 28/01/2026 reading of the 2026 CME is an inference (not visible on the public DONKI page) → TUTOR_QUESTIONS 9.
+- The masks of e8 / cu5 / cu4 still run until the end of the data; shorter masks proposed in NOTES §1.4, to apply at the next regeneration of the hourly table (TUTOR_QUESTIONS 4). No effect on `gcr`.
+- The anomaly check only flags counts that are too high; drops (19–21/03/2026) were found with x_rel per channel.
+- The candidate of 01/12/2024 06:00 starts at the first hour of the scope (onset truncated).
+
+**Next:** B0 checks on the new hourly table (other track); at the call of 23/11 ask TUTOR_QUESTIONS 4, 6, 9, 14, 18 (updated or added today); quiz review on Monday.
+
+**AI usage:** Claude: wrote the configuration-id scan, the monthly anomaly check and the NASA fixes (2024 offset, month typo) with tests, proposed the 2026 masks from the checks, updated NOTES, PLAN, TUTOR_QUESTIONS and this entry.
+
+---
+
 ## 2026-11-21 - Label quiz v1 and PSA download
 
 Done:

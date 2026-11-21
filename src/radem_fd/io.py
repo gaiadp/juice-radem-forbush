@@ -165,7 +165,9 @@ def _fix_prediction_years(raw: pd.Series, t: pd.Series, activity_id: pd.Series,
     """A predicted impact comes a few days after the CME, whose launch time starts the activity_id
     (e.g. `2025-08-14T19:15:00-CME-001`). An impact time that is missing or not within `max_days`
     after the launch gets the launch year (or the next one) instead of its own, with a warning:
-    the 2025 list has `0205-08-17T10:00Z` for 2025-08-17 (activity 2025-08-14T19:15:00-CME-001)."""
+    the 2025 list has `0205-08-17T10:00Z` for 2025-08-17 (activity 2025-08-14T19:15:00-CME-001).
+    If no year works, an ISO time gets the launch month (or the next one): the 2026 list has
+    `2026-12-28T05:00Z` for activity 2026-01-22T01:26:00-CME-001, read as 2026-01-28 05:00."""
     launch = pd.to_datetime(activity_id.astype(str).str[:19], utc=True, errors="coerce",
                             format="%Y-%m-%dT%H:%M:%S")
     lag_d = (t - launch) / pd.Timedelta("1D")
@@ -173,8 +175,11 @@ def _fix_prediction_years(raw: pd.Series, t: pd.Series, activity_id: pd.Series,
     for i in np.flatnonzero((launch.notna() & ~lag_d.between(0, max_days)).to_numpy()):
         s, l0 = str(raw.iloc[i]).strip(), launch.iloc[i]
         fixed = None
-        for y in (l0.year, l0.year + 1):
-            c = _parse_time(pd.Series([f"{y}{s[4:]}"])).iloc[0]
+        cands = [f"{y}{s[4:]}" for y in (l0.year, l0.year + 1)]
+        if s[4:5] == "-" and s[7:8] == "-":
+            cands += [f"{m.year}-{m.month:02d}{s[7:]}" for m in (l0, l0 + pd.offsets.MonthBegin(1))]
+        for cand in cands:
+            c = _parse_time(pd.Series([cand])).iloc[0]
             if pd.notna(c) and 0 <= (c - l0) / pd.Timedelta("1D") <= max_days:
                 fixed = c
                 break
@@ -187,6 +192,12 @@ def _fix_prediction_years(raw: pd.Series, t: pd.Series, activity_id: pd.Series,
     return t
 
 
+# Clock offset of some lists, by file stem: corrected time = time in the file + offset.
+# The 2024 list (dd/mm/yyyy HH:MM, ';') has every time 1 h later than the raw NASA list
+# (checked on all 25 rows, NOTES §1.4).
+NASA_TIME_OFFSETS = {"Juice_impacts_20240101_20241231": pd.Timedelta(hours=-1)}
+
+
 def load_nasa_predictions(nasa_dir: Path) -> pd.DataFrame:
     """All Juice_impacts_*.{csv,xlsx} files in one table (other files, e.g. the `:Zone.Identifier`
     copies left by Windows, are ignored).
@@ -195,6 +206,7 @@ def load_nasa_predictions(nasa_dir: Path) -> pd.DataFrame:
     The same CME can appear in several files and several CMEs can share the same
     predicted time: duplicates on (activity_id, predicted_impact_time) are dropped.
     Impact times with a wrong year are corrected from the activity_id (`_fix_prediction_years`).
+    Files listed in NASA_TIME_OFFSETS are shifted by their offset, before the duplicates are dropped.
     """
     frames = []
     for f in sorted(Path(nasa_dir).glob("Juice_impacts_*")):
@@ -206,7 +218,9 @@ def load_nasa_predictions(nasa_dir: Path) -> pd.DataFrame:
         frames.append(d)
     df = pd.concat(frames, ignore_index=True)
     raw = df["predicted_impact_time"]
-    df["predicted_impact_time"] = _fix_prediction_years(raw, _parse_time(raw), df["activity_id"])
+    t = _fix_prediction_years(raw, _parse_time(raw), df["activity_id"])
+    stem = df["source_file"].map(lambda n: Path(n).stem)
+    df["predicted_impact_time"] = t + stem.map(NASA_TIME_OFFSETS).fillna(pd.Timedelta(0))
     df["impact_type"] = df["impact_type"].astype(str).str.strip()
     df = df.drop_duplicates(subset=["activity_id", "predicted_impact_time"])
     return df.sort_values("predicted_impact_time").reset_index(drop=True)

@@ -61,11 +61,14 @@ Contents
       change of threshold or mode after the gap of 28/10 → 01/11)? Does it continue in 2026, and should
       these channels be discarded from 02/11 on? (We exclude e8, cu4, cu5 for now, §2.4.) Related:
       ELECTRONS bin 2 steps up by ~+30% from 10/11/2025 ~15 UTC (§2.3). Was a setting of the electron
-      head changed then?
+      head changed then? 21/11, with the 2026 data: e8 and cu5 stop being anomalous after 24/04 and
+      25/02/2026; new electron-head bursts on 18–19/03 and 24–26/04/2026, with e1–e7 down to −90% on
+      19–21/03 while ch8 stays flat (masked, §1.4). Known instrument events?
 - [x] **Configuration in 2025:** `CONFIGURATION_ID` = 2 in all PSA files from 01/12/2024 to
       22/12/2025 → a single configuration in the main scope. The third configuration of the PSA readme
       (04/08/2024, small change of proton bin 3 only) keeps id 2. Still to ask, only for the extensions: a
       PSA file of 12/10/2026 has `CONFIGURATION_ID = 4`; which id is which configuration?
+      21/11: id 3 from 07/07/2026 17:40, id 4 from 05/08/2026 08:50 (§1.4). Which settings change?
 - [x] **CSV timestamps:** UTC. The PSA PROTONS match ch1–ch8 of the CSV with zero time shift,
       and the CSV and the PSA files have exactly the same minutes in 01/12/2024 → 22/12/2025 → missing
       minutes are real gaps (§3, §5 sanity checks).
@@ -79,28 +82,61 @@ Contents
       richer in heavy ions than a proton-rich, shock-accelerated one) or its energy spectrum. Is this
       right? Can hi2, or the hi2 / `gcr` ratio, be used to characterise the SEP type?
 
-### 1.4 Analysis scope (decision 17/11, replaces the decision of 13/11)
-- **Main scope: 2025 (01/01/2025 → 31/12/2025).** Detection, evaluation and NASA comparison are done on
-  2025 only; gaps flagged.
-  - Data from **01/12/2024** are loaded only as warm-up of the causal 14-day baseline (§5 step 8): no
-    results on them.
-  - Data source: the **PSA files** (all channels; identical to `RADEM_data.csv` for ch1–ch8 except one
-    corrupted day in the CSV, §3), via `scripts/00_psa_to_interim.py` and `scripts/01_preprocess_psa.py`.
-  - NASA: the predictions with `predicted_impact_time` in 2025 (`Juice_impacts_2025…xlsx`, 245 CMEs,
-    201 distinct predicted times). They include all 5 "Yes" and 22 of the 26 "Maybe" of the tutors' table.
-  - Gaps in 2025: 28/10 → 01/11 and from 23/12 (until 13/01/2026) → the predictions of late December
-    are *undeterminable*.
-  - One configuration over the whole period: `CONFIGURATION_ID` = 2 in all PSA files (§3);
-    the 04/08/2024 change only concerns proton bin 3, and the monthly mean of ch8 in 2025 is stable
-    (364–414 counts/h, no jumps).
-- **Possible later extensions, only if the 2025 pipeline is finished** (decision at the call of 7 Dec):
-  1. **Rest of Config 2:** Jul–Nov 2024 (no NASA predictions; extra quiet data for the synthetic injection)
-     and Jan–Mar 2026 (21 NASA predictions before the end of the data, 2 of them in the gap
-     23/12/2025 → 13/01/2026). In Feb–Mar 2026 counts are integers and the levels of all channels match
-     late 2025 (ch8 ≈ 8,760–9,270 counts/day, same fraction of zero minutes in ch1–ch7).
-  2. **Config 1** (30/08/2023 → 04/07/2024). It adds a single NASA prediction (24/03/2024) but its counts
-     were modified by the tutors (offset, non-integer values, §3) → no Poisson statistics, no binomial
-     injection. All steps for configuration changes (§5 steps 3, 4, 6) stay documented for this extension.
+### 1.4 Analysis scope (decision 21/11, replaces the 2025-only scope of 17/11)
+- **Main scope: all of Config 2 covered by the PSA data, 01/12/2024 → 06/07/2026** (config `period`).
+  Detection, evaluation and NASA comparison are done on this period; gaps flagged.
+  - Data from **15/11/2024** (first PSA file downloaded) are loaded only as warm-up of the causal 14-day
+    baseline (§5 step 8): no results on them. The first baseline value is on 24/11/2024 09:00.
+  - **End = last day with `CONFIGURATION_ID` 2 only.** `scripts/00_psa_to_interim.py` scans all the
+    downloaded `sc` files (`results/tables/psa_configuration_ids.csv`): id 2 from 15/11/2024 to
+    **07/07/2026 17:39**, id 3 from 07/07/2026 17:40 to 05/08/2026 08:40, id 4 from 05/08/2026 08:50 to the
+    last file (12/10/2026); no fill values. Configs 3 and 4 are not in the EAICD v1.0 we have → outside the
+    scope (ask the tutors which settings they are, §1.3).
+  - Data source: the **PSA files** downloaded on 21/11/2026 (672 `sc`, 673 `hk` days, 15/11/2024 →
+    12/10/2026), via `scripts/00_psa_to_interim.py` and `scripts/01_preprocess_psa.py`. In the scope
+    period (with warm-up): 823,859 minutes, 574 of 599 days. Check on 21/11: on 01/12/2024 → 31/12/2025
+    script 00 gives exactly the minute table used for the 2025 results (551,249 rows, all columns
+    identical). PSA PROTONS = ch1–ch8 of `RADEM_data.csv` with zero shift (99.83% of the common minutes).
+  - **Gaps:** 29/10 → 31/10/2025 (data until 28/10, partial 01/11) and **22/12/2025 14:00 → 14/01/2026
+    13:00** (22 days).
+  - **Baseline restarts (accepted, no code change):** the baseline needs 168 valid, non-SEP hours in the
+    previous 14 days (`preprocessing.baseline_min_frac`). After the long gap it is missing from
+    14/01/2026 13:00 to **26/01/2026 13:00** (289 h; 12 days instead of 7 because 121 h of this window
+    have `sep_flag`); after the October gap from 01/11/2025 14:00 to 07/11/2025 15:00 (146 h, already in
+    the 2025 scope). In total 435 hours of the scope have data but no baseline: no x_rel, not judged
+    (NASA comparison: undeterminable).
+  - **Electron head in 2026** (found 21/11): bursts on 18/03, 19/03, 24/04 and 26/04/2026 (e2 up to
+    ~1.5e6 counts/min, a few hours each, all at 00–07 UTC), followed by hours far above or far below the
+    baseline (e1–e7 down to −90% from 19/03 to 21/03; e1 alone down to −85% on 25–26/04); ch8 x_rel stays
+    flat and hi2 / DD have no bursts → most likely an electron-head problem, not physics (to confirm with the tutors). Masked per channel in config `psa.channel_masks` (e1–e7
+    17/03 23:10 → 21/03 09:00 and 23/04 23:06 → 24/04 18:00; e1 25/04 → 26/04 12:00). Without the March
+    mask, B1 found a −75% "FD" on 19/03/2026. The coherent decrease of all channels including ch8 on
+    27–29/04/2026 is kept (FD-like). The anomaly check of script 00 now uses monthly medians (a month
+    whose median is itself anomalous falls back to the 25th percentile of the monthly medians) and only
+    flags counts that are too HIGH: drops like the one of 19–21/03 must be looked for in x_rel per channel.
+    Stuck counters (> 10⁵ counts/min): e8 and cu5 from 02/11/2025 01:32 to **25/02/2026 01:01**, cu4 from
+    02/12/2025 19:03 to 22/12/2025 15:33 (start of the long gap); afterwards normal monthly medians (e8 ~10,
+    cu5 ~3), except e8 in the bursts of 19/03 and 24/04 and cu4 in the burst of 26/04/2026. Their masks still
+    run until the end of the data (not in `gcr`, no effect on B1, NASA comparison or quiz). Proposed at the
+    next regeneration of the hourly table, after the tutors' answer (TUTOR_QUESTIONS 4): e8 and cu5 until
+    2026-02-25 02:00, cu4 until 2025-12-22 23:59, e8 added to the masks of 17–21/03 and 23–24/04, cu4 to the
+    one of 25–26/04/2026.
+  - **NASA:** 328 predictions in the scope (21 from the 2024 list, from 10/12/2024; 245 from 2025; 62 from
+    2026), 263 distinct times. The 2024 list (`;`, `dd/mm/yyyy HH:MM`) is **1 h late** with respect to
+    the raw NASA list (checked on all 25 rows): corrected by −1 h at loading (`io.NASA_TIME_OFFSETS`,
+    keyed by the file name → update it if the file is renamed or re-exported in UTC). CME
+    `2026-01-22T01:26:00-CME-001` has impact `2026-12-28T05:00Z` (340 days after the CME; all the other
+    predictions of the 2026 list come 2–7 days after it) → read as **28/01/2026 05:00** (month typo; the
+    loader now tries the launch month when no year works, with a warning). Not confirmed on DONKI (the
+    simulation is not visible on the public page) → ask the tutors.
+  - `sep_gcr` is calibrated on the quiet hours of the whole scope (gcr sigma 1.72): a few masked hours
+    of 2025 change with respect to the 2025-only runs.
+- Previous scopes, for the record: 13/11 (all data), 17/11 (2025 only, 01/12/2024 warm-up). The 2025-only
+  B1 tables are kept locally in `results/tables/scope2025/`.
+- **Possible later extensions:** Config 2 before 15/11/2024 (Jul–Nov 2024, not downloaded; extra quiet
+  data for the synthetic injection); Config 1 (30/08/2023 → 04/07/2024; one NASA prediction, 24/03/2024,
+  counts modified by the tutors → no Poisson statistics, no binomial injection; the steps for configuration
+  changes, §5 steps 3, 4, 6, stay documented for it); Configs 3 and 4 (07/07/2026 →).
 
 ---
 
@@ -147,8 +183,8 @@ Periods (Annex A): **Config 1** 30/08/2023 → 09/07/2024 (interruptions: switch
 test 30/04/2024, calibration 20–27/05/2024); **Config 2** from 09/07/2024. The PSA readme adds a third
 configuration on **04/08/2024** (small reconfiguration of proton bin 3 only; ch8 not affected; `CONFIGURATION_ID`
 stays 2). EAICD v1.0
-(July 2025) does not cover 2026; a PSA file of 12/10/2026 has `CONFIGURATION_ID = 4` → further changes in
-2026 (outside the main scope, §1.4). In `RADEM_data.csv` the C1→C2 change shows
+(July 2025) does not cover 2026; the PSA files have `CONFIGURATION_ID` 3 from 07/07/2026 17:40 and 4 from
+05/08/2026 08:50 → further changes in 2026 (outside the main scope, which ends on 06/07/2026, §1.4). In `RADEM_data.csv` the C1→C2 change shows
 up in two steps: at **2024-07-04 12:00** (end of the tutors' offset correction, ch8 jumps to
 ~1,400 counts/h) and on **09/07/2024** (ch8 drops to ~410 counts/h, Config 2).
 
@@ -480,7 +516,7 @@ Implemented in `src/radem_fd/preprocessing.py`, run by `scripts/01_preprocess.py
 
 1. **Load & clean:** parse UTC times, sort, drop duplicate timestamps, rename `ch1..ch8`. PSA files: round `TIME_UTC` to the minute, fill value 4294967295 → NaN; check that every CDF is readable (a failed download can leave an error page saved as `.cdf`).
 2. **Regular minute grid:** missing minutes → **NaN, never 0** (a 0 would look like a huge decrease). Adel's daily sums do not do this (gaps and partial days give fake dips, §3): one of our improvements over B0 (§7).
-3. **Exclusions:** calibration/test/switch-off periods → NaN. With the PSA housekeeping: `RADEM_MODE` ≠ 15 (normal), a detector head OFF or system errors → NaN for the affected channels (a head switched off looks like a −100% FD); in 2025 the few minutes of safe mode have no science records anyway (§3). Implemented in `preprocessing.psa_bad_minutes`, applied per detector head. **Per-channel masks** for anomalous counters (config `psa.channel_masks`: e8, cu5 from 02/11/2025, cu4 from 02/12/2025, §2.3): the channel is NaN in every hour touched by the mask, without invalidating the other channels of its group (`preprocessing.mask_channels`). Also mask ±1 day around each configuration change (to do). Configuration masks are only needed for the extensions (§1.4); in the main scope only the gaps and the quality mask matter.
+3. **Exclusions:** calibration/test/switch-off periods → NaN. With the PSA housekeeping: `RADEM_MODE` ≠ 15 (normal), a detector head OFF or system errors → NaN for the affected channels (a head switched off looks like a −100% FD); in 2025 the few minutes of safe mode have no science records anyway (§3). Implemented in `preprocessing.psa_bad_minutes`, applied per detector head. **Per-channel masks** for anomalous counters (config `psa.channel_masks`: e8, cu5 from 02/11/2025, cu4 from 02/12/2025, §2.3; e1–e7 on 17–21/03 and 23–24/04/2026 and e1 on 25–26/04/2026, electron-head anomalies, §1.4): the channel is NaN in every hour touched by the mask, without invalidating the other channels of its group (`preprocessing.mask_channels`). Also mask ±1 day around each configuration change (to do). Configuration masks are only needed for the extensions (§1.4); in the main scope only the gaps and the quality mask matter.
 4. **Configuration id** per timestamp: from `CONFIGURATION_ID` in the PSA files (the table in `config/default.yaml` only as fallback); in the main scope it is 2 everywhere (§3). Never compute anything (baseline, normalisation, features) across a configuration change.
 5. **Resampling by SUMMING counts** (not averaging rates) over 1 h (storage), 6 h and 1 day (detection). Keep `n_valid` minutes per bin; bins with coverage < 80% → NaN; rate = counts / n_valid; error = √counts / n_valid. Only the hourly table is stored; 6 h / 12 h / 1 day are derived exactly from it with `preprocessing.aggregate` (sums of counts, valid minutes and expected counts, so x_rel and z keep the same definitions).
 6. **Configuration normalisation:** divide each configuration by its median over a quiet period (multiplicative, since an FD is a relative effect). Tutors used an additive shift: compare both quickly, keep the simplest that removes the jump. The detrending of step 8 removes the jump anyway if the baseline is computed per configuration. → Not needed in the main scope (one configuration); kept for the C1 extension.

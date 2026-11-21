@@ -39,12 +39,14 @@ preprocessing:
   sep_sigma: 5.0               # SEP flag threshold (robust z-score on SEP channels)
   baseline_min_frac: 0.5       # PSA pipeline: min fraction of valid bins in the baseline window (fixed min_periods)
 
-# Analysis period (NOTES §1.4): main scope 2025. Data from warmup_start are loaded only to
-# initialise the causal baseline (no results on them). Dates inclusive, UTC.
+# Analysis period (NOTES §1.4): all of Config 2 covered by the PSA data (decision 21/11). Data from
+# warmup_start are loaded only to initialise the causal baseline (no results on them). end = last day
+# with CONFIGURATION_ID 2 only (results/tables/psa_configuration_ids.csv: id 3 from 07/07/2026 17:40).
+# Dates inclusive, UTC.
 period:
-  warmup_start: "2024-12-01"
-  start: "2025-01-01"
-  end: "2025-12-31"
+  warmup_start: "2024-11-15"
+  start: "2024-12-01"
+  end: "2026-07-06"
 
 # PSA pipeline (scripts/00_psa_to_interim.py, scripts/01_preprocess_psa.py).
 psa:
@@ -68,6 +70,11 @@ psa:
   channel_masks:
     - {channels: ["e8", "cu5"], start: "2025-11-02 01:32", end: null, reason: "counter stuck at ~1e7 counts/min"}
     - {channels: ["cu4"], start: "2025-12-02 19:03", end: null, reason: "counter stuck at ~1e7 counts/min"}
+    # Electron head in 2026 (scripts/00_psa_to_interim.py and hourly x_rel per channel, 21/11): bursts up to
+    # ~1e6 counts/min, then hours above or far below the baseline; ch8 flat -> instrumental. End inclusive.
+    - {channels: ["e1", "e2", "e3", "e4", "e5", "e6", "e7"], start: "2026-03-17 23:10", end: "2026-03-21 09:00", reason: "bursts 18-19/03, excess, then e-channels down to -90% until 21/03"}
+    - {channels: ["e1", "e2", "e3", "e4", "e5", "e6", "e7"], start: "2026-04-23 23:06", end: "2026-04-24 18:00", reason: "burst 24/04 and excess until the evening"}
+    - {channels: ["e1"], start: "2026-04-25 00:00", end: "2026-04-26 12:00", reason: "e1 down to -85%, then burst 26/04"}
   # Automatic check in scripts/00_psa_to_interim.py (report only, nothing is masked there), on the
   # gcr_candidates only (SEP channels rise x100-1000 during SEPs): minutes with counts >
   # anomaly_factor x median + anomaly_offset; compared with channel_masks.

@@ -6,8 +6,8 @@ Tick `[x]` when done and write the details in [`LOGBOOK.md`](LOGBOOK.md).
 **Key dates:** lab registration form 12 Nov · team of 3 by 18 Nov · calls every Monday from 23 Nov ·
 **final submission Thu 17 Dec 2026, 16:00** (report PDF + link to the final GitHub commit).
 
-**Scope:** all of Config 2 covered by the PSA data, from 01/12/2024 to the last Config 2 day of 2026 (decision
-21/11, replaces the 2025-only scope of 17/11; end date to be fixed from `CONFIGURATION_ID`); data from
+**Scope:** all of Config 2 covered by the PSA data, from 01/12/2024 to 06/07/2026, the last day with only
+`CONFIGURATION_ID` 2 (decision 21/11, replaces the 2025-only scope of 17/11; NOTES §1.4); data from
 15/11/2024 only as warm-up of the baseline. Config 1 only as a possible extension (end of this file).
 
 Suggested split (3 parallel tracks, rotate if needed):
@@ -30,12 +30,12 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [x] Questions for the call (§1.3): collected in `TUTOR_QUESTIONS.md` (channel choice ch8 + e3–e7 and the e2 step, e8/cu4/cu5 anomaly, configuration ids, SEP response of hi2, label quiz)
 
 ### Phase 2 · 23 Nov → call Mon 30 Nov — baselines and evaluation framework
-- [ ] B — Gold set: quiz v1 built (`scripts/06_label_quiz.py`, branch `claudia/label-quiz`, tutor review 23 Nov); still open: independent labelling by the 3 students + tutors, consensus, blind (RADEM data only, before running models; compare with Adel afterwards) (§6.3)
+- [ ] B — Gold set: quiz v1 built (`scripts/06_label_quiz.py`, branch `claudia/label-quiz`, tutor review 23 Nov; regenerated on the new scope on 21/11, 28 panels); still open: independent labelling by the 3 students + tutors, consensus, blind (RADEM data only, before running models; compare with Adel afterwards) (§6.3)
 - [ ] B — Evaluation code: event metrics; NASA matching many-to-one on groups, with `undeterminable` status and null rate from random times; superposed epoch analysis with medians and SEPs masked (§6.4, §8). Matching, `undeterminable` and null rate done (`scripts/05_nasa_comparison.py`); superposed epoch analysis to do
 - [x] A — Add the combined channel (`psa.gcr_combined`) to `scripts/01_preprocess_psa.py` as channel `gcr`: summed counts, baseline, x_rel, z (§5 step 11); per-channel masks for the stuck counters e8/cu4/cu5 (§2.3, §5 step 3); `preprocessing.aggregate` for 6 h / 1 day (§5 step 5)
 - [x] A — Port `scripts/02_baseline_detection.py` to the PSA hourly table (`--channel`, 2025 only); it misses the Jan and Oct FDs because of the broad SEP flag (NOTES §2.5, §7)
 - [x] A — Redefine the SEP flag as contamination of the GCR channels: three levels `sep_flag` (context) / `sep_gcr` / `sep_tail` (NOTES §2.5); B1 now finds the Jan, Feb, Jun and Oct FDs on `gcr`
-- [ ] A — Extend the pipeline to all of Config 2: `CONFIGURATION_ID` check in `scripts/00_psa_to_interim.py` (first/last day per id), NASA 2024 list +1 h fix, config `period`, baseline restart after the long gap; rerun 00 → 01 → 02 → 05 and the quiz (§1.4)
+- [x] A — Extend the pipeline to all of Config 2 (Claudia, 21/11): `CONFIGURATION_ID` check in `scripts/00_psa_to_interim.py` (Config 2 until 07/07/2026 17:39), NASA 2024 list −1 h fix, config `period`, baseline restart after the long gap accepted, masks for the electron-head anomalies of Mar–Apr 2026; rerun 00 → 01 → 02 → 05 and the quiz (§1.4)
 - [ ] A — Baselines B0 (literal + gaps handled) and B1 (threshold at a fixed false-alarm rate); multi-channel coherence with the PSA channels (§7)
 - [ ] C — Template matching + Poisson fit B2, onset refinement (§6.4, §7)
 - [ ] C — Injector on the 7 channels of the combined channel with the same f(t) (§6.3)

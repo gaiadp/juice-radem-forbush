@@ -151,3 +151,75 @@ def test_sep_tail_flag_on_centred_mean():
     x.iloc[40] = 2.0                          # 1 isolated hour at +200% -> 6 h mean +33%: no tail
     t = pp.sep_tail_flag(x, window_h=6, threshold=0.5)
     assert t.iloc[22] and t.iloc[23] and not t.iloc[10] and not t.iloc[40]
+
+
+def _script00():
+    import importlib.util
+    p = Path(__file__).resolve().parents[1] / "scripts" / "00_psa_to_interim.py"
+    spec = importlib.util.spec_from_file_location("psa_to_interim", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_psa_files_on_the_structure_of_a_psa_bundle(tmp_path):
+    names = [
+        "PSA_21-11-2026_161658/juice_radem/data_raw/cruise/sc/202411/radem_raw_sc_20241115__1_0.cdf",
+        "PSA_21-11-2026_161658/juice_radem/data_raw/cruise/hk/202411/radem_raw_hk_20241115__1_0.cdf",
+        "PSA_21-11-2026_161658/juice_radem/browse_raw/cruise/sc/202411/radem_raw_sc_20241115__1_0.png",
+        "PSA_21-11-2026_161658/juice_radem/browse_raw/cruise/sc/202411/radem_raw_sc_20241115__1_0.lblx",
+        "PSA_21-11-2026_161803/juice_radem/data_raw/planetary_flybys/earth_flyby_2/sc/202610/"
+        "radem_raw_sc_20261003__1_1.cdf",
+        "PSA_21-11-2026_161737/juice_radem/data_raw/payload_checkout/sc/202503/"
+        "radem_raw_sc_20250331__1_3.cdf",
+    ]
+    for n in names:
+        p = tmp_path / n
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.touch()
+    sc = psa_files(tmp_path, "sc")
+    assert list(sc["day"]) == [pd.Timestamp(d) for d in ["2024-11-15", "2025-03-31", "2026-10-03"]]
+    assert list(sc["phase"]) == ["cruise", "payload_checkout", "earth_flyby_2"]
+    assert sc.loc[1, "version"] == (1, 3)
+    assert len(psa_files(tmp_path, "hk")) == 1
+
+
+def _ids(spec):
+    """[(start, minutes, id), ...] -> minute table with config_id and phase."""
+    parts = [pd.DataFrame({"config_id": float(i), "phase": "cruise"},
+                          index=pd.date_range(t, periods=n, freq="1min", tz="UTC")) for t, n, i in spec]
+    return pd.concat(parts)
+
+
+def test_configuration_runs_and_last_day_with_only_one_id():
+    m = _script00()
+    ids = _ids([("2026-10-08 00:00", 3 * 1440, 2), ("2026-10-11 10:00", 600, 2),   # gap does not split
+                ("2026-10-11 20:00", 240, 4), ("2026-10-12 00:00", 1440, 4)])
+    ids.iloc[5, 0] = np.nan                                                           # fill value
+    runs = m.configuration_runs(ids)
+    assert runs["config_id"].tolist() == [2, 4]
+    assert runs.loc[0, "n_minutes"] == 3 * 1440 + 600 - 1 and runs.loc[0, "n_days"] == 4
+    assert runs.loc[1, "first_minute"] == pd.Timestamp("2026-10-11 20:00", tz="UTC")
+    assert m.last_day_only(ids, 2) == pd.Timestamp("2026-10-10")       # 11/10 is mixed
+    assert m.last_day_only(ids, 4) == pd.Timestamp("2026-10-12")       # until the end of the data
+    clean = _ids([("2026-10-08 00:00", 2 * 1440, 2), ("2026-10-10 00:00", 1440, 4)])
+    assert m.last_day_only(clean, 2) == pd.Timestamp("2026-10-09")
+    assert m.last_day_only(clean, 3) is None
+
+
+def test_anomalies_use_monthly_medians_and_catch_months_stuck_throughout():
+    m = _script00()
+    idx = pd.date_range("2025-01-01", "2025-06-30 23:59", freq="1min", tz="UTC")
+    df = pd.DataFrame({"e8": np.random.default_rng(4).poisson(10, len(idx)).astype(float),
+                       "ch8": 6.0}, index=idx)
+    df.loc[df.index >= "2025-05-10", "e8"] = 1e7                     # stuck from 10/05: May and all June
+    df.loc[df.index.month == 2, "ch8"] = 18.0                        # x3 level change: not anomalous
+    masks = [{"channels": ["e8"], "start": "2025-05-10 00:00", "end": None}]
+    a = m.anomaly_report(df, ["e8", "ch8"], 20, 50, masks)
+    assert a["channel"].unique().tolist() == ["e8"]
+    assert a["month"].tolist() == ["2025-05", "2025-06"]
+    assert a["anomalous_minutes"].sum() == int((df["e8"] == 1e7).sum())
+    assert (a["covered_by_masks"] == 1).all()
+    assert a.loc[a["month"] == "2025-06", "reference_median"].iloc[0] < 20   # q25 instead of 1e7
+    a2 = m.anomaly_report(df, ["e8"], 20, 50, None)
+    assert (a2["covered_by_masks"] == 0).all()

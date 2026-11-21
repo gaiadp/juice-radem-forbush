@@ -1,4 +1,5 @@
-"""Step 5: compare an FD catalogue with the NASA predictions of 2025 (NOTES §6.4).
+"""Step 5: compare an FD catalogue with the NASA predictions of the analysis period (config `period`,
+NOTES §6.4).
 
 Usage (from the repo root):
     python scripts/05_nasa_comparison.py [--candidates results/tables/candidates_B1_gcr.csv]
