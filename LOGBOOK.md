@@ -16,6 +16,36 @@ Template (copy it):
 
 ---
 
+## 2026-11-22 — Gaia — synthetic injector v2 and comparison of injectors
+**Done:**
+- `preprocessing.derive_hourly`: baselines, x_rel, z and SEP flags of the hourly table in one function, used by `scripts/01_preprocess_psa.py` (hourly table regenerated: identical to the previous one) and by the injector; `sep_contamination_flag(sigma=…)`.
+- `synthetic.py` v2: `sample_fd_v2`, `fd_depth_v2` (one/two steps, slow class, plateau, recovery, pre-decrease), `sample_sep_v2` (real SEP episodes, jitter, boost), `inject_v2` (binomial thinning on ch8, electron part of gcr, hi2, ch1, ch2 + added Poisson SEP counts), `rederive`, `sep_episodes`, `sep_pool` (no gold-set episodes). Config `synthetic.fd` / `.sep` / `.hosts`. Tests `tests/test_synthetic_v2.py`.
+- `scripts/09_injector_study.py` (+ `09b_injector_summary.py`): variants V0 (v1 injector), V1 (shapes), V2 (+SEP), V3 (+any host, second FD), V4 (+slow class), V4G (no gold SEPs), V5 (+boost), SEPONLY, NULL, REAL; tables `results/tables/injector_study_*.csv`, figures `report/figures/injector_study_recall`, `injector_study_coverage`, `injector_examples`.
+**Results:** SEPs are the decisive change (worst distance of the real candidates deeper than 4 % to the synthetic set 4.5 → 1.1–1.4; flag rates close to the real ones only with SEPs); chosen V5 (no gold-set leakage, coverage as V4); B1 recall on V5: 73 % above 5 % depth (V0: 91 %), 0.70 with SEP, 0.58 slow; SEP-only gives a B1 candidate in 9 % of the cases. Details NOTES §6.3.
+**Problems / doubts:** CIR-like slow dips positive or separate class; events below 2 % depth for training; host days reused many times (272 days).
+**Next:** dataset builder (month-block split, negatives, "ignore" label), detection-limit curve for B1/B0, then M1. Injector frozen as V5: validation checks planned in PLAN phases 3 (real vs synthetic classifier with the M1 features) and after the quiz (B1 recall on the gold set vs V5). Slide of the injector: what it injects + selection criteria. TUTOR_QUESTIONS 22 (quiz v1.1), 23 (slow decreases). Old v1 example figure moved to `results/figures/synthetic_injection_examples_v1.png` (not versioned).
+**AI usage:** Claude: analysis of the v1 injector, refactor of the derived columns, injector v2, study script, tests, figures, NOTES/PLAN/LOGBOOK.
+
+## 2026-11-22 — Gaia — pipeline rerun on all of Config 2, slides for the call of 23/11
+**Done:**
+- Rerun on the PSA files of 15/11/2024 → 06/07/2026: `00_psa_to_interim.py --no-compare` (anomaly check done separately: the run stopped after the minute table on a 3-minute limit), `01_preprocess_psa.py`, `02_baseline_detection.py --channel gcr` and `--channel ch8`, `03_channel_selection.py`, `06_label_quiz.py`, `pytest` (48 passed). B0 catalogues saved in `results/tables/candidates_B0_{literal,gaps}_ch8.csv`.
+- `scripts/03_channel_selection.py`: titles and console labels give the analysis period instead of "2025"; quarterly x ticks on the long figure.
+- Slide deck for the tutors (Claude Slides artifact): context (baselines as preparation before ML), B0-literal vs B0-gaps, channel selection, B1 vs B0, B1 on two FDs, label problem, synthetic injector, gold set and quiz. New figures: `report/figures/b0_literal_vs_gaps_oct_nov_2025.png`, `b1_method_jan_oct_2025.png`, `synthetic_injection_examples.png`.
+- NOTES §2.4 (update 22/11), §3 noise table (486 quiet days of Config 2, `gcr` without e2), §7 B0 and B1 rows.
+- Quiz v1.1 blind to dates (`src/radem_fd/label_quiz.py` `blind_panels`, template, `scripts/06_label_quiz.py`, config `label_quiz.version` / `blind_seed`, test): random order, random codes, x axis in days of the panel, no date in the page; key file `results/label_quiz/label_quiz_v1.1_key.csv`; answers in hours from the panel start. Regenerated: `results/label_quiz/label_quiz_v1.1.html` (28 panels). NOTES §6.3: v1.1 and aggregation proposal.
+**Results:**
+- 00: 823,859 minutes, 574 of 599 days, `CONFIGURATION_ID` 2 throughout; anomalous counters all covered by `psa.channel_masks`.
+- 01: `gcr` = ch8 + e3–e7, median 3,068 counts/h (1.8% Poisson per hour); SEP hours in scope: context 8.8%, `sep_gcr` 1.8%, tail 3.0%.
+- 02: B1 23 candidates on `gcr` (same as Claudia's run of 21/11), 27 on ch8; reference-FD onsets 06/01 03 h, 26/02 07 h, 03/06 10 h, 23/10 17 h; the FD of 18/11/2025 is found.
+- 03: greedy now selects ch8 + e3–e7 by itself (e1, e2 out because of the 2026 bursts); hourly noise 5.05% → 1.99%, daily scatter 2.54% → 2.05%.
+- B0 on all of Config 2: days distorted by gaps 42/583 (literal) vs 0; |x_rel| > 30% on 43 vs 6 days; 7 infinite days after the gap of 23/12/2025 → 13/01/2026 in the literal version.
+- 04, 05, 08 run locally (they read `../Materiale/`): 23 candidate figures in `results/figures/candidates_B1_gcr/`; NASA comparison Impact 25/78 confirmed (0.32 vs 0.08), 18/23 candidates near a prediction, ±12 h Impact 10/74 (0.14 vs 0.04), median lag of confirmed Impact +11.5 h; tutors' tables 273 + 32 rows. Same NASA numbers as Claudia's run of 21/11.
+- Local runs (evening): `00_psa_to_interim.py` with the CSV comparison: zero shift, 99.83% of 683,899 common minutes identical on all 8 channels (ch8 99.83%: the doubled 14/10/2025), 139,960 minutes only in PSA (the CSV stops on 31/03/2026), none only in the CSV. `05_nasa_comparison.py` on the B0 catalogues: B0-gaps 4 candidates, Impact 7/77 confirmed (0.09 vs 0.02), B0-literal 5 candidates, 7/77 (B1: 25/78).
+- Slides: scope box (Config 2 only, 01/12/2024 → 06/07/2026) on the context slide; final slide with the 7 most urgent questions (TUTOR_QUESTIONS 1, 4–8, 13–15, 18, 19, 21–23).
+**Problems / doubts:** none left open from today.
+**Next:** B0 through the NASA comparison (`scripts/05_nasa_comparison.py --candidates results/tables/candidates_B0_gaps_ch8.csv`, and literal); common false-alarm rate for B0/B1; injector check on quiet periods.
+**AI usage:** Claude: reran the pipeline, fixed the labels of script 03, computed the B0 and noise numbers, made the figures and slides, updated NOTES and this entry.
+
 ## 2026-11-21 — Claudia — B0 baseline, tutors' tables, reproduction of Adel's plots
 **Done:** B0-literal and B0-gaps in `src/radem_fd/baseline_b0.py` (event view as in Adel's plots + causal detector) with tests; tutors' tables in `src/radem_fd/tutors.py` + `scripts/08_tutor_tables.py` (clean Parquet in `data/processed/`, NASA activity_id via DONKI id) with tests; `notebooks/02_reproduce_tutor_plots.ipynb` redone on the PSA hourly table; config blocks `b0`, `tutors`; NOTES §3, §7 (B0); PLAN phase 1 B items ticked.
 **Results:**

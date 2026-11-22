@@ -72,3 +72,12 @@ def test_download_file_rejects_error_page_and_skips_existing(tmp_path, monkeypat
 def test_day_ranges():
     days = [pd.Timestamp(d) for d in ["2025-01-03", "2025-01-01", "2025-01-02", "2025-01-05"]]
     assert dl.day_ranges(days) == ["01/01/2025 -> 03/01/2025", "05/01/2025"]
+
+
+def test_set_credentials_basic_header():
+    import base64
+    from radem_fd import psa_download as pd_
+    pd_.set_credentials("gaia", "secret")
+    assert pd_._AUTH["Authorization"] == "Basic " + base64.b64encode(b"gaia:secret").decode()
+    pd_.set_credentials(None, None)
+    assert pd_._AUTH == {}

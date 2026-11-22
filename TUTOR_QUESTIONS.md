@@ -10,9 +10,9 @@ Status: **open** · **answered** · **dropped**. Source = where the question cam
 
 ### A. Channels and instrument (priority: our method depends on these)
 
-1. **Combined GCR channel ch8 + ELECTRONS 2–7.** We sum ch8 with electron bins 2–7 (they also count
-   protons > ~45–70 MeV, i.e. GCR): hourly noise 5.1% → 1.9%, same FD depth as ch8 on the clear FDs of
-   2025. Do you agree that these bins are GCR-dominated in Config 2, and is there a reason not to sum
+1. **Combined GCR channel ch8 + ELECTRONS 3–7.** We sum ch8 with electron bins 3–7 (they also count
+   protons > ~45–70 MeV, i.e. GCR; e2 dropped, question 15): hourly noise 5.1% → 2.0%, same FD depth as ch8
+   on the clear FDs of 2025. Do you agree that these bins are GCR-dominated in Config 2, and is there a reason not to sum
    them? (Show `report/figures/chsel_fd_vs_sep`, `chsel_reference_events`, `chsel_2025_ch8_vs_combined`.)
    — Source: Gaia, LOGBOOK 18/11; NOTES §2.4. — Status: open
 2. **HEAVY_IONS bin 2 (your suggestion).** In 2025 it reacts to SEPs ~27× more than ch8, and shows the
@@ -102,8 +102,8 @@ Status: **open** · **answered** · **dropped**. Source = where the question cam
     (question 5). Does the step continue in 2026, and are e3–e7 stable there?
     — Source: team decision 21/11. — Status: open
 16. **Data access and data in the repository.** The PSA HTTP archive
-    (`archives.esac.esa.int/psa/ftp/Juice/juice_radem/data_raw/`) asks for a username and password from our
-    network, so we download through the PSA search page. Is there public scripted access for the graders?
+    (`archives.esac.esa.int/psa/ftp/Juice/juice_radem/data_raw/`) now requires a (free) COSMOS account;
+    `scripts/download_psa.py` asks for it (22/11). Is that acceptable for the graders? (Not urgent.)
     Can we put the small files (NASA lists, your tables) or our derived minute table (~20 MB) in the
     repository or in a release (e.g. Zenodo)?
     — Source: Claudia, 21/11; course rules on data. — Status: open
@@ -135,6 +135,15 @@ Status: **open** · **answered** · **dropped**. Source = where the question cam
     tells us whether our synthetic FDs are realistic (the synthetic-to-real gap is the main risk of training
     on them), and gives a human detection limit to compare with our detectors (recall vs depth).
     — Source: Claudia 21/11; NOTES §6.3. — Status: open
+
+22. **Quiz v1.1 blind to dates.** We removed the dates from the quiz (random order, random panel codes, x axis
+    in days of the panel), so that people who know the events (e.g. Adel) judge only the signal. Is this fine for
+    you? Labels are given alone first, then matched across annotators and only the disagreements discussed.
+    — Source: Gaia 22/11; NOTES §6.3. — Status: open
+23. **Slow decreases (CIR-like).** Should slow, possibly recurrent decreases (days to the minimum, no SEP) count
+    as FDs for this project, or as a separate class? This decides the labels of the synthetic slow class and of
+    the quiz tag "slow / possibly recurrent".
+    — Source: Gaia 22/11; NOTES §6.3 (injector v2). — Status: open
 
 ---
 

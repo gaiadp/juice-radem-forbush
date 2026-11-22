@@ -81,43 +81,19 @@ def main():
     extra["phase"] = df["phase"].astype(object).resample(rule).first().reindex(h.index).astype("category")
     extra["in_scope"] = pd.Series((h.index >= scope_lo) & (h.index < hi), index=h.index)
 
-    sep = pd.Series(False, index=h.index)
-    for c in psa["sep_channels"]:
-        sep |= pp.sep_flag(h[f"{c}_rate"], pc["baseline_days"], pc["sep_sigma"]).fillna(False).astype(bool)
-    extra["sep_flag"] = sep
-
-    # baseline / x_rel / z for every candidate GCR channel; never across a configuration change
-    segments = extra["config_id"].ffill().bfill()
-    bins_per_day = pd.Timedelta("1D") / pd.Timedelta(rule)
-    min_periods = int(pc["baseline_min_frac"] * pc["baseline_days"] * bins_per_day)
+    # derived columns (NOTES §5 steps 7-11, §2.5): sep_flag = SEP context (ch1/ch2, excluded from the
+    # baseline); baseline / x_rel / z per candidate GCR channel, never across a configuration change;
+    # sep_tail = SEP tail (hi2 high), onset uncertain; sep_gcr = contamination of the GCR channel.
+    # Same function as the synthetic injector (synthetic.py), so real and synthetic data share it.
     group_of = {c: g for g, gc in groups_h.items() for c in gc}
     with_baseline = list(psa["gcr_candidates"]) + (["gcr"] if "gcr" in groups_h else [])
-    for c in with_baseline:
-        if f"{c}_rate" not in h:
-            print(f"  warning: candidate channel {c} not in the data, skipped")
-            continue
-        b = pp.causal_baseline(h[f"{c}_rate"], pc["baseline_days"], mask=sep, segments=segments,
-                               min_periods=min_periods)
-        b = b.where(b > 0)  # channels with a zero median carry no usable baseline
-        extra[f"{c}_baseline"] = b
-        extra[f"{c}_xrel"] = pp.relative_deviation(h[f"{c}_rate"], b)
-        extra[f"{c}_z"] = pp.poisson_zscore(h[f"{c}_counts"], b, h[f"n_valid_{group_of[c]}"])
-    # SEP flags (NOTES §2.5): sep_flag = context (above); sep_gcr = contamination of the GCR channel;
-    # sep_tail = SEP tail (hi2 high), onset uncertain
+    derived, sigma_gcr = pp.derive_hourly(h, cfg, with_baseline, group_of,
+                                          segments=extra["config_id"].ffill().bfill(),
+                                          in_scope=extra["in_scope"], verbose=True)
+    extra.update({c: derived[c] for c in derived.columns})
     sc = psa["sep"]
-    tx = f"{sc['tail_channel']}_xrel"
-    if tx in extra:
-        extra["sep_tail"] = pp.sep_tail_flag(extra[tx], sc["tail_window_h"], sc["tail_xrel"])
-    quiet = extra["in_scope"] & ~sep
-    gz = f"{sc['gcr_channel']}_z"
-    if gz in extra:
-        # sep_gcr only near an SEP seen by ch1/ch2 or hi2 (NOTES §2.5): outside, a GCR channel above
-        # its baseline is baseline lag or an instrumental step, not SEP contamination
-        ctx_pad = sc.get("gcr_context_pad_h")
-        ctx = None if ctx_pad is None else sep | extra.get("sep_tail", False)
-        extra["sep_gcr"], sigma_gcr = pp.sep_contamination_flag(
-            extra[gz], quiet, sc["gcr_sigma"], sc["gcr_pad_h"], context=ctx,
-            context_pad_h=ctx_pad if ctx_pad is not None else 0)
+    bins_per_day = pd.Timedelta("1D") / pd.Timedelta(rule)
+    min_periods = int(pc["baseline_min_frac"] * pc["baseline_days"] * bins_per_day)
     h = pd.concat([h, pd.DataFrame(extra, index=h.index)], axis=1)
 
     out = path(cfg, "psa_hourly")

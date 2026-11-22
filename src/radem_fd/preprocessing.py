@@ -251,7 +251,7 @@ def robust_std(x: pd.Series) -> float:
 
 def sep_contamination_flag(z: pd.Series, quiet: pd.Series, n_sigma: float = 3.0,
                            pad_h: int = 3, context: pd.Series | None = None,
-                           context_pad_h: int = 6) -> tuple[pd.Series, float]:
+                           context_pad_h: int = 6, sigma: float | None = None) -> tuple[pd.Series, float]:
     """`sep_gcr` (NOTES §2.5): hours in which a GCR channel is clearly ABOVE its baseline, i.e.
     contaminated by SEP particles. z > n_sigma × (robust std of z on the `quiet` hours), extended by
     ±pad_h bins. Returns the flag and the robust std used. An SEP that overlaps the start of an FD can
@@ -261,8 +261,10 @@ def sep_contamination_flag(z: pd.Series, quiet: pd.Series, n_sigma: float = 3.0,
     counts only within ±context_pad_h bins of a context hour. Without an SEP the GCR channel can also
     rise above its causal baseline because the baseline lags slow GCR changes, or because of an
     instrumental step. The margin keeps the start of a real SEP, which reaches the GCR channel (high
-    energy, fast particles) a few hours before ch1/ch2 cross their threshold."""
-    s = robust_std(z[quiet.reindex(z.index, fill_value=False)])
+    energy, fast particles) a few hours before ch1/ch2 cross their threshold.
+    sigma: use this robust std instead of measuring it on `quiet` (e.g. on a short window with injected
+    events, where it must be the value of the whole scope)."""
+    s = sigma if sigma is not None else robust_std(z[quiet.reindex(z.index, fill_value=False)])
     hit = z > n_sigma * s
     if context is not None:
         near = context.reindex(z.index, fill_value=False).astype(float)
@@ -285,3 +287,53 @@ def sep_flag(rate: pd.Series, days: int = 14, n_sigma: float = 5.0) -> pd.Series
     med = rate.rolling(f"{days}D", min_periods=24).median()
     mad = (rate - med).abs().rolling(f"{days}D", min_periods=24).median() * 1.4826
     return (rate - med) > n_sigma * mad
+
+
+def derive_hourly(h: pd.DataFrame, cfg: dict, channels: list[str], group_of: dict[str, str],
+                  segments: pd.Series | None = None, in_scope: pd.Series | None = None,
+                  sigma_gcr: float | None = None, verbose: bool = False) -> tuple[pd.DataFrame, float | None]:
+    """Derived columns of the hourly table (NOTES §5 steps 7-11, §2.5), from its counts / rates / n_valid:
+    sep_flag (SEP context, ch1/ch2), {c}_baseline / {c}_xrel / {c}_z for every channel in `channels`
+    (causal baseline without the sep_flag hours, never across a change of `segments`), sep_tail (hi2)
+    and sep_gcr (contamination of the GCR channel). Used by scripts/01_preprocess_psa.py and, on short
+    windows with injected events, by the synthetic injector (synthetic.py), so that synthetic data get
+    exactly the same baselines and flags as real data.
+    sigma_gcr: robust std of the GCR z on quiet hours; None = measure it on in_scope & ~sep_flag.
+    Returns (derived columns, sigma used for sep_gcr or None)."""
+    pc, psa = cfg["preprocessing"], cfg["psa"]
+    sc = psa["sep"]
+    rule = pc["resample"]
+    extra = {}
+    sep = pd.Series(False, index=h.index)
+    for c in psa["sep_channels"]:
+        sep |= sep_flag(h[f"{c}_rate"], pc["baseline_days"], pc["sep_sigma"]).fillna(False).astype(bool)
+    extra["sep_flag"] = sep
+    bins_per_day = pd.Timedelta("1D") / pd.Timedelta(rule)
+    min_periods = int(pc["baseline_min_frac"] * pc["baseline_days"] * bins_per_day)
+    for c in channels:
+        if f"{c}_rate" not in h:
+            if verbose:
+                print(f"  warning: candidate channel {c} not in the data, skipped")
+            continue
+        b = causal_baseline(h[f"{c}_rate"], pc["baseline_days"], mask=sep, segments=segments,
+                            min_periods=min_periods)
+        b = b.where(b > 0)  # channels with a zero median carry no usable baseline
+        extra[f"{c}_baseline"] = b
+        extra[f"{c}_xrel"] = relative_deviation(h[f"{c}_rate"], b)
+        extra[f"{c}_z"] = poisson_zscore(h[f"{c}_counts"], b, h[f"n_valid_{group_of[c]}"])
+    tx = f"{sc['tail_channel']}_xrel"
+    if tx in extra:
+        extra["sep_tail"] = sep_tail_flag(extra[tx], sc["tail_window_h"], sc["tail_xrel"])
+    scope = in_scope if in_scope is not None else pd.Series(True, index=h.index)
+    quiet = scope & ~sep
+    gz = f"{sc['gcr_channel']}_z"
+    sigma = None
+    if gz in extra:
+        # sep_gcr only near an SEP seen by ch1/ch2 or hi2 (NOTES §2.5): outside, a GCR channel above
+        # its baseline is baseline lag or an instrumental step, not SEP contamination
+        ctx_pad = sc.get("gcr_context_pad_h")
+        ctx = None if ctx_pad is None else sep | extra.get("sep_tail", False)
+        extra["sep_gcr"], sigma = sep_contamination_flag(
+            extra[gz], quiet, sc["gcr_sigma"], sc["gcr_pad_h"], context=ctx,
+            context_pad_h=ctx_pad if ctx_pad is not None else 0, sigma=sigma_gcr)
+    return pd.DataFrame(extra, index=h.index), sigma

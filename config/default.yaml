@@ -95,10 +95,53 @@ psa:
 
 synthetic:
   seed: 42
+  # v1 injector (synthetic.sample_params / inject), kept for comparison (variant V0 of
+  # scripts/09_injector_study.py)
   amplitude: [0.01, 0.20]      # relative depth, sampled log-uniform
   fall_time_h: [2, 24]
   recovery_tau_d: [2, 10]
   two_step_prob: 0.4
+  # v2 injector (synthetic.sample_fd_v2 / sample_sep_v2 / inject_v2, NOTES §6.3). Ranges: [low, high];
+  # "log" ranges are sampled log-uniform (depth, fall_h, tau_d, step_delay_h, plateau_h, lead_h).
+  fd:
+    depth: [0.01, 0.30]        # depth of ch8 (gcr: mix of ch8 and electrons, see channel_ratio)
+    fall_h: [2, 72]            # main phase (onset -> bottom); long declines = ejecta passage
+    slow_prob: 0.3             # share of slow main phases (long ejecta passage, CIR-like declines)
+    slow_fall_h: [36, 120]
+    tau_d: [1, 12]             # e-folding time of the recovery
+    two_step_prob: 0.4         # shock/sheath then ejecta (Cane 2000)
+    step_frac: [0.2, 0.8]      # share of the depth in the first step
+    step_delay_h: [3, 36]      # start of the second step after the onset
+    plateau_prob: 0.4          # flat bottom before the recovery
+    plateau_h: [2, 48]
+    pre_prob: 0.15             # small pre-decrease (loss cone) before the onset
+    pre_depth: [0.003, 0.015]
+    pre_h: [3, 12]
+    channel_ratio:             # depth relative to ch8 (uniform); NOTES §2.4, chsel_* tables
+      ch8: [1.0, 1.0]
+      electrons: [0.8, 1.05]   # e3-e7 (0.99x on the reference FDs, 0.8x in January)
+      hi2: [0.4, 0.8]          # 0.62x
+      ch1: [0.3, 0.8]          # GCR part of ch1 (> 70 MeV)
+      ch2: [0.0, 0.6]
+  sep:
+    prob: 0.5                  # share of the FDs with an SEP before the onset
+    lead_h: [6, 96]            # SEP start before the FD onset (CME transit after the flare)
+    jitter_ln: 0.35            # log-normal jitter of the amplitudes / time scales of the real episode
+    ch8_over_gcr: [1.0, 1.7]   # SEP excess of ch8 relative to gcr (higher SEP response than e3-e7)
+    exclude_gold: true         # leave out the episodes within +-14 d of the reference FDs (gold set)
+    boost_prob: 0.25           # ... and extrapolate to large SEPs: amplitude x b (b log-uniform 1..boost_max)
+    boost_max: 100             #     on ch1 / ch2 / hi2, x b**boost_gcr_exp on the GCR channels
+    boost_gcr_exp: 0.5
+  hosts:
+    mode: "any"                # "quiet": no SEP flag from -7 d to +10 d; "any": any background
+    exclude_around_d: 14       # no host within +-14 d of a reference FD or of a B1 candidate deeper than
+    strong_depth: -0.05        # this (real events, gold-set buffer: NOTES §6.3)
+    window_before_d: 21        # window cut around the onset (>= 14 d of baseline before the onset)
+    window_after_d: 14
+    min_valid_frac: 0.8        # valid gcr hours in the window
+  second_fd_prob: 0.15         # a second FD during the recovery of the first (sequences)
+  second_fd_after_h: [36, 144]
+  second_fd_depth_ratio: [0.3, 1.0]
 
 evaluation:
   # Comparison of an FD catalogue with the NASA predictions (scripts/05_nasa_comparison.py, NOTES §6.4)
@@ -135,7 +178,8 @@ channel_selection:
 
 # Labelling quiz for experts and team members (scripts/06_label_quiz.py, NOTES §6.3): one offline HTML page.
 label_quiz:
-  version: "v1"
+  version: "v1.1"             # v1.1: blind to dates (random order and codes, x axis in days of the panel)
+  blind_seed: 2026            # order and codes of the panels; the key file maps codes to dates
   panel_days: 28              # days shown per panel ...
   step_days: 21               # ... labelled part = last step_days; the first panel_days - step_days are context
   tail_days: 3                # extra days on the right: only the minimum of a late FD can be marked there

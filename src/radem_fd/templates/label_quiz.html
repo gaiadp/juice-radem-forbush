@@ -71,7 +71,7 @@
       <h3>What you will see</h3>
       <ul>
         <li>The period is cut into panels. Mark FDs whose <b>onset</b> is in the <b>white part</b>
-          (<span class="sdays"></span> days). The grey part on the left is context (it belongs to the previous panel);
+          (<span class="sdays"></span> days). The grey part on the left is context (it is labelled in another panel);
           the grey part on the right (<span class="tdays"></span> days) is only there so that the <b>minimum</b> of a
           late FD can be marked. Every day is labelled once.</li>
         <li><b>Top:</b> combined GCR channel = sum of <span class="gsum"></span> (in this configuration all of them
@@ -80,7 +80,7 @@
           <b>Bottom:</b> PROTONS bin 1 (~6–9 MeV and >70 MeV) and HEAVY_IONS bin 2 (also protons from ~10 MeV), hourly
           counts on a log scale, to see solar energetic particle (SEP) events.</li>
         <li><b>Grey hatched bands</b> = periods with no data at all. A point that is too high or too low for the
-          plot is drawn as a small triangle on the upper or lower border. All times are UTC.</li>
+          plot is drawn as a small triangle on the upper or lower border. Dates are hidden on purpose (blind labelling): the x axis counts the days of the panel (day 1 = first day shown) and the panels come in random order, so please judge only what you see.</li>
         <li><b>Deliberately not shown:</b> NASA CME arrival predictions, the output of our detectors, our SEP flags.</li>
       </ul>
       <h3>What to do</h3>
@@ -169,7 +169,7 @@ const TAGS = [["two_step", "two-step"], ["sep_before", "SEP before"], ["near_gap
 const COLORS = {gcr: "#1f5fa8", ch8: "#2e7d32", ch1: "#e67e22", hi2: "#c2185b"};
 const NAMES = {gcr: "combined GCR (" + (META.gcr_sum || []).join(" + ") + ")", ch8: "PROTONS bin 8 (ch8)",
                ch1: "PROTONS bin 1 (ch1)", hi2: "HEAVY_IONS bin 2 (hi2)"};
-const PKEY = p => p.label_t0;
+const PKEY = p => p.id;
 
 let state = {annotator: {}, panels: {}, cur: 0};
 let practice = {events: [], no_fd: false, comment: ""};
@@ -192,12 +192,13 @@ function pstate(i) {
 function reviewed(i) { const s = pstate(i); return s.no_fd || s.events.length > 0; }
 
 const $ = id => document.getElementById(id);
+// Blind labelling: no dates in the page. Times are shown as day of the panel (day 1 = first day shown) + hour.
+function dayOf(h) { return Math.floor(Math.round(h) / 24) + 1; }
 function fmt(p, h) {
-  const d = new Date(Date.parse(p.t0) + Math.round(h) * 3600e3);
-  const z = n => String(n).padStart(2, "0");
-  return `${d.getUTCFullYear()}-${z(d.getUTCMonth() + 1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}:00`;
+  const r = Math.round(h), z = n => String(n).padStart(2, "0");
+  return `day ${dayOf(r)} ${z(((r % 24) + 24) % 24)}:00`;
 }
-function fmtDay(p, h) { const d = new Date(Date.parse(p.t0) + h * 3600e3); return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`; }
+function fmtDay(p, h) { return `d${dayOf(h)}`; }
 
 // ---------- chart ----------
 const W = 1120, ML = 64, MR = 16, ROWS = [{key: "g0", y: 12, h: 205}, {key: "g1", y: 237, h: 205}, {key: "sep", y: 462, h: 140}];
@@ -309,7 +310,7 @@ function draw() {
   $("hit").addEventListener("mousemove", ev => {
     const h = toH(ev), x = xs(p, h), cr = $("cross"), tx = $("crossTxt");
     cr.setAttribute("x1", x); cr.setAttribute("x2", x); cr.classList.remove("hidden");
-    tx.setAttribute("x", Math.min(x + 6, W - 150)); tx.textContent = fmt(p, h) + " UTC";
+    tx.setAttribute("x", Math.min(x + 6, W - 150)); tx.textContent = fmt(p, h);
   });
   $("hit").addEventListener("mouseleave", () => { $("cross").classList.add("hidden"); $("crossTxt").textContent = ""; });
   $("hit").addEventListener("click", ev => onClick(toH(ev)));
@@ -375,7 +376,7 @@ function renderEvents() {
 function renderNav() {
   const i = state.cur, p = PANELS[i];
   $("pTitle").textContent = p.practice ? "Practice panel" :
-    `${p.id} · onsets from ${fmt(p, p.label_h).slice(0, 10)} to ${fmt(p, p.label_end_h - 1).slice(0, 10)}  (${i} of ${PANELS.length - 1})`;
+    `${p.id} · onsets in days ${dayOf(p.label_h)}–${dayOf(p.label_end_h - 1)}  (${i} of ${PANELS.length - 1})`;
   $("pBanner").innerHTML = p.practice ? `<span class="practice">PRACTICE — simulated data, not saved</span>` : "";
   $("btnPrev").disabled = i === 0; $("btnNext").disabled = i === PANELS.length - 1;
   const dots = $("dots"); dots.innerHTML = "";
@@ -406,7 +407,7 @@ function csvCell(v) { const s = v === null || v === undefined ? "" : String(v); 
 function download() {
   const a = state.annotator, now = new Date().toISOString().slice(0, 16).replace("T", " ");
   const head = ["record_type", "quiz_version", "annotator", "background", "years_fd", "acknowledge", "panel_id",
-    "label_start_utc", "label_end_utc_excl", "panel_status", "panel_comment", "event_no", "onset_utc", "minimum_utc",
+    "label_start_h", "label_end_h_excl", "panel_status", "panel_comment", "event_no", "onset_h", "minimum_h",
     "depth_auto_pct", "confidence", "tags", "note", "exported_utc"];
   const rows = [head];
   const base = [META.version, a.name || "", a.exp || "", a.years ?? "", a.ack ? "yes" : "no"];
@@ -414,11 +415,11 @@ function download() {
   DATA.panels.forEach((p, j) => {
     const st = pstate(j + 1);
     const status = st.events.length ? "fd_marked" : (st.no_fd ? "no_fd" : "not_checked");
-    const ls = fmt(p, p.label_h), le = fmt(p, p.label_end_h);
+    const ls = p.label_h, le = p.label_end_h;
     rows.push(["panel", ...base, p.id, ls, le, status, st.comment || "", "", "", "", "", "", "", "", now]);
     st.events.forEach((ev, k) => {
       if (!ev.confidence) missingConf++;
-      rows.push(["event", ...base, p.id, ls, le, status, "", k + 1, fmt(p, ev.onset_h), fmt(p, ev.min_h),
+      rows.push(["event", ...base, p.id, ls, le, status, "", k + 1, ev.onset_h, ev.min_h,
         ev.depth ?? "", ev.confidence, ev.tags.join(";"), ev.note || "", now]);
     });
   });
@@ -439,7 +440,7 @@ function showQuiz() { $("intro").classList.add("hidden"); $("quiz").classList.re
 
 function init() {
   load();
-  $("ver").textContent = `quiz ${META.version} · data ${META.period[0]} → ${META.period[1]}`;
+  $("ver").textContent = `quiz ${META.version}`;
   document.querySelectorAll(".pdays").forEach(e => e.textContent = META.panel_days);
   document.querySelectorAll(".sdays").forEach(e => e.textContent = META.step_days);
   document.querySelectorAll(".binh").forEach(e => e.textContent = META.bin_h);

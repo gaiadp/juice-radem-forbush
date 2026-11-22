@@ -4,6 +4,8 @@ A panel shows panel_days of data plus tail_days on the right; FD onsets are mark
 (the last step_days before the tail), so every day of the period is labelled exactly once. The grey context on
 the left belongs to the previous panel; the tail on the right only lets a late FD have its minimum marked.
 Times inside a panel are hours from the panel start (UTC); GCR values are % relative to the panel median.
+Blind version (`blind_panels`): the page gets no dates at all (panels in random order, random codes, x axis in
+days of the panel); the dates stay in a separate key file used to merge the answers (NOTES §6.3).
 """
 import json
 import re
@@ -116,6 +118,37 @@ def simulated_hourly(seed: int, days: int = 28) -> pd.DataFrame:
     out.loc[gap, ["n_valid_gcr", "n_valid_ch", "n_valid_hi"]] = 0.0
     out.loc[gap, ["gcr_counts", "ch8_counts", "ch1_counts", "hi2_counts"]] = np.nan
     return out
+
+
+DATE_KEYS = ("t0", "label_t0", "label_t1", "t1")
+_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I
+
+
+def blind_panels(panels: list[dict], seed: int) -> tuple[list[dict], pd.DataFrame]:
+    """Shuffle the panels, give each a random code as `id` and remove the dates, so that annotators cannot
+    recognise known events from the date. Returns (panels for the page, key table id -> dates and
+    chronological order); the key must not be sent with the page."""
+    rng = np.random.default_rng(seed)
+    codes: set[str] = set()
+    while len(codes) < len(panels):
+        codes.add("Q-" + "".join(rng.choice(list(_CODE_CHARS), 4)))
+    codes = sorted(codes)
+    rng.shuffle(codes)
+    order = rng.permutation(len(panels))
+    out, key = [], []
+    for k, i in enumerate(order):
+        p = panels[i]
+        code = codes[k]
+        key.append({"id": code, "quiz_position": k + 1, "chronological_no": int(i) + 1,
+                    **{d: p[d] for d in DATE_KEYS}, "label_h": p["label_h"], "label_end_h": p["label_end_h"],
+                    "label_coverage": p["label_coverage"]})
+        out.append({**{k2: v for k2, v in p.items() if k2 not in DATE_KEYS}, "id": code})
+    return out, pd.DataFrame(key)
+
+
+def strip_dates(panel: dict) -> dict:
+    """Panel without absolute dates (practice panel of the blind version)."""
+    return {k: v for k, v in panel.items() if k not in DATE_KEYS}
 
 
 def render(panels: list[dict], example: dict, meta: dict, out: Path) -> Path:

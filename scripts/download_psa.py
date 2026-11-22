@@ -4,6 +4,9 @@ Usage (from the repo root):
     python scripts/download_psa.py                                 # config `period`: warmup_start -> end
     python scripts/download_psa.py --start 2024-11-15 --end 2026-12-31
     python scripts/download_psa.py --dry-run                       # only list what the archive has
+The archive requires a COSMOS account (free, https://www.cosmos.esa.int/web/psa/self-registration):
+username from --user or the environment variable PSA_USER, password from PSA_PASSWORD or asked at the
+prompt (never stored).
 Source: config `psa.download_url` (PSA archive, data_raw collection), latest version of each day.
 Output: data/raw/psa/archive/juice_radem/data_raw/<phase>/<kind>/<YYYYMM>/*.cdf (same layout as the archive,
         read by scripts/00_psa_to_interim.py); results/tables/psa_download.csv (one row per file + status).
@@ -11,6 +14,8 @@ Files already present are skipped: if the download stops, run the same command a
 Only the Python standard library is used for the download (works on Windows without wget).
 """
 import argparse
+import getpass
+import os
 import sys
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -21,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import pandas as pd  # noqa: E402
 
 from radem_fd.config import load_config, path  # noqa: E402
-from radem_fd.psa_download import KINDS, day_ranges, download_file, find_remote  # noqa: E402
+from radem_fd.psa_download import KINDS, day_ranges, download_file, find_remote, set_credentials  # noqa: E402
 
 
 def main():
@@ -32,7 +37,13 @@ def main():
     ap.add_argument("--kinds", nargs="+", default=list(KINDS), choices=list(KINDS))
     ap.add_argument("--workers", type=int, default=4, help="parallel downloads")
     ap.add_argument("--dry-run", action="store_true", help="list the available files, download nothing")
+    ap.add_argument("--user", default=os.environ.get("PSA_USER"),
+                    help="COSMOS username (default: environment variable PSA_USER)")
     args = ap.parse_args()
+    if not args.user:
+        args.user = input("COSMOS username: ").strip()
+    password = os.environ.get("PSA_PASSWORD") or getpass.getpass(f"COSMOS password for {args.user}: ")
+    set_credentials(args.user, password)
 
     base = cfg["psa"]["download_url"]
     root = path(cfg, "psa_dir") / "archive" / "juice_radem" / "data_raw"
@@ -40,8 +51,11 @@ def main():
     try:
         remote = find_remote(base, args.start, args.end, args.kinds)
     except urllib.error.HTTPError as e:
-        raise SystemExit(f"{e.url}: HTTP {e.code} {e.reason}. Open this address in a browser: if it does not "
-                         "show a file list there either, the archive is not reachable from this network.")
+        if e.code == 401:
+            raise SystemExit(f"{e.url}: HTTP 401. The PSA archive needs a COSMOS account: check username and "
+                             "password (https://www.cosmos.esa.int/web/psa/self-registration).")
+        raise SystemExit(f"{e.url}: HTTP {e.code} {e.reason}. Open this address in a browser to check that the "
+                         "archive is up.")
     if remote.empty:
         raise SystemExit("no file found in the archive for this period")
 

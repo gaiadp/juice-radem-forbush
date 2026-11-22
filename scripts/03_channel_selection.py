@@ -204,6 +204,8 @@ def main():
         m.loc[c, "spike_last"] = str(t.max()) if len(t) else ""
 
     comb = Combiner(h, cfg, bad_hour)
+    PERIOD = (f"{pd.Timestamp(cfg['period']['start']):%m/%Y}-"
+              f"{pd.Timestamp(cfg['period']['end']):%m/%Y}")  # analysis scope, for labels
 
     # ---------------- quiet days / hours ----------------
     ref = [(e["name"], pd.Timestamp(e["start"], tz="UTC"),
@@ -215,7 +217,7 @@ def main():
     quiet_hour = scope & ~sep & ~in_ref & \
         quiet_day.reindex(h.index.floor("1D"), fill_value=False).astype(bool).to_numpy()
     qd = lambda x: x[quiet_day.reindex(x.index, fill_value=False).astype(bool)]  # noqa: E731
-    print(f"Quiet days in 2025 (no SEP flag, outside the reference FDs): {int(quiet_day.sum())}")
+    print(f"Quiet days in {PERIOD} (no SEP flag, outside the reference FDs): {int(quiet_day.sum())}")
 
     # ---------------- 1-2. counting noise and tracking ----------------
     x8, n8 = comb.daily(["ch8"])
@@ -434,7 +436,7 @@ def main():
             ax.axvline(i - 0.5, color=INK, lw=0.6)
     cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)
     cb.set_label("correlation of per-minute count residuals")
-    ax.set_title("Shared counts between channels (quiet minutes of 2025)")
+    ax.set_title(f"Shared counts between channels (quiet minutes, {PERIOD})")
     save(fig, figdir, "chsel_corr_minute")
 
     # F3: FD depth (group) vs SEP response
@@ -514,9 +516,9 @@ def main():
         ax.set_ylabel(r"$x_\mathrm{rel}$, 6 h mean [%]")
     axes[1].set_xlim(pd.Timestamp(cfg["period"]["start"], tz="UTC"),
                      pd.Timestamp(cfg["period"]["end"], tz="UTC") + pd.Timedelta("1D"))
-    axes[1].xaxis.set_major_locator(mdates.MonthLocator())
-    axes[1].xaxis.set_major_formatter(mdates.DateFormatter("%b"))
-    fig.suptitle("2025: ch8 alone vs combined GCR channel\n"
+    axes[1].xaxis.set_major_locator(mdates.MonthLocator(interval=3))
+    axes[1].xaxis.set_major_formatter(mdates.DateFormatter("%b %y"))
+    fig.suptitle(f"{PERIOD}: ch8 alone vs combined GCR channel\n"
                  "(grey bands = reference FDs; y axis linear up to +20%, logarithmic above)",
                  fontsize=10)
     save(fig, figdir, "chsel_2025_ch8_vs_combined")

@@ -25,13 +25,16 @@ data/
 - **RADEM raw counts**: shared by the tutors (Nov 2026). Official archive: ESA PSA
   (https://psa.esa.int, JUICE / RADEM). Quick-look plots: AMDA (http://amda.irap.omp.eu).
 - **RADEM raw files with all channels (PSA)**, automatic download (Windows, macOS, Linux, standard library only):
-  `python scripts/download_psa.py [--start YYYY-MM-DD --end YYYY-MM-DD] [--dry-run]` reads the PSA HTTP archive
-  (config `psa.download_url`, https://archives.esac.esa.int/psa/ftp/Juice/juice_radem/data_raw/), keeps the
-  latest version of each day and saves the files in `data/raw/psa/archive/` with the archive layout; files
-  already present are skipped. Manual alternative: search page https://psa.esa.int/psa/#/pages/search →
-  JUICE / RADEM, raw data, products `radem_raw_sc_*` (science: PROTONS, ELECTRONS, HEAVY_IONS, DD, CUSTOM,
-  `CONFIGURATION_ID`) and `radem_raw_hk_*` (housekeeping: instrument mode and status), period
-  **01/12/2024 → 31/12/2025**.
+  `python scripts/download_psa.py [--start YYYY-MM-DD --end YYYY-MM-DD] [--dry-run] [--user NAME]` reads the PSA
+  HTTP archive (config `psa.download_url`, https://archives.esac.esa.int/psa/ftp/Juice/juice_radem/data_raw/), keeps
+  the latest version of each day and saves the files in `data/raw/psa/archive/` with the archive layout; files
+  already present are skipped. Default period: config `period` (15/11/2024 → 06/07/2026, ~600 days, ~0.5 GB).
+  - **The archive requires a COSMOS account** (HTTP 401 without it; free registration:
+    https://www.cosmos.esa.int/web/psa/self-registration). Username from `--user` or `PSA_USER`, password from
+    `PSA_PASSWORD` or asked at the prompt; nothing is saved to disk.
+  - Manual alternative: search page https://psa.esa.int/psa/#/pages/search → JUICE / RADEM, raw data, products
+    `radem_raw_sc_*` (science: PROTONS, ELECTRONS, HEAVY_IONS, DD, CUSTOM, `CONFIGURATION_ID`) and
+    `radem_raw_hk_*` (housekeeping: instrument mode and status), same period as above.
   - **Do not filter by target**: most files have target "SOLAR WIND", but the Venus flyby days
     (24/08 → 06/09/2025) are in their own folder.
   - The page generates a download script (bash + wget, max 500 products per script): leave out the
@@ -79,8 +82,8 @@ python scripts/00_psa_to_interim.py   # -> data/interim/radem_psa_minutes.parque
 python scripts/01_preprocess_psa.py   # -> data/interim/radem_psa_hourly.parquet
 ```
 
-Period: `config/default.yaml` → `period`, from `warmup_start` (01/12/2024) to `end` (31/12/2025); the data
-stop on 22/12/2025 15:33. Read them with pandas (needs `pyarrow`); `columns=` loads only what you need:
+Period: `config/default.yaml` → `period`, from `warmup_start` (15/11/2024) to `end` (06/07/2026, last day with
+`CONFIGURATION_ID` 2 only; NOTES §1.4). Gaps: see the quirks above. Read them with pandas (needs `pyarrow`); `columns=` loads only what you need:
 
 ```python
 import pandas as pd

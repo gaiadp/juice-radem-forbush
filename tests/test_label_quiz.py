@@ -63,3 +63,19 @@ def test_render_fills_the_template(tmp_path):
     out = lq.render([dict(p, id="P01")], dict(p, id="EXAMPLE"), {"version": "test"}, tmp_path / "q.html")
     html = out.read_text(encoding="utf-8")
     assert "/*__QUIZ_DATA__*/null" not in html and '"id":"P01"' in html
+
+
+def test_blind_panels_hide_dates_and_keep_a_key():
+    h = lq.simulated_hourly(seed=4, days=60)
+    t0 = h.index[0]
+    panels = [lq.build_panel(h, t0 + k * 7 * DAY, t0 + (k + 1) * 7 * DAY, t0 + (k + 2) * 7 * DAY,
+                             t0 + (k + 2) * 7 * DAY + 2 * DAY, CFG) for k in range(5)]
+    blind, key = lq.blind_panels(panels, seed=1)
+    assert len(blind) == len(key) == 5 and key["id"].is_unique
+    assert all(not (set(lq.DATE_KEYS) & set(p)) for p in blind)
+    assert "2000-" not in json.dumps(blind)  # no date anywhere in the page data
+    assert sorted(key["chronological_no"]) == [1, 2, 3, 4, 5]
+    for p, row in zip(blind, key.itertuples()):  # the key maps each code back to its panel
+        assert p["id"] == row.id and row.label_t0 == panels[row.chronological_no - 1]["label_t0"]
+    again, key2 = lq.blind_panels(panels, seed=1)
+    assert list(key2["id"]) == list(key["id"])  # reproducible

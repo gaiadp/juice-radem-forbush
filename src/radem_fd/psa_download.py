@@ -2,6 +2,7 @@
 
 Archive layout below the base URL: <phase>[/<sub-phase>]/<sc|hk>/<YYYYMM>/radem_raw_<kind>_<YYYYMMDD>__<v>_<r>.cdf
 """
+import base64
 import re
 import time
 import urllib.error
@@ -19,10 +20,20 @@ KINDS = ("sc", "hk")
 
 
 USER_AGENT = "Mozilla/5.0 (compatible; radem-fd PSA downloader)"
+_AUTH: dict[str, str] = {}  # HTTP Basic header, set by set_credentials (never written to disk)
+
+
+def set_credentials(user: str | None, password: str | None) -> None:
+    """COSMOS account for the PSA archive (HTTP Basic authentication, required since Nov 2026).
+    None / empty user removes the credentials."""
+    _AUTH.clear()
+    if user:
+        token = base64.b64encode(f"{user}:{password or ''}".encode()).decode("ascii")
+        _AUTH["Authorization"] = f"Basic {token}"
 
 
 def _get(url: str, timeout: float = 60, tries: int = 4) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **_AUTH})
     for i in range(tries):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
