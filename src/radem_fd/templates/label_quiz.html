@@ -63,6 +63,8 @@
 <main>
   <section id="intro" class="intro">
     <div class="card">
+      <div id="backBar" class="hidden"><button class="primary" id="btnBack">← Back to the quiz</button>
+        <span class="muted" id="backNote"></span></div>
       <h2>Thank you for helping us!</h2>
       <p>We are a student team (EPFL CS-433 Machine Learning, project with the RADEM team) detecting
       <b>Forbush decreases (FDs)</b> in the raw counts of the RADEM radiation monitor on board JUICE. There is no
@@ -75,8 +77,11 @@
           the grey part on the right (<span class="tdays"></span> days) is only there so that the <b>minimum</b> of a
           late FD can be marked. Every day is labelled once.</li>
         <li><b>Top:</b> combined GCR channel = sum of <span class="gsum"></span> (in this configuration all of them
-          count protons above ~45–70 MeV), as % relative to the panel median; <span class="binh"></span>-hour points with
-          ±1σ counting error bars and a daily line. <b>Middle:</b> PROTONS bin 8 alone, same scale (noisier).
+          count protons above ~45–70 MeV). The y axis is the change of the count rate in %, relative to the usual level
+          of the panel (its median): 0% = usual level, −5% = 5% fewer counts. Each dot is the average over
+          <span class="binh"></span> hours; its vertical bar is the statistical counting uncertainty (±1σ). The black
+          line is the <b>daily average</b> of the same data, only a guide for the eye: mark onset and minimum on the dots.
+          <b>Middle:</b> PROTONS bin 8 alone, same scale (noisier).
           <b>Bottom:</b> PROTONS bin 1 (~6–9 MeV and >70 MeV) and HEAVY_IONS bin 2 (also protons from ~10 MeV), hourly
           counts on a log scale, to see solar energetic particle (SEP) events.</li>
         <li><b>Grey hatched bands</b> = periods with no data at all. A point that is too high or too low for the
@@ -89,16 +94,15 @@
           <b>onset</b> (the moment the counts start to fall), then the <b>minimum</b> (the moment the counts are lowest,
           i.e. the bottom of the decrease, before the recovery starts). Click on any of the three plots.</li>
         <li>Choose a <b>confidence</b> (sure / probable / unsure). Optionally tick <b>tags</b> (short labels for
-          special cases: two-step decrease, SEP event just before, close to a data gap, slow / possibly recurrent)
+          special cases: two-step decrease, SEP event just before)
           and write a short note. You do not need to measure the depth: it is computed automatically as the drop
           from the median of the 3 days before the onset to the average around your minimum, on the top plot
           (the combined GCR channel, the least noisy one).</li>
         <li>If you see no FD in the white part, press <b>No FD here</b>, so that we know the panel was checked.</li>
-        <li>Use your own judgement: we do not impose a depth threshold. Slower, smoother decreases that may come back every
-          ~27 days (typically caused by corotating interaction regions, CIRs, not by CMEs) should be marked too:
-          just tick the tag "slow / possibly recurrent".</li>
+        <li>Use your own judgement: we do not impose a depth threshold.</li>
         <li>Move with <b>Next</b> / <b>Previous</b> (or <kbd>←</kbd> <kbd>→</kbd>). Your answers are kept in this browser;
-          you can stop and come back later on the same computer.</li>
+          you can stop and come back later on the same computer. You can reopen these instructions at any time with the
+          <b>Instructions</b> button at the top; press <b>Back to the quiz</b> to continue from the same panel.</li>
         <li>At the end press <b>Download answers (CSV)</b> and send the file back to the student who sent you this page.</li>
       </ol>
       <p class="muted">About <span class="npanels"></span> panels, 20–40 minutes. The first panel is a <b>practice panel with
@@ -165,7 +169,7 @@ const DATA = /*__QUIZ_DATA__*/null;
 const META = DATA.meta;
 const KEY = "radem_fd_quiz_" + META.version;
 const PANELS = [Object.assign({}, DATA.example, {practice: true})].concat(DATA.panels);
-const TAGS = [["two_step", "two-step"], ["sep_before", "SEP before"], ["near_gap", "near a gap"], ["slow", "slow / possibly recurrent"]];
+const TAGS = [["two_step", "two-step"], ["sep_before", "SEP before"]];
 const COLORS = {gcr: "#1f5fa8", ch8: "#2e7d32", ch1: "#e67e22", hi2: "#c2185b"};
 const NAMES = {gcr: "combined GCR (" + (META.gcr_sum || []).join(" + ") + ")", ch8: "PROTONS bin 8 (ch8)",
                ch1: "PROTONS bin 1 (ch1)", hi2: "HEAVY_IONS bin 2 (hi2)"};
@@ -390,7 +394,7 @@ function renderNav() {
   });
   $("legend").innerHTML = META.gcr_channels.concat(META.sep_channels).map(c =>
     `<span><i class="sw" style="background:${COLORS[c]}"></i>${NAMES[c]}</span>`).join("") +
-    `<span><i class="sw" style="background:#111"></i>daily value</span><span>hatched = data gap</span>`;
+    `<span><i class="sw" style="background:#111"></i>daily average (guide for the eye)</span><span>hatched = data gap</span>`;
 }
 
 function render() { renderNav(); draw(); renderEvents(); }
@@ -435,8 +439,20 @@ function download() {
       "). You can download again at any time.", r < n || missingConf > 0);
 }
 
-function showIntro() { $("intro").classList.remove("hidden"); $("quiz").classList.add("hidden"); }
-function showQuiz() { $("intro").classList.add("hidden"); $("quiz").classList.remove("hidden"); render(); }
+function started() { return !!(state.annotator && state.annotator.name); }
+function showIntro() {
+  if (mode) cancelMark();
+  const back = started();
+  $("backBar").classList.toggle("hidden", !back);
+  if (back) $("backNote").textContent = ` you will continue from panel ${state.cur + 1} of ${PANELS.length}`;
+  $("btnStart").textContent = back ? "Continue" : "Start";
+  $("btnIntro").classList.add("hidden");
+  $("intro").classList.remove("hidden"); $("quiz").classList.add("hidden"); window.scrollTo(0, 0);
+}
+function showQuiz() {
+  $("btnIntro").classList.remove("hidden");
+  $("intro").classList.add("hidden"); $("quiz").classList.remove("hidden"); render(); window.scrollTo(0, 0);
+}
 
 function init() {
   load();
@@ -458,6 +474,9 @@ function init() {
     save(); showQuiz();
   });
   $("btnIntro").addEventListener("click", showIntro);
+  $("btnBack").addEventListener("click", showQuiz);
+  $("btnIntro").classList.add("hidden");
+  if (started()) $("btnStart").textContent = "Continue";
   $("btnDownload").addEventListener("click", download);
   $("btnPrev").addEventListener("click", () => go(state.cur - 1));
   $("btnNext").addEventListener("click", () => go(state.cur + 1));
