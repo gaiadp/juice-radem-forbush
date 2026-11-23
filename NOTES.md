@@ -677,6 +677,17 @@ NASA predictions ─────────────────────
      by `results/label_quiz/label_quiz_v1.1_key.csv` (never sent with the quiz); the CSV of the answers gives
      onset and minimum in hours from the panel start (config `label_quiz.version`, `blind_seed`). Residual bias:
      an expert may still recognise a famous event from its shape or the SEP before it.
+   - **Online collection of the answers (prepared 23/11, to be activated with the next quiz version):** so that annotators
+     do not have to download and e-mail the CSV, the page gets a *Send answers* button that POSTs the same rows as the
+     CSV to a Google Apps Script web app bound to a Google Sheet of the team
+     (`scripts/apps_script/label_quiz_collector.gs`): one sheet per quiz version, a log of the submissions, optional
+     e-mail with the CSV attached. The CSV download stays as fallback (networks that block Google, offline use).
+     An annotator can send several times: only the last submission counts (`src/radem_fd/quiz_answers.py`,
+     same rule for CSV files e-mailed later); `scripts/07_fetch_quiz_answers.py` downloads the answers with a read
+     token kept only in `config/local.yaml`. The page holds only panel codes, so blinding is unchanged; it does
+     hold the collector URL and a submit token (stops random POSTs only, not a secret). The intro tells annotators
+     that name, background and labels are stored in a Google Sheet of the team. Without `collector_url` in the
+     config the page is exactly the offline v1.1 page.
    - **Aggregation (proposal 22/11):** each annotator labels alone first (no discussion, to avoid anchoring);
      then events are matched across annotators (onsets within ±24 h), the agreement is measured, and only the
      disagreements are discussed together (adjudication). Final label in levels: *certain* (all annotators,
