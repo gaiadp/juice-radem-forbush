@@ -16,6 +16,10 @@ Template (copy it):
 
 ---
 
+## 2026-11-23 — Gaia — quiz v1.3 regenerated
+**Done:** `scripts/06_label_quiz.py` after Claudia's commit b5c5904 (v1.3: 7-day tail on the right): `results/label_quiz/label_quiz_v1.3.html` (28 panels, with *Send answers* to the collector) + `label_quiz_v1.3_key.csv` (differs from v1.2: longer tail).
+**Next:** test submission named TEST, `deleteTestRows`, send v1.3 to the tutors; answers of v1.2 (if any) stay in sheet `answers_v1.2` with key v1.2.
+
 ## 2026-11-23 — Gaia — automatic collection of the quiz answers (prepared, not active)
 **Done:** new files only (the quiz template is being changed by Claudia): `scripts/apps_script/label_quiz_collector.gs` (Apps Script web app: answers in a Google Sheet, one sheet per quiz version, submission log, optional e-mail with the CSV), `src/radem_fd/quiz_answers.py` (last submission of each annotator, CSV e-mailed by hand accepted too), `scripts/07_fetch_quiz_answers.py`, `tests/test_quiz_answers.py` (3 passed). Changes to the template (*Send answers* button, text/plain POST, CSV as fallback), `06_label_quiz.py` (`submit_url`/`submit_token` in META) and config applied after merging Claudia's quiz changes (page timeout 60 s; test `test_render_passes_the_collector_to_the_page`; quiz tests 10 passed). NOTES §6.3, PLAN.
 **Results:** collector set up (Google Sheet `FD_QUIZ` of Gaia, Apps Script project "RADEM quiz collector", web app deployed, notifications to Gaia and Claudia; URL and tokens in `config/local.yaml`). Test from a https page: ping and export OK, POST answered `{"ok":true}` in ~3 s and readable by the page; first call after a pause took ~40 s (cold start) → page timeout to be 60 s; one POST sent at the same time as a GET failed on Google's side (CSV fallback covers it). Test rows in sheet `answers_test`. Quiz regenerated as **v1.2** (Claudia's changes + *Send answers*): `results/label_quiz/label_quiz_v1.2.html`, 28 panels, same codes and order as v1.1 (same `blind_seed`, key file identical).
