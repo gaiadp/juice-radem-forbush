@@ -700,6 +700,12 @@ NASA predictions ─────────────────────
      hold the collector URL and a submit token (stops random POSTs only, not a secret). The intro tells annotators
      that name, background and labels are stored in a Google Sheet of the team. Without `collector_url` in the
      config the page is exactly the offline v1.1 page.
+   - **v1.3 (23/11): 7-day tail.** With a 3-day tail the minimum of an FD starting near the end of the white part
+     could fall outside the panel (seen while testing). The grey part on the right is now 7 days long; the panels,
+     their codes and the labelled parts are unchanged, so the v1.2 answers stay valid. The browser storage key is
+     kept at v1.2 (`storage_version`), so annotators who started v1.2 continue in v1.3 with their answers. The
+     collector keeps one sheet per version: fetch both (`scripts/07_fetch_quiz_answers.py --version v1.2` and
+     `--version v1.3`) and merge them with the key file (same codes in both versions).
    - **Aggregation (proposal 22/11):** each annotator labels alone first (no discussion, to avoid anchoring);
      then events are matched across annotators (onsets within ±24 h), the agreement is measured, and only the
      disagreements are discussed together (adjudication). Final label in levels: *certain* (all annotators,

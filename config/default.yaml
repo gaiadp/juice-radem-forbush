@@ -178,11 +178,12 @@ channel_selection:
 
 # Labelling quiz for experts and team members (scripts/06_label_quiz.py, NOTES §6.3): one offline HTML page.
 label_quiz:
-  version: "v1.2"             # v1.2: Claudia's changes of 23/11 + "Send answers" to the online collector; v1.1: blind to dates (random order and codes, x axis in days of the panel)
+  version: "v1.3"             # v1.1: blind to dates; v1.2: Send answers; v1.3: 7-day tail on the right
+  storage_version: "v1.2"     # browser storage key: annotators who started v1.2 keep their answers in v1.3
   blind_seed: 2026            # order and codes of the panels; the key file maps codes to dates
   panel_days: 28              # days shown per panel ...
   step_days: 21               # ... labelled part = last step_days; the first panel_days - step_days are context
-  tail_days: 3                # extra days on the right: only the minimum of a late FD can be marked there
+  tail_days: 7                # extra days on the right: only the minimum of a late FD can be marked there
   bin: "6h"                   # resolution of the points of the GCR panels (+ daily line)
   min_coverage: 0.8           # bins with fewer valid minutes are left empty
   gcr_channels: ["gcr", "ch8"]   # shown as % relative to the panel median, same y range

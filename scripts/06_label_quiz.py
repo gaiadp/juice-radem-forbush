@@ -51,7 +51,7 @@ def main():
                              s0 + (qc["panel_days"] + qc["tail_days"]) * day, qc)
     example = dict(lq.strip_dates(example), id="EXAMPLE")
 
-    meta = {"version": qc["version"], "generated_utc": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M"),
+    meta = {"version": qc["version"], "storage_version": qc.get("storage_version", qc["version"]), "generated_utc": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M"),
             "blind": True, "panel_days": qc["panel_days"],
             "step_days": qc["step_days"], "bin_h": example["bin_h"], "y_limits": qc["y_limits_pct"],
             "gcr_channels": qc["gcr_channels"], "sep_channels": qc["sep_channels"], "tail_days": qc["tail_days"],

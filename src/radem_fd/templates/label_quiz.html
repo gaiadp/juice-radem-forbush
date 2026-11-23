@@ -93,7 +93,8 @@
       <ol>
         <li>For every FD whose <b>onset</b> is in the white part: press <b>+ Mark an FD</b> (or <kbd>M</kbd>), click the
           <b>onset</b> (the moment the counts start to fall), then the <b>minimum</b> (the moment the counts are lowest,
-          i.e. the bottom of the decrease, before the recovery starts). Click on any of the three plots.</li>
+          i.e. the bottom of the decrease, before the recovery starts). Click on any of the three plots. You do not
+          need to mark the end of the recovery: it often lasts longer than the panel.</li>
         <li>Choose a <b>confidence</b> (sure / probable / unsure). Optionally tick <b>tags</b> (short labels for
           special cases: two-step decrease, SEP event just before)
           and write a short note. You do not need to measure the depth: it is computed automatically as the drop
@@ -172,7 +173,7 @@
 <script>
 const DATA = /*__QUIZ_DATA__*/null;
 const META = DATA.meta;
-const KEY = "radem_fd_quiz_" + META.version;
+const KEY = "radem_fd_quiz_" + (META.storage_version || META.version);
 const PANELS = [Object.assign({}, DATA.example, {practice: true})].concat(DATA.panels);
 const TAGS = [["two_step", "two-step"], ["sep_before", "SEP before"]];
 const COLORS = {gcr: "#1f5fa8", ch8: "#2e7d32", ch1: "#e67e22", hi2: "#c2185b"};
