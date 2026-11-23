@@ -50,7 +50,18 @@ Contents
 | Strategy | Start from the **most obvious CMEs** that certainly have an impact. First **reproduce Adel's plots** to check the data. This is a data check, not a target: the tutors are open to better methods (§5 sanity checks, §7 B0). |
 | Next calls | Mon 23 Nov, then weekly on Mondays. Optional quick call Fri 13 Nov 17:00. |
 
+### 1.2b Outcome of the call of 23 Nov 2026
+| Topic | Decision |
+|---|---|
+| Questions asked | Only the quiz (TUTOR_QUESTIONS 13, 21, 22): the tutors accepted to do quiz v1. The other questions were judged not needed and are dropped. |
+| Channels | Combined channel ch8 + ELECTRONS 3–7 with e2 dropped: shown in the slides, no objection. |
+| B0 | Our reconstruction of the tutors' method, similar but not identical to Adel's (rule not confirmed by him); the report says so. |
+| Configurations 3 and 4 | No more questions: the analysis stays on Config 2 up to 06/07/2026. |
+| Slow, possibly recurrent decreases (CIR-like) | Not studied: they are not caused by CMEs, so they are out of scope (decision 23/11). |
+| Other open questions | Not asked, not blocking. Working rules: tutors' table and catalogue = test set only; masks as in §2.3. |
+
 ### 1.3 Open questions (ask by email or at the next call)
+*Status 23/11: only the quiz was asked on the call (§1.2b). The items below are not blocking: reopen one only if it becomes blocking.*
 - [x] **Heavy-ion and other GCR channels.** The PSA raw science files (`sc`) contain all
       channels (PROTONS 8, ELECTRONS 8, HEAVY_IONS 2, DD 31, CUSTOM 12) and the configuration id per
       minute (§2.3, §3). HEAVY_IONS bin 1 is unresponsive since launch → the usable heavy-ion channel is
@@ -61,7 +72,7 @@ Contents
       change of threshold or mode after the gap of 28/10 → 01/11)? Does it continue in 2026, and should
       these channels be discarded from 02/11 on? (We exclude e8, cu4, cu5 for now, §2.4.) Related:
       ELECTRONS bin 2 steps up by ~+30% from 10/11/2025 ~15 UTC (§2.3). Was a setting of the electron
-      head changed then? 21/11, with the 2026 data: e8 and cu5 stop being anomalous after 24/04 and
+      head changed then? 21/11, with the 2026 data: e8 and cu5 stop being stuck on
       25/02/2026; new electron-head bursts on 18–19/03 and 24–26/04/2026, with e1–e7 down to −90% on
       19–21/03 while ch8 stays flat (masked, §1.4). Known instrument events?
 - [x] **Configuration in 2025:** `CONFIGURATION_ID` = 2 in all PSA files from 01/12/2024 to
@@ -118,7 +129,7 @@ Contents
     02/12/2025 19:03 to 22/12/2025 15:33 (start of the long gap); afterwards normal monthly medians (e8 ~10,
     cu5 ~3), except e8 in the bursts of 19/03 and 24/04 and cu4 in the burst of 26/04/2026. Their masks still
     run until the end of the data (not in `gcr`, no effect on B1, NASA comparison or quiz). Proposed at the
-    next regeneration of the hourly table, after the tutors' answer (TUTOR_QUESTIONS 4): e8 and cu5 until
+    next regeneration of the hourly table, (TUTOR_QUESTIONS 4 was dropped on 23/11, no answer needed): e8 and cu5 until
     2026-02-25 02:00, cu4 until 2025-12-22 23:59, e8 added to the masks of 17–21/03 and 23–24/04, cu4 to the
     one of 25–26/04/2026.
   - **NASA:** 328 predictions in the scope (21 from the 2024 list, from 10/12/2024; 245 from 2025; 62 from
@@ -642,7 +653,7 @@ NASA predictions ─────────────────────
        for the detection-limit curve, but label them "ignore" or down-weight them in training; negatives
        from "any" hosts must stay away (±7 d) from every B1 candidate, not only the deep ones (unlabelled
        real FDs); split the hosts in month blocks *before* injecting (the 272 host days are reused many
-       times); CIR-like slow dips: positive or separate class (to decide with the tutors).
+       times); CIR-like slow dips: decided on 23/11 not to study them (not caused by CMEs, out of scope).
      - Caveats: one run per variant (sampling noise of a few points on each number); the real comparison
        set is the B1 candidates (detector output, includes artefacts and the reference FDs, used only as
        a loose coverage check, never to fit single events); depth ratios per channel and SEP time profiles
@@ -664,12 +675,13 @@ NASA predictions ─────────────────────
    - **Labelling tool (v1, 21/11/2026):** the protocol is implemented as a local HTML quiz
      (`scripts/06_label_quiz.py`). Each panel is 28 days long: the 21 central days are labelled, 4 grey days on
      the left are context and 3 grey days on the right are only there to see the minimum of a late FD. Annotators
-     see the combined GCR channel (6 h and daily values, % relative to the panel median), ch8, and the SEP
+     see the combined GCR channel (6 h points; the daily average is drawn only as a guide for the eye, no
+     baseline is shown; % relative to the panel median), ch8, and the SEP
      channels (ch1 and hi2, hourly). NASA predictions, detector outputs and SEP flags are not shown. Annotators
-     mark onset and minimum, a confidence (sure / probable / unsure), optional tags (two-step, SEP before, near a
-     gap, slow / possibly recurrent) and a note; "No FD here" records a checked panel. The depth is computed from
+     mark onset and minimum, a confidence (sure / probable / unsure), optional tags (two-step, SEP before) and a
+     note; slow decreases (CIR-like) are not marked (decision 23/11, §1.2b); "No FD here" records a checked panel. The depth is computed from
      the GCR channel only. Answers are exported as CSV and merged later. The first panel is a practice panel with
-     simulated data, not saved. The tool is not yet reviewed by the tutors (call of 23 Nov).
+     simulated data, not saved. At the call of 23 Nov the tutors accepted to do the quiz.
    - **v1.1 (22/11): blind to dates.** In v1 the x axis showed the dates and the panels were in chronological order,
      so an annotator who knows the events (e.g. Adel, who judged the same dates) could recognise them from the
      date. v1.1 puts the panels in random order with random codes (`Q-XXXX`), the x axis counts the days of the
@@ -731,7 +743,7 @@ Ladder from simple to complex; each step must be compared to the previous one wi
 
 | ID | Method | Training | Notes |
 |---|---|---|---|
-| **B0** | The tutors' method applied to our data: daily sums of ch8, baseline (mean of the previous 14 days without peaks), % deviation, threshold. Two versions: **B0-literal** (as Adel: missing minutes count as 0) and **B0-gaps** (missing minutes = NaN, rate = counts / valid minutes) → shows how much of the gain comes only from handling gaps | none | the "standard baseline" to beat; it does not need to match Adel's numbers before July 2024 (§4). Implemented 21/11 (`src/radem_fd/baseline_b0.py`, config `b0`; check in `notebooks/02_reproduce_tutor_plots.ipynb`). The "no peak" baseline keeps only the low half → ~1.7% below the 13-day mean, depths underestimated; after a gap the literal baseline collapses to the partial day. Detector: baseline frozen at the onset day, threshold −5% for ≥ 2 days (provisional). Whole scope: B0-gaps 4 candidates (the 4 reference FDs), B0-literal 5 (gap of 22/12/2025 as a −100% FD; Oct FD −100% instead of −12%). Catalogues saved 22/11 in `results/tables/candidates_B0_{literal,gaps}_ch8.csv`; NASA comparison (22/11, ±24 h): B0-gaps Impact 7/77 confirmed (0.09 vs 0.02 by chance, p 0.001), all 4 candidates near a prediction; B0-literal (5 candidates) also 7/77 — B1 on `gcr` 25/78 (0.32). Daily x_rel on all of Config 2 (583 days): days distorted by gaps 42 (literal) vs 0; |x_rel| > 30% on 43 vs 6 days; 1st–99th percentile −100…+822% (plus 7 infinite days after the gap of 23/12/2025 → 13/01/2026, where the literal baseline is 0) vs −7…+29% |
+| **B0** | The tutors' method applied to our data: daily sums of ch8, baseline (Adel's "previous 14 days, no peak" = mean of the days below their mean over D−13…D−1; reconstructed, not confirmed by him), % deviation, threshold. Two versions: **B0-literal** (as Adel: missing minutes count as 0) and **B0-gaps** (missing minutes = NaN, rate = counts / valid minutes) → shows how much of the gain comes only from handling gaps | none | the "standard baseline" to beat; it does not need to match Adel's numbers before July 2024 (§4). Implemented 21/11 (`src/radem_fd/baseline_b0.py`, config `b0`; check in `notebooks/02_reproduce_tutor_plots.ipynb`). The "no peak" baseline keeps only the low half → ~1.7% below the 13-day mean, depths underestimated; after a gap the literal baseline collapses to the partial day. Detector: baseline frozen at the onset day, threshold −5% for ≥ 2 days (provisional). Whole scope: B0-gaps 4 candidates (the 4 reference FDs), B0-literal 5 (gap of 22/12/2025 as a −100% FD; Oct FD −100% instead of −12%). Catalogues saved 22/11 in `results/tables/candidates_B0_{literal,gaps}_ch8.csv`; NASA comparison (22/11, ±24 h): B0-gaps Impact 7/77 confirmed (0.09 vs 0.02 by chance, p 0.001), all 4 candidates near a prediction; B0-literal (5 candidates) also 7/77 — B1 on `gcr` 25/78 (0.32). Daily x_rel on all of Config 2 (583 days): days distorted by gaps 42 (literal) vs 0; |x_rel| > 30% on 43 vs 6 days; 1st–99th percentile −100…+822% (plus 7 infinite days after the gap of 23/12/2025 → 13/01/2026, where the literal baseline is 0) vs −7…+29% |
 | **B1** | Threshold on smoothed x_rel / z-score with min duration, multi-channel coherence, SEP mask | none | implemented (`detection.threshold_detector`); first run 11/11: ~50 candidates at −3%, 24 h smoothing. On 2025 the −3% threshold is crossed in 15% of the hours → calibrate it at a fixed false-alarm rate; the centred 24 h smoothing moves the onset up to ~12 h earlier → refine on hourly data. Multi-channel coherence with the PSA channels (§2.4). Runs on the PSA hourly table, 2025 only (`scripts/02_baseline_detection.py --channel … --sep-mask gcr|context|none`). With the old context flag it missed the two strongest FDs (56 of 72 and 90 of 96 hours removed). With `sep_gcr` (default): 17 candidates on `gcr`, including the January, February, June and October FDs (onsets marked `onset_in_sep_tail`, §2.5); 19 on ch8. NASA comparison (`scripts/05_nasa_comparison.py`, §6.4), Impact predictions at ±24 h: 37.5% confirmed on `gcr` and 31% on ch8, against ~10% by chance. **Rerun 22/11 on all of Config 2 (`gcr` = ch8 + e3–e7):** 23 candidates on `gcr` (onsets of the reference FDs 06/01 03 h, 26/02 07 h, 03/06 10 h, 23/10 17 h; the FD of 18/11/2025 is now found), 27 on ch8; SEP hours in scope: `sep_flag` 8.8%, `sep_gcr` 1.8%, `sep_tail` 3.0%. NASA comparison rerun 22/11: Impact 25/78 confirmed (0.32 vs 0.08), 18 of 23 candidates near a prediction (§6.4) |
 | **B2** | **Template matching / matched filter** with the FD profile, then Poisson fit | none (template from physics) | probably the strongest classical method: integrates the signal over days → sensitive to ~1–2% depths |
 | **M1** | Gradient boosting (HistGradientBoosting / LightGBM) or Random Forest on window features | synthetic | interpretable (feature importance) |
