@@ -58,6 +58,7 @@
   <span class="who" id="who"></span>
   <span class="muted" id="progress"></span>
   <button id="btnIntro">Instructions</button>
+  <button class="primary hidden" id="btnSubmit">Send answers</button>
   <button class="primary" id="btnDownload">Download answers (CSV)</button>
 </header>
 <main>
@@ -103,7 +104,11 @@
         <li>Move with <b>Next</b> / <b>Previous</b> (or <kbd>←</kbd> <kbd>→</kbd>). Your answers are kept in this browser;
           you can stop and come back later on the same computer. You can reopen these instructions at any time with the
           <b>Instructions</b> button at the top; press <b>Back to the quiz</b> to continue from the same panel.</li>
-        <li>At the end press <b>Download answers (CSV)</b> and send the file back to the student who sent you this page.</li>
+        <li class="if-submit hidden">At the end press <b>Send answers</b>: they reach us directly (your name, the background
+          questions and your labels are stored in a Google Sheet of the student team). If you change something later, press
+          <b>Send answers</b> again: the last version counts. If sending fails, press <b>Download answers (CSV)</b> and e-mail
+          the file to the student who sent you this page.</li>
+        <li class="if-nosubmit">At the end press <b>Download answers (CSV)</b> and send the file back to the student who sent you this page.</li>
       </ol>
       <p class="muted">About <span class="npanels"></span> panels, 20–40 minutes. The first panel is a <b>practice panel with
       simulated data</b> (one moderate FD), only to try the buttons; real FDs differ in depth and shape. Nothing from the practice panel is saved.
@@ -408,7 +413,7 @@ function updateHeader() {
 
 function esc(s) { return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
 function csvCell(v) { const s = v === null || v === undefined ? "" : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
-function download() {
+function answerRows() {
   const a = state.annotator, now = new Date().toISOString().slice(0, 16).replace("T", " ");
   const head = ["record_type", "quiz_version", "annotator", "background", "years_fd", "acknowledge", "panel_id",
     "label_start_h", "label_end_h_excl", "panel_status", "panel_comment", "event_no", "onset_h", "minimum_h",
@@ -427,6 +432,14 @@ function download() {
         ev.depth ?? "", ev.confidence, ev.tags.join(";"), ev.note || "", now]);
     });
   });
+  return {rows, missingConf};
+}
+function checkedMsg(missingConf) {
+  const n = DATA.panels.length, r = DATA.panels.filter((p, j) => reviewed(j + 1)).length;
+  return {n, r, text: `${r} of ${n} panels checked` + (missingConf ? `, ${missingConf} FD without confidence` : "")};
+}
+function download() {
+  const a = state.annotator, {rows, missingConf} = answerRows();
   const csv = rows.map(r => r.map(csvCell).join(",")).join("\n");
   const blob = new Blob(["\ufeff" + csv], {type: "text/csv;charset=utf-8"});
   const link = document.createElement("a");
@@ -437,6 +450,33 @@ function download() {
   if (!$("quiz").classList.contains("hidden"))
     setStatus(`CSV downloaded (${r} of ${n} panels checked` + (missingConf ? `, ${missingConf} FD without confidence` : "") +
       "). You can download again at any time.", r < n || missingConf > 0);
+}
+// Online collection (scripts/apps_script/label_quiz_collector.gs): same rows as the CSV, one POST per press.
+// text/plain avoids the CORS preflight, which pages opened from file:// cannot pass. The CSV stays the fallback.
+// Timeout 60 s: the first call after a pause wakes the script up (~40 s measured on 23/11).
+function submissionId() {
+  if (!state.sid) { state.sid = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10); save(); }
+  return state.sid;
+}
+async function submit() {
+  if (!state.annotator.name) { showIntro(); $("fName").focus(); return; }
+  if ($("quiz").classList.contains("hidden")) showQuiz();
+  const {rows, missingConf} = answerRows(), c = checkedMsg(missingConf), btn = $("btnSubmit");
+  btn.disabled = true; setStatus("Sending your answers… (the first time it can take up to a minute)");
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 60000);
+  try {
+    const res = await fetch(META.submit_url, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"},
+      signal: ctl.signal, body: JSON.stringify({token: META.submit_token || "", quiz_version: META.version,
+        submission_id: submissionId(), annotator: state.annotator.name, n_checked: c.r, n_panels: c.n, rows})});
+    const ans = await res.json();
+    if (!ans.ok) throw new Error(ans.error || "refused");
+    state.sent_utc = ans.received_utc || new Date().toISOString(); save();
+    setStatus(`Answers received, thank you! (${c.text}). If you change something, press Send answers again: the last version counts.`,
+              c.r < c.n || missingConf > 0);
+  } catch (e) {
+    setStatus(`Sending failed (${e.name === "AbortError" ? "no answer from the server" : e.message}): please press ` +
+              "Download answers (CSV) and e-mail the file to the student who sent you this page.", true);
+  } finally { clearTimeout(timer); btn.disabled = false; }
 }
 
 function started() { return !!(state.annotator && state.annotator.name); }
@@ -478,6 +518,12 @@ function init() {
   $("btnIntro").classList.add("hidden");
   if (started()) $("btnStart").textContent = "Continue";
   $("btnDownload").addEventListener("click", download);
+  const online = !!META.submit_url;
+  $("btnSubmit").classList.toggle("hidden", !online);
+  $("btnDownload").classList.toggle("primary", !online);
+  document.querySelectorAll(".if-submit").forEach(e => e.classList.toggle("hidden", !online));
+  document.querySelectorAll(".if-nosubmit").forEach(e => e.classList.toggle("hidden", online));
+  $("btnSubmit").addEventListener("click", submit);
   $("btnPrev").addEventListener("click", () => go(state.cur - 1));
   $("btnNext").addEventListener("click", () => go(state.cur + 1));
   $("btnMark").addEventListener("click", () => mode ? cancelMark() : startMark());

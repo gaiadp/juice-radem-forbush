@@ -9,7 +9,9 @@ The page shows the data in panels of `panel_days` + `tail_days` (FD onsets are m
 `step_days` before the tail, so every day of the period is labelled once): the GCR channels relative to the
 panel median, the SEP channels on a log scale and the data gaps. It shows no NASA prediction, no detector output, no SEP
 flag and no date (blind labelling, NOTES §6.3): panels in random order with random codes, x axis in days of the panel.
-Answers are kept in the browser and exported as one CSV per annotator ("Download answers").
+Answers are kept in the browser, sent to the online collector ("Send answers", if `collector_url` is set in
+config/local.yaml; scripts/apps_script/label_quiz_collector.gs) and/or exported as one CSV per annotator
+("Download answers"). export_token is never written in the page.
 """
 import sys
 from pathlib import Path
@@ -53,7 +55,8 @@ def main():
             "blind": True, "panel_days": qc["panel_days"],
             "step_days": qc["step_days"], "bin_h": example["bin_h"], "y_limits": qc["y_limits_pct"],
             "gcr_channels": qc["gcr_channels"], "sep_channels": qc["sep_channels"], "tail_days": qc["tail_days"],
-            "gcr_sum": cfg["psa"]["gcr_combined"], "err_scale": qc.get("err_scale", {})}
+            "gcr_sum": cfg["psa"]["gcr_combined"], "err_scale": qc.get("err_scale", {}),
+            "submit_url": qc.get("collector_url", ""), "submit_token": qc.get("submit_token", "")}
     out = REPO_ROOT / "results" / "label_quiz" / f"label_quiz_{qc['version']}.html"
     lq.render(panels, example, meta, out)
     key_out = out.with_name(f"label_quiz_{qc['version']}_key.csv")
@@ -62,6 +65,8 @@ def main():
           + (f"; left out (labelled part almost all gap): {', '.join(skipped)}" if skipped else ""))
     print(f"Saved {out} ({out.stat().st_size / 1e6:.1f} MB): open it in a browser")
     print(f"Saved {key_out}: panel code -> dates, needed to merge the answers. Do NOT send it with the quiz.")
+    print("Answers: sent online to the collector" if meta["submit_url"] else
+          "No label_quiz.collector_url in config/local.yaml: offline page, answers only as CSV")
 
 
 if __name__ == "__main__":

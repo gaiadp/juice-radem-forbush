@@ -91,3 +91,16 @@ function sheet_(ss, name, header) {
 function safe_(v, n) { return String(v ?? "").replace(/[^A-Za-z0-9 ._@-]+/g, "_").slice(0, n); }
 function csvCell_(v) { const s = String(v ?? ""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+/** Run by hand from the editor (Run > deleteTestRows): deletes the rows of annotator "TEST" in all answers_* sheets
+ *  and in "submissions", and the sheet answers_test. Use it after testing a new quiz version. */
+function deleteTestRows() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const t = ss.getSheetByName("answers_test");
+  if (t) ss.deleteSheet(t);
+  ss.getSheets().filter(sh => sh.getName().startsWith("answers_") || sh.getName() === "submissions").forEach(sh => {
+    const v = sh.getDataRange().getValues(), col = v[0].indexOf("annotator");
+    if (col < 0) return;
+    for (let i = v.length - 1; i >= 1; i--) if (String(v[i][col]).trim().toUpperCase() === "TEST") sh.deleteRow(i + 1);
+  });
+}

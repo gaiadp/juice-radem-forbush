@@ -79,3 +79,10 @@ def test_blind_panels_hide_dates_and_keep_a_key():
         assert p["id"] == row.id and row.label_t0 == panels[row.chronological_no - 1]["label_t0"]
     again, key2 = lq.blind_panels(panels, seed=1)
     assert list(key2["id"]) == list(key["id"])  # reproducible
+
+
+def test_render_passes_the_collector_to_the_page(tmp_path):
+    p = _panel(lq.simulated_hourly(seed=2, days=31))
+    meta = {"version": "test", "submit_url": "https://example.org/exec", "submit_token": "t"}
+    html = lq.render([dict(p, id="P01")], dict(p, id="EXAMPLE"), meta, tmp_path / "q.html").read_text(encoding="utf-8")
+    assert '"submit_url":"https://example.org/exec"' in html and 'id="btnSubmit"' in html

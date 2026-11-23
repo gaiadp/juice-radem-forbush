@@ -7,3 +7,9 @@ paths:
   nasa_dir: ../Materiale/Dati/NASA_predictions
   tutors_matching_xlsx: ../Materiale/Materiale_tutor/html_matching_adel/matching_date_collection_html_links_correctedv3.xlsx
   tutors_catalogue_xlsx: ../Materiale/Materiale_tutor/possible forbush_noJuno.xlsx
+
+# Online collection of the quiz answers (NOTES §6.3): values from the Apps Script project "RADEM quiz collector"
+# label_quiz:
+#   collector_url: https://script.google.com/macros/s/XXXX/exec
+#   submit_token: ...
+#   export_token: ...
