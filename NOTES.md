@@ -670,10 +670,18 @@ NASA predictions ─────────────────────
    - **Dataset builder (spec 24/11, PLAN phase 2; not built yet: the study of 22/11 only compared injectors
      and saved one summary row per event, `results/tables/injector_study_*.csv`, no series).** Training data
      for B2 thresholds, M1 and M2, generated with the V5 injector (config defaults):
+     - **Real events to keep out of the hosts: read from catalogue files listed in the config** (onset + depth
+       columns, any detector), not hard-wired to B1. v1 (24/11): reference FDs + B1 on `gcr`
+       (`results/tables/candidates_B1_gcr.csv`); once B2 exists: union B1 ∪ B2 with B2 at a low threshold
+       (excluding too much only costs host days, keeping a real FD among the negatives teaches the model that
+       an FD is negative) → regenerate (minutes), note in the LOGBOOK which version trained which model.
+       Null windows are never filtered by these catalogues (fair false-alarm rate for every detector).
      - **Hosts and split first:** host windows as in config `synthetic.hosts` (any background, ±14 d from the
        reference FDs and the B1 candidates deeper than 5 %); hosts cut in **month blocks** assigned to
        train / val / test (~60 / 20 / 20, fixed seed) **before** injecting; a window never crosses two blocks
        (margin of a few days); every injection stays inside its block.
+     - **Mix of window types (decided 24/11): 50 % FD, 25 % SEP-only, 25 % plain** (no injection); null
+       windows extra, only in the val / test blocks.
      - **Samples:** (1) FD windows (`inject_v2` with FD, SEP before with p 0.5, second FD p 0.15, then
        `rederive`); (2) SEP-only windows (SEP injected, no FD); (3) plain windows (host only, no injection,
        ±7 d from every B1 candidate); (4) **null windows** of the val and test blocks (no injection, the whole
@@ -848,6 +856,15 @@ All levels are relative to the **pre-anchor level** (median of [−72 h, 0), mas
 - **Drop:** mean rate in the 6 / 12 / 24 / 48 / 96 h after the anchor relative to the pre-anchor level, in %
   and in units of its Poisson σ; time to the minimum (24 h smoothed); recovery slope after the minimum;
   scatter and slope of the pre-window (slow variations).
+- **Fall / recovery asymmetry (added 24/11):** fall time = hours from the anchor to 80 % of the depth (more
+  robust than the time to the minimum with two steps or a plateau); recovery half-time = hours from the
+  minimum until half of the depth is recovered (same measure as `det_obs_rec_h` of the injector study);
+  **ratio fall / recovery half-time** as an explicit feature (an FD has a fast fall and a slow recovery,
+  ratio ≪ 1; the SEP decay has no recovery, a slow symmetric dip has a ratio ~1, an instrumental step has
+  no recovery). Gradient boosting splits one feature at a time, so it cannot build a ratio well from the
+  two durations. If the recovery does not reach half the depth inside the window (144 h after the anchor,
+  τ up to 12 d), recovery half-time and ratio = NaN plus a flag "recovery not reached" (informative by
+  itself; NaN handled natively). M2 sees the whole shape and does not need it.
 - **Coherence:** the same drops for ch8 and the electron part separately, and their difference in σ
   (an instrumental step affects one head only, e.g. e2 in Nov 2025).
 - **SEP context:** max of log(ch1 / its level) and of log(hi2 / its level) in [−96 h, +24 h]; hours from the
