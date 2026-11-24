@@ -16,6 +16,16 @@ Template (copy it):
 
 ---
 
+## 2026-11-24 — Gaia — schedule change and re-evaluation of the models
+**Done:** next call moved to **Fri 4 Dec** (no call on Mon 30 Nov). Models moved forward: they are trained and tuned on synthetic data only, so they start now without waiting for the quiz (gold set = test only). Re-evaluated B2 / M1 / M2 against what we found so far → NOTES §1.2b (schedule), §7 rewritten (table rows B2, M1, M2, *opt.*; re-evaluation; §7.1, §7.2; new §7.4 operating point), §8 final table; PLAN phases 2–4 rebuilt (phase 5 merged into 4).
+**Results:**
+- Check on the hourly table (scope 01/12/2024 → 06/07/2026): 10.3 % of the hours are NaN or `sep_gcr`; 32 % of the 9-day windows (72 h + 144 h) contain at least one; `features.make_windows` (drops any window with a NaN) would lose 8 of the 23 B1 candidates on `gcr`, including the three deepest (−17 %, −14 %, −10 %).
+- Decisions (NOTES §7): B2 = Poisson likelihood-ratio matched-filter bank with a **local background** on ch8 + electron part (local scatter 0.7 %/day vs 2.0 % of x_rel), also the main feature of M1; M1 = HistGradientBoosting on revised features (local level, B2 scores, ch8 vs electron coherence, SEP context, NaN allowed); M2 = fully convolutional 1D CNN with per-hour onset output and mask channels, go / no-go Tue 8 Dec; window 72 h + 144 h, labels ±6 h positive / 6–24 h ignore; no CIR negatives (slow class stays positive, real slow dips without SEP tagged "possible CIR"); all detectors compared at the same false-alarm rate set on null windows of the validation blocks (§7.4). Dropped: Isolation Forest, autoencoder, matrix profile; rigidity slope, distance from the Sun and configuration id as features.
+- Synthetic training set: not built yet (the study of 22/11 saved only one summary row per event). Spec of the dataset builder added to NOTES §6.3; PLAN item points to it.
+**Problems / doubts:** date of the call after 4 Dec unknown; operating point (0.5 vs 1 false alarm per month) to fix with the first B2 results.
+**Next:** dataset builder (target Fri 27 Nov) → B2 (Sun 29 Nov) → M1 (Wed 2 Dec) + realism check, as in PLAN phase 2.
+**AI usage:** Claude: re-evaluation of the model choices against NOTES/LOGBOOK, NaN/mask check on the hourly table, NOTES §7 / PLAN / LOGBOOK updates.
+
 ## 2026-11-23 — Gaia — quiz v1.3 regenerated
 **Done:** `scripts/06_label_quiz.py` after Claudia's commit b5c5904 (v1.3: 7-day tail on the right): `results/label_quiz/label_quiz_v1.3.html` (28 panels, with *Send answers* to the collector) + `label_quiz_v1.3_key.csv` (differs from v1.2: longer tail).
 **Next:** test submission named TEST, `deleteTestRows`, send v1.3 to the tutors; answers of v1.2 (if any) stay in sheet `answers_v1.2` with key v1.2.

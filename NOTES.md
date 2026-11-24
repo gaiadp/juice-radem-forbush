@@ -60,6 +60,10 @@ Contents
 | Slow, possibly recurrent decreases (CIR-like) | Not studied: they are not caused by CMEs, so they are out of scope (decision 23/11). |
 | Other open questions | Not asked, not blocking. Working rules: tutors' table and catalogue = test set only; masks as in §2.3. |
 
+**Schedule change (24/11):** no call on Mon 30 Nov; **next call Fri 4 Dec 2026**. The models (B2, M1, M2)
+start now: they are trained and tuned on synthetic data only, so they do not wait for the quiz answers; the gold
+set is only their test set. Model choices re-evaluated the same day (§7).
+
 ### 1.3 Open questions (ask by email or at the next call)
 *Status 23/11: only the quiz was asked on the call (§1.2b). The items below are not blocking: reopen one only if it becomes blocking.*
 - [x] **Heavy-ion and other GCR channels.** The PSA raw science files (`sc`) contain all
@@ -663,6 +667,32 @@ NASA predictions ─────────────────────
      from synthetic ones — AUC ≈ 0.5 means no visible difference (only 23 real candidates: coarse test);
      (2) once the gold set exists, B1 recall vs depth on the real FDs compared with the V5 curve (bootstrap
      CIs, ±15 points with ~25 events): a check only, the injector is never tuned on the gold set.
+   - **Dataset builder (spec 24/11, PLAN phase 2; not built yet: the study of 22/11 only compared injectors
+     and saved one summary row per event, `results/tables/injector_study_*.csv`, no series).** Training data
+     for B2 thresholds, M1 and M2, generated with the V5 injector (config defaults):
+     - **Hosts and split first:** host windows as in config `synthetic.hosts` (any background, ±14 d from the
+       reference FDs and the B1 candidates deeper than 5 %); hosts cut in **month blocks** assigned to
+       train / val / test (~60 / 20 / 20, fixed seed) **before** injecting; a window never crosses two blocks
+       (margin of a few days); every injection stays inside its block.
+     - **Samples:** (1) FD windows (`inject_v2` with FD, SEP before with p 0.5, second FD p 0.15, then
+       `rederive`); (2) SEP-only windows (SEP injected, no FD); (3) plain windows (host only, no injection,
+       ±7 d from every B1 candidate); (4) **null windows** of the val and test blocks (no injection, the whole
+       block scanned) for the false-alarm rate (§7.4). Several injections per host with different onsets and
+       seeds (hosts are reused: record the host id).
+     - **Content of each window:** hourly ch8, electron part of `gcr`, `gcr`, ch1, ch2, hi2 counts and
+       expected counts, recomputed baselines / x_rel / z, the three SEP flags and the validity masks (NaN
+       kept, never dropped, §7.1); window long enough for the 14-day baseline before and the 144 h after.
+     - **Labels per event:** true onset, bottom time, depth (ch8, gcr), shape parameters (fall, τ, two
+       steps, plateau, slow class, pre-decrease), SEP injected (lead, amplitudes), second FD, host id, block,
+       seed. Anchor labels derived from them: positive ±6 h, ignore 6–24 h, ignore if depth < 2 %, negative
+       otherwise (§7.1).
+     - **Output:** Parquet in `data/processed/synthetic_v1/` (one file per block and sample type + an event
+       table + the config used), regenerable from the seed; not committed. Size to fix with the first run
+       (order: a few thousand FD windows for train, ~1,000 for val and test each, same number of SEP-only and
+       plain windows).
+     - **Checks:** label leakage between blocks (no host day in two blocks); depth / shape / SEP
+       distributions of the saved events equal to the V5 study; B1 recall vs depth on the val block matches
+       the V5 curve (73 % above 5 %).
 3. **Real expert labels = test set only.** Build a small "gold set":
    - tutors' **Yes** + **Maybe** we confirm + catalogue **high/medium**;
    - plus ~10–20 obvious events we label ourselves with a **protocol**: each of us labels the same
@@ -751,34 +781,100 @@ Ladder from simple to complex; each step must be compared to the previous one wi
 |---|---|---|---|
 | **B0** | The tutors' method applied to our data: daily sums of ch8, baseline (Adel's "previous 14 days, no peak" = mean of the days below their mean over D−13…D−1; reconstructed, not confirmed by him), % deviation, threshold. Two versions: **B0-literal** (as Adel: missing minutes count as 0) and **B0-gaps** (missing minutes = NaN, rate = counts / valid minutes) → shows how much of the gain comes only from handling gaps | none | the "standard baseline" to beat; it does not need to match Adel's numbers before July 2024 (§4). Implemented 21/11 (`src/radem_fd/baseline_b0.py`, config `b0`; check in `notebooks/02_reproduce_tutor_plots.ipynb`). The "no peak" baseline keeps only the low half → ~1.7% below the 13-day mean, depths underestimated; after a gap the literal baseline collapses to the partial day. Detector: baseline frozen at the onset day, threshold −5% for ≥ 2 days (provisional). Whole scope: B0-gaps 4 candidates (the 4 reference FDs), B0-literal 5 (gap of 22/12/2025 as a −100% FD; Oct FD −100% instead of −12%). Catalogues saved 22/11 in `results/tables/candidates_B0_{literal,gaps}_ch8.csv`; NASA comparison (22/11, ±24 h): B0-gaps Impact 7/77 confirmed (0.09 vs 0.02 by chance, p 0.001), all 4 candidates near a prediction; B0-literal (5 candidates) also 7/77 — B1 on `gcr` 25/78 (0.32). Daily x_rel on all of Config 2 (583 days): days distorted by gaps 42 (literal) vs 0; |x_rel| > 30% on 43 vs 6 days; 1st–99th percentile −100…+822% (plus 7 infinite days after the gap of 23/12/2025 → 13/01/2026, where the literal baseline is 0) vs −7…+29% |
 | **B1** | Threshold on smoothed x_rel / z-score with min duration, multi-channel coherence, SEP mask | none | implemented (`detection.threshold_detector`); first run 11/11: ~50 candidates at −3%, 24 h smoothing. On 2025 the −3% threshold is crossed in 15% of the hours → calibrate it at a fixed false-alarm rate; the centred 24 h smoothing moves the onset up to ~12 h earlier → refine on hourly data. Multi-channel coherence with the PSA channels (§2.4). Runs on the PSA hourly table, 2025 only (`scripts/02_baseline_detection.py --channel … --sep-mask gcr|context|none`). With the old context flag it missed the two strongest FDs (56 of 72 and 90 of 96 hours removed). With `sep_gcr` (default): 17 candidates on `gcr`, including the January, February, June and October FDs (onsets marked `onset_in_sep_tail`, §2.5); 19 on ch8. NASA comparison (`scripts/05_nasa_comparison.py`, §6.4), Impact predictions at ±24 h: 37.5% confirmed on `gcr` and 31% on ch8, against ~10% by chance. **Rerun 22/11 on all of Config 2 (`gcr` = ch8 + e3–e7):** 23 candidates on `gcr` (onsets of the reference FDs 06/01 03 h, 26/02 07 h, 03/06 10 h, 23/10 17 h; the FD of 18/11/2025 is now found), 27 on ch8; SEP hours in scope: `sep_flag` 8.8%, `sep_gcr` 1.8%, `sep_tail` 3.0%. NASA comparison rerun 22/11: Impact 25/78 confirmed (0.32 vs 0.08), 18 of 23 candidates near a prediction (§6.4) |
-| **B2** | **Template matching / matched filter** with the FD profile, then Poisson fit | none (template from physics) | probably the strongest classical method: integrates the signal over days → sensitive to ~1–2% depths |
-| **M1** | Gradient boosting (HistGradientBoosting / LightGBM) or Random Forest on window features | synthetic | interpretable (feature importance) |
-| **M2** | 1D CNN on multi-channel windows (Anscombe/z-score input), output P(onset in window) (+ onset regression) | synthetic | needs many labels → synthetic makes it possible |
-| *opt.* | change-point (ruptures PELT), Isolation Forest, autoencoder, matrix profile (stumpy) | none | only if time, as extra comparisons |
+| **B2** | **Matched-filter bank / Poisson likelihood-ratio test with a local background** (revised 24/11). For every candidate onset hour t0: background level from the hours [t0 − 72 h, t0) (masked hours left out; optional linear slope); template bank (fall 6 / 24 / 72 h × recovery τ 2 / 5 / 10 d, one step); amplitude fitted by weighted least squares on the hourly counts of ch8 and of the electron part of `gcr` (Gaussian approximation of Poisson, ~3,000 counts/h on `gcr`); score = max over the bank of the likelihood-ratio statistic (≈ amplitude / σ). Masked hours (gap, `sep_gcr`) get weight 0, never 0 counts. Candidates = peaks of the score series (non-maximum suppression 48 h) above the threshold of §7.4; onset = t0 of the peak, then the Poisson fit of §6.4 | none (template from physics) | the strongest classical competitor and the main input feature of M1. With the local background it is limited by the local scatter (0.7 % per day on `gcr`, 3σ ≈ 2 %) instead of the 2.0 % of x_rel (§3). Replaces the sketch `detection.template_matching` (cross-correlation of x_rel with NaN → 0) |
+| **M1** | Gradient boosting (`HistGradientBoostingClassifier`) on window features (§7.2), scored at every hour → score series → peak picking (§7.1) | synthetic (dataset builder, §6.3) | NaN handled natively, so no window is dropped (§7.1); interpretable (permutation importance); cheap ablations: B2 score alone (logistic regression) and M1 without the SEP features |
+| **M2** | Fully convolutional 1D CNN (dilated convolutions or a small U-Net, non-causal, receptive field ≥ 7 days) on multichannel hourly crops with mask channels; output = per-hour score "onset at this hour" (revised 24/11; replaces "P(onset in window) + onset regression") | synthetic | one pass gives the score series, and the peak is the onset (secondary goal). **Go / no-go Tue 8 Dec:** kept only if it beats M1 on the synthetic validation blocks at the same false-alarm rate (§7.4); otherwise it is reported as a negative result |
+| *opt.* | change-point (ruptures PELT) | none | only if time. Dropped 24/11: Isolation Forest, autoencoder, matrix profile (not aimed at the FD shape; nothing to gain over B2 at this noise level) |
 
-**Recommended main approach:** B2 + M1/M2 trained on synthetic injections, evaluated on the real
-gold set and on NASA matching; B0/B1 as baselines. With ch8 only the gain of M1/M2 over B2
-is not guaranteed: B2 vs M1/M2 is the key comparison of the report. The largest expected gain in
-sensitivity comes from combining the PSA GCR channels (§2.4), whatever the model.
+**Recommended main approach (revised 24/11):** B2 + M1 (+ M2 if it passes the go / no-go), trained on
+synthetic injections (injector V5, §6.3), all compared at the same false-alarm rate (§7.4), evaluated on
+the synthetic test blocks, on the real gold set and on the NASA matching; B0 / B1 as baselines. B2 vs
+M1/M2 is the key comparison of the report: for a known shape in Poisson noise a matched filter is close to
+optimal, so the gain of the ML models must come from what B2 does not model: onsets in SEP tails (every
+strong real FD follows an SEP; B1 recall on V5 0.70 with an SEP before vs 0.76 without), variable shapes
+(two steps, slow main phase 0.58, plateau) and partly masked windows → report recall split by these
+classes. **The models are trained before the gold set exists** (decision 24/11): training, tuning and
+thresholds use synthetic data only; the gold set is only a test set (§6.3).
 
-### 7.1 Sliding windows
-- Hourly series; window = 3 days before + 4 days after the anchor (~168 points); stride 1–3 h.
-- Label (synthetic): positive if the true onset is within ±6 h of the anchor. Hourly noise is ~5%, so the onset of small FDs cannot be resolved to ±6 h: report the onset error as a function of depth (§8).
-- Inference on the whole series → score time series → peak picking with non-maximum suppression (min distance ~2 days) → candidate list.
+**Re-evaluation of the models (24/11) — what changed and why**
+- **Input relative to the local level, not x_rel.** x_rel (causal 14-day baseline) carries the slow GCR
+  variability: 2.0 % per day on `gcr` vs 0.7 % relative to the neighbouring days (§3). B2, the M1 features
+  and the M2 input are taken relative to the level just before the anchor (or the crop median); x_rel is
+  only an extra feature.
+- **Never drop windows with missing hours.** In the scope 10.3 % of the hours are NaN or `sep_gcr`, and
+  32 % of the 9-day windows (72 h + 144 h) contain at least one of them; `features.make_windows` (drops every
+  window with a NaN) would lose 8 of the 23 B1 candidates on `gcr`, including the three deepest (−17 %,
+  −14 %, −10 %), i.e. exactly the SEP-adjacent FDs (check 24/11 on the hourly table). → masks as input
+  channels (M2), NaN features (M1), weight 0 (B2).
+- **Window 72 h before + 144 h after the anchor** (was + 96 h): the slow class of the injector has main
+  phases up to 120 h.
+- **Labels with an ignore band:** positive if the true onset is within ±6 h of the anchor, *ignore* from 6
+  to 24 h (windows almost identical to a positive: otherwise label noise), negative beyond; events with
+  depth < 2 % = ignore (§6.3). M2: Gaussian target around the onset (σ 6 h), same ignore rule.
+- **No CIR-like hard negatives** (out of scope, decision 23/11). The slow class stays positive (slow ejecta
+  passage, e.g. June 2025); real detections without an SEP and with a slow main phase are tagged
+  "possible CIR" in the error analysis and in the catalogue (limitation in the report).
+- **Features dropped:** rigidity slope (little leverage between the GCR channels, §2.4), distance from the
+  Sun (slow, useless for a local detection), configuration id (one configuration in the scope), CIR-specific
+  features.
+- **M2 as a per-hour (fully convolutional) network** instead of a window classifier + onset regression:
+  same training data, one pass over the series, onset = peak, and the masks enter as channels.
+- **Kept:** gradient boosting for M1 (tabular features, native NaN, fast, interpretable); the 1D CNN family
+  for M2 (nothing else is needed: synthetic labels are unlimited, the limit is the variety of the host
+  backgrounds, handled by the month-block split).
+
+### 7.1 Sliding windows (revised 24/11)
+- Hourly series; one anchor per hour at inference (score series); in training, anchors sampled around
+  the injected onsets (positives and the ignore band) and on negative windows (plain hosts, SEP-only, §6.3).
+- Window = 72 h before + 144 h after the anchor (~216 points). Labels: see the re-evaluation above.
+  Hourly noise is ~2 % on `gcr` (~5 % on ch8), so the onset of small FDs cannot be resolved to ±6 h:
+  report the onset error as a function of depth (§8).
+- Inference on the whole series → score time series → peak picking with non-maximum suppression (min
+  distance 48 h) → candidate list; onset = peak hour, then the Poisson fit (§6.4).
 - Offline analysis: using the "future" (the recovery after the onset) is allowed and helpful.
-- Channels: the combined GCR channel (ch8 + ELECTRONS 3–7, §2.4) and/or ch8, ch1–2 (SEP), HEAVY_IONS bin 2 (SEP feature only); plus masks (gap, SEP flag, housekeeping quality, configuration).
+- Channels: **ch8 and the electron part of `gcr` (gcr − ch8) separately** (two nearly independent GCR
+  measurements, thinned separately by the injector → coherence) and their sum `gcr`; ch1 and hi2 (log, SEP
+  features only); masks (valid hour, `sep_gcr`, `sep_tail`).
+- M2 crops: 14 days; input log(rate / crop median) for the GCR channels, log(1 + rate / median) for ch1 and
+  hi2, plus the mask channels; missing hours = 0 with mask 0; at inference overlapping crops (stride 7 d),
+  scores averaged.
+- Split: hosts cut in month blocks before injecting (train / val / test, §6.3), fixed seeds; validation
+  blocks for hyper-parameters and thresholds, test blocks only for the final table.
 
-### 7.2 Window features (M1)
-Depth of the main drop; fall slope; time to minimum; recovery slope / fitted τ; template-fit
-amplitude and χ²/likelihood ratio vs "no FD"; pre-window std; z-score of the drop; ratios between
-channels and cross-channel correlation; SEP flag & timing of the low-energy increase relative to
-the drop (CME: hours; CIR: days, < 20 MeV); max energy channel reached by the increase; distance
-from the Sun; configuration id. Library for automatic features: `tsfresh` (optional).
+### 7.2 Window features (M1, revised 24/11)
+All levels are relative to the **pre-anchor level** (median of [−72 h, 0), masked hours left out).
+- **Template (B2):** B2 score at the anchor and its max within ±12 h; fitted amplitude for ch8 and for the
+  electron part and their ratio; best template of the bank (fall, τ).
+- **Drop:** mean rate in the 6 / 12 / 24 / 48 / 96 h after the anchor relative to the pre-anchor level, in %
+  and in units of its Poisson σ; time to the minimum (24 h smoothed); recovery slope after the minimum;
+  scatter and slope of the pre-window (slow variations).
+- **Coherence:** the same drops for ch8 and the electron part separately, and their difference in σ
+  (an instrumental step affects one head only, e.g. e2 in Nov 2025).
+- **SEP context:** max of log(ch1 / its level) and of log(hi2 / its level) in [−96 h, +24 h]; hours from the
+  first `sep_flag` hour to the anchor; fraction of `sep_gcr` and `sep_tail` hours before and after the
+  anchor (an SEP before the drop is a CME signature, Cane 2000; SEP-only windows are negatives, §6.3).
+- **Data quality:** fraction of valid hours before / after the anchor; x_rel of `gcr` at the anchor (causal
+  baseline) as a secondary feature.
+- `tsfresh` not used.
 
 ### 7.3 Practical tips
 - Fix seeds; log every experiment (config + metrics) in `results/tables/` and in the LOGBOOK.
 - Class imbalance: `class_weight="balanced"`, evaluate with PR-AUC not accuracy.
 - Look at the errors: plot the top false positives and false negatives on real data each week.
+- Host reuse (272 host days reused many times): month-block split first; for M2, optional augmentation by
+  re-thinning a host with Binomial(C, p), p ∈ [0.7, 1] (new noise realisation of the same background, still
+  exactly Poisson). Check over-fitting to the hosts with the gap between train and validation blocks.
+
+### 7.4 Operating point and fair comparison (24/11)
+- B1, B2, M1, M2 (and B0 where possible) are compared **at the same false-alarm rate**: threshold set on
+  the null windows (real hosts, no injection) of the validation blocks, at 0.5 and 1 false alarm per month
+  (B1 today gives 23 candidates in ~19 months ≈ 1.2 per month, most of them real FDs). Then recall vs depth
+  on the test blocks at that threshold, with bootstrap CIs. Null windows can contain unlabelled real FDs →
+  the false-alarm rate is an upper bound, with the same bias for every detector.
+- Second view on the real series: the same number of candidates for every detector (e.g. the 23 of B1) →
+  overlap of the catalogues, gold-set recall, NASA confirmed fraction against its null rate (§6.4).
+- Hyper-parameters and thresholds are chosen only on the synthetic validation blocks; the gold set and
+  the NASA predictions are never used for tuning.
 
 ---
 
@@ -792,7 +888,7 @@ from the Sun; configuration id. Library for automatic features: `tsfresh` (optio
 - **NASA:** confirmed fraction by impact type and Δ; lag distribution (bias, MAE, std, compared with the literature 13 h / 15–20 h).
   The confirmed fraction is **a result, not a quality metric of our detector**: there is no ground truth, and a detector with more false alarms confirms more predictions by chance. Always compare it with the null rate from random windows without predictions (§6.4).
 - Small numbers → **bootstrap confidence intervals** everywhere (e.g. recall 80% on ~30 gold events → 95% CI ≈ ±14 points: do not over-interpret small differences).
-- Final table of the report: B0, B1, B2, M1, M2 × (synthetic recall@depth, gold recall/precision, NASA confirmed fraction, timing MAE).
+- Final table of the report: B0, B1, B2, M1, M2 × (synthetic recall@depth, gold recall/precision, NASA confirmed fraction, timing MAE), all at the same false-alarm rate (§7.4).
 
 ---
 

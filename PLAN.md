@@ -3,7 +3,7 @@
 Simple index: *what* is due at each call. *How* → [`NOTES.md`](NOTES.md) (§ in brackets).
 Tick `[x]` when done and write the details in [`LOGBOOK.md`](LOGBOOK.md).
 
-**Key dates:** lab registration form 12 Nov · team of 3 by 18 Nov · calls every Monday from 23 Nov ·
+**Key dates:** lab registration form 12 Nov · team of 3 by 18 Nov · calls 9 and 23 Nov, **next call Fri 4 Dec** (change of 24/11: no call on Mon 30 Nov; later dates fixed at each call) · models from 24 Nov (synthetic data, no need to wait for the quiz) · freeze Thu 10 Dec ·
 **final submission Thu 17 Dec 2026, 16:00** (report PDF + link to the final GitHub commit).
 
 **Scope:** all of Config 2 covered by the PSA data, from 01/12/2024 to 06/07/2026, the last day with only
@@ -31,47 +31,49 @@ Suggested split (3 parallel tracks, rotate if needed):
 - [x] Questions for the call (§1.3): collected in `TUTOR_QUESTIONS.md` (channel choice ch8 + e3–e7 and the e2 step, e8/cu4/cu5 anomaly, configuration ids, SEP response of hi2, label quiz)
 - [x] Call 23 Nov done: slides shown; only the quiz questions were asked, the others are dropped; slow, possibly recurrent decreases (CIR-like) are not studied, as they are not caused by CMEs (TUTOR_QUESTIONS.md, NOTES §1.2b)
 
-### Phase 2 · 23 Nov → call Mon 30 Nov — baselines and evaluation framework
-- [ ] B — Gold set: quiz v1 built (`scripts/06_label_quiz.py`, branch `claudia/label-quiz`, tutors accepted on 23 Nov to do it; regenerated on the new scope on 21/11, 28 panels); still open: independent labelling by the 3 students + tutors, consensus, blind (RADEM data only, before running models; compare with Adel afterwards) (§6.3)
-- [ ] B — Gold set: quiz v1 built (`scripts/06_label_quiz.py`, branch `claudia/label-quiz`, tutor review 23 Nov; regenerated on the new scope on 21/11, 28 panels); still open: independent labelling by the 3 students + tutors, consensus, blind (RADEM data only, before running models; compare with Adel afterwards) (§6.3); automatic collection of the answers prepared 23/11 (Apps Script + Google Sheet, CSV as fallback), applied 23/11 on top of Claudia's changes, active when the quiz is regenerated with `collector_url` in config/local.yaml
-- [ ] B — Evaluation code: event metrics; NASA matching many-to-one on groups, with `undeterminable` status and null rate from random times; superposed epoch analysis with medians and SEPs masked (§6.4, §8). Matching, `undeterminable` and null rate done (`scripts/05_nasa_comparison.py`); superposed epoch analysis to do
+### Phase 2 · 23 Nov → call **Fri 4 Dec** — baselines, synthetic dataset, first models
+*(change of 24/11: no call on Mon 30 Nov. The models start now: they are trained and tuned on synthetic data
+only, so they do not wait for the quiz; the gold set is only their test. Model choices re-evaluated 24/11,
+NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 → checks.)*
 - [x] A — Add the combined channel (`psa.gcr_combined`) to `scripts/01_preprocess_psa.py` as channel `gcr`: summed counts, baseline, x_rel, z (§5 step 11); per-channel masks for the stuck counters e8/cu4/cu5 (§2.3, §5 step 3); `preprocessing.aggregate` for 6 h / 1 day (§5 step 5)
 - [x] A — Port `scripts/02_baseline_detection.py` to the PSA hourly table (`--channel`, 2025 only); it misses the Jan and Oct FDs because of the broad SEP flag (NOTES §2.5, §7)
 - [x] A — Redefine the SEP flag as contamination of the GCR channels: three levels `sep_flag` (context) / `sep_gcr` / `sep_tail` (NOTES §2.5); B1 now finds the Jan, Feb, Jun and Oct FDs on `gcr`
 - [x] A — Extend the pipeline to all of Config 2 (Claudia, 21/11): `CONFIGURATION_ID` check in `scripts/00_psa_to_interim.py` (Config 2 until 07/07/2026 17:39), NASA 2024 list −1 h fix, config `period`, baseline restart after the long gap accepted, masks for the electron-head anomalies of Mar–Apr 2026; rerun 00 → 01 → 02 → 05 and the quiz (§1.4)
-- [ ] A — Baselines B0 (literal + gaps handled) and B1 (threshold at a fixed false-alarm rate); multi-channel coherence with the PSA channels (§7). B0 done 21/11 (`src/radem_fd/baseline_b0.py`, config `b0`); its threshold (−5%, provisional) to calibrate at the same false-alarm rate as B1; B0 catalogues saved 22/11 (`results/tables/candidates_B0_{gaps,literal}_ch8.csv`): NASA comparison done 22/11 (Impact 7/77 for both B0 versions, B1 25/78)
-- [ ] C — Template matching + Poisson fit B2, onset refinement (§6.4, §7)
-- [ ] C — Synthetic dataset v1 + hard negatives (time-block splits, ±14 d buffer around gold-set events), detection-limit curve for B1/B2 (§6.3); dataset builder on top of `synthetic.inject_v2` + `rederive`: month-block split of the hosts before injecting, negatives = plain windows + SEP-only (±7 d from every B1 candidate), events < 2 % depth labelled "ignore"
-- [ ] For the call: first baseline results vs gold set and NASA
+- [ ] B — Gold set: quiz v1 built (`scripts/06_label_quiz.py`, now v1.3, 28 panels; tutors accepted on 23 Nov); automatic collection of the answers (Apps Script + Google Sheet, CSV as fallback). Still open: independent labelling by the 3 students + tutors, consensus, blind (RADEM data only; compare with Adel afterwards) (§6.3). Target: answers collected by Fri 4 Dec, consensus right after the call
+- [ ] B — Evaluation code: event metrics; NASA matching many-to-one on groups, with `undeterminable` status and null rate from random times; superposed epoch analysis with medians and SEPs masked (§6.4, §8). Matching, `undeterminable` and null rate done (`scripts/05_nasa_comparison.py`); still to do: superposed epoch analysis, and recall vs depth / false alarms per month at a common false-alarm rate on the synthetic blocks (§7.4)
+- [ ] A — Baselines B0 (literal + gaps handled) and B1 (threshold at a fixed false-alarm rate); multi-channel coherence with the PSA channels (§7). B0 done 21/11 (`src/radem_fd/baseline_b0.py`, config `b0`); B0 catalogues and NASA comparison done 22/11 (Impact 7/77 for both B0 versions, B1 25/78). Still open: B0 and B1 thresholds at the common false-alarm rate (§7.4), on the null windows of the dataset builder
+- [ ] C — **Dataset builder (first, target Fri 27 Nov; spec NOTES §6.3 "Dataset builder"; not built yet: the injector study of 22/11 saved no series)** on top of `synthetic.inject_v2` + `rederive`: month-block split of the hosts before injecting (train/val/test ~60/20/20), negatives = plain windows + SEP-only (±7 d from every B1 candidate), events < 2 % depth labelled "ignore"; windows 72 h + 144 h, labels ±6 h positive / 6–24 h ignore, masks kept, **no window dropped for NaN** (rewrite `features.make_windows`); null windows (no injection) of the val blocks for the false-alarm rate (§6.3, §7.1, §7.4)
+- [ ] A/C — **B2 (target Sun 29 Nov):** Poisson likelihood-ratio matched-filter bank with a local background on ch8 + electron part, masked hours weight 0, score series + peak picking; replaces `detection.template_matching` (§7 B2). Detection-limit curves B1 vs B2 at the same false-alarm rate (§6.3, §7.4)
+- [ ] C — **M1 (target Wed 2 Dec):** features of §7.2 (rewrite `features.window_features`: multichannel, local level, B2 scores, SEP context, NaN allowed) + HistGradientBoosting on the train blocks, threshold on the val blocks; recall vs depth split by SEP before / slow / two-step vs B1, B2; ablations B2 score alone and M1 without SEP features (§7, §7.4)
+- [ ] C — Injector realism check with the M1 features: classifier real vs synthetic windows, AUC ≈ 0.5 = no visible difference (moved here from phase 3, §6.3)
+- [ ] A — First runs of B2 and M1 on the real series → candidate catalogues → `scripts/05_nasa_comparison.py`; figures of the top candidates (`scripts/04_plot_candidates.py`)
+- [ ] B/C — *(optional before the call)* M2 started: crop loader (14 days, masks as channels), small fully convolutional 1D CNN, first training on CPU (§7, §7.1); `torch` in `requirements.txt`
+- [ ] For the call of Fri 4 Dec: table B0/B1/B2/M1 on the synthetic **validation** blocks (recall vs depth at the same false-alarm rate; test blocks kept for the final table), first real-data catalogues of B2 and M1 with their NASA comparison, gold-set status; fix the date of the next call; go / no-go for the extensions (with this schedule, most likely no-go)
 
-### Phase 3 · 30 Nov → call Mon 7 Dec — ML models
-- [ ] C — M1 (gradient boosting on features) trained on synthetic (§7.2)
-- [ ] C — Injector realism check (cheap, with the M1 features): classifier real vs synthetic windows (AUC ≈ 0.5 = no visible difference) (§6.3)
-- [ ] B — Once the gold set exists: B1 recall vs depth on real FDs vs on V5 synthetic FDs (bootstrap CIs; check only, never tune the injector on it) (§6.3)
-- [ ] C — M2 (1D CNN) if M1 works (§7)
-- [ ] A — Error analysis on real data: top false positives / negatives (§7.3)
-- [ ] B — Full run on 2025 → FD catalogue + NASA matching table v1, ±24 h main tolerance (§1.4, §6.4)
-- [ ] All — Report outline + list of figures (§9)
-- [ ] For the call: comparison table B0–M2, choose the final pipeline; go / no-go for Config 1
+### Phase 3 · 4 Dec → freeze **Thu 10 Dec** — M2, real-data evaluation, final pipeline
+*(next call: date to be fixed on 4 Dec)*
+- [ ] C — M2 trained on the train blocks; **go / no-go Tue 8 Dec**: kept only if it beats M1 on the validation blocks at the same false-alarm rate; otherwise it stays in the report as a negative result (§7)
+- [ ] B — Once the gold set exists: recall on the gold set (certain / uncertain separately) and precision@k for B0–M2, bootstrap CIs (§6.3, §8); B1 recall vs depth on real FDs vs V5 synthetic FDs (check only, never tune the injector on it)
+- [ ] A — Error analysis on real data: top false positives / negatives, tag "possible CIR" (no SEP, slow main phase) (§7, §7.3)
+- [ ] C — Onset refinement: Poisson fit of the parametric profile on the candidates of the chosen detector → onset ± uncertainty (§6.4)
+- [ ] B — Final run on the whole scope (01/12/2024 → 06/07/2026) → FD catalogue + NASA matching table v1 (±24 h main, ±12 h), lag distribution, graded validation (§1.4, §6.4)
+- [ ] All — Choose the final pipeline on the validation blocks (comparison table B0–M2, §7.4, §8); report outline + list of figures (§9)
+- [ ] Freeze experiments Thu 10 Dec (only fixes afterwards)
 
-### Phase 4 · 7 Dec → call Mon 14 Dec — final results and report draft
-- [ ] Freeze experiments by ~10 Dec (only fixes afterwards)
-- [ ] Final tables/figures with bootstrap CIs (§8)
-- [ ] Report draft complete, incl. ethics section and AI-usage appendix (§9)
+### Phase 4 · 10 Dec → **Thu 17 Dec 16:00** — final results, report, submission
+- [ ] Final tables/figures with bootstrap CIs (§8); the synthetic test blocks are evaluated once, here
+- [ ] Report draft complete, incl. ethics section and AI-usage appendix (§9); send it to the tutors by Mon 14 Dec (or before the call of that week)
 - [ ] README reproducibility: run everything from a clean clone
   - `environment.yml`: fix the pytest crash on a fresh install (`platformdirs` plugin not found: pin a working `platformdirs` or add `variables: {PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"}`); check it installs on Windows and Linux
   - `requirements.txt`: exact versions exported from the working environment (course: "including version numbers")
   - PSA data: download script (`scripts/download_psa.py`, standard library only, COSMOS account since Nov 2026) or step-by-step instructions that work on Windows too (course: "ideally automatic download scripts"); say that `00_psa_to_interim.py` needs `RADEM_data.csv` unless `--no-compare`
   - `pytest -q` passes on Windows and Linux
-- [ ] For the call: send the draft report to the tutors before the call
-
-### Phase 5 · 14 Dec → **Thu 17 Dec 16:00** — submission
 - [ ] Integrate tutors' feedback
 - [ ] Proofreading (external person), page limit, figure labels
 - [ ] Final commit + link `.../tree/<commit-hash>`; submit on mlcourse.epfl.ch (target: 16 Dec evening)
 
 ---
 
-### Extensions · only if the 2025 pipeline is finished (decision at the call of 7 Dec)
+### Extensions · only if the main pipeline is finished (decision at the call of 4 Dec; with the compressed schedule most likely no-go)
 - [ ] Config 2 before 15/11/2024 (Jul–Nov 2024, extra quiet data for the injection): not downloaded yet; the rest of Config 2 is now in the main scope (phase 2)
 - [ ] Config 1 (30/08/2023 → 04/07/2024): configuration masks and normalisation (NOTES §1.4, §5 steps 3, 4, 6), then rerun detection and NASA matching
