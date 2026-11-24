@@ -21,8 +21,9 @@ REAL = pd.Timestamp("2025-04-28 06:00", tz="UTC")  # a real event in the catalog
 
 
 def _table(seed=0):
-    """Five months of Poisson counts at the Config 2 levels, a 36 h gap, derived columns of the real
-    pipeline, SEP-like burst on 2025-02-10."""
+    """Six months of Poisson counts at the Config 2 levels, a 36 h gap, derived columns of the real
+    pipeline, an SEP-like burst on 2025-02-10 and small ch1 increases every 9 days (they make sep_flag,
+    hence the baseline, depend on the history: needed by the warm-up test)."""
     rng = np.random.default_rng(seed)
     idx = pd.date_range("2024-12-01", "2025-05-31 23:00", freq="1h", tz="UTC")
     h = pd.DataFrame(index=idx)
@@ -31,6 +32,9 @@ def _table(seed=0):
         h[f"{c}_counts"] = rng.poisson(l_, len(idx)).astype(float)
     burst = (idx >= "2025-02-10") & (idx < "2025-02-11")
     h.loc[burst, "ch1_counts"] = rng.poisson(31 * 200, burst.sum())
+    for k, t0 in enumerate(pd.date_range("2024-12-05", "2025-05-25", freq="9D", tz="UTC")):  # small SEPs
+        b = (idx >= t0) & (idx < t0 + pd.Timedelta(hours=6 + 3 * (k % 4)))
+        h.loc[b, "ch1_counts"] = rng.poisson(31 * (1.6 + 0.4 * (k % 3)), b.sum())
     h["gcr_counts"] = h["ch8_counts"] + rng.poisson(2684, len(idx))
     for c in ("n_valid_ch", "n_valid_hi", "n_valid_gcr"):
         h[c] = 60.0
@@ -83,6 +87,8 @@ def test_month_blocks_and_balanced_deterministic_folds(table):
     tot = f.groupby("fold")["usable_h"].sum().sort_values().to_list()
     assert tot == [60.0, 90.0, 100.0]  # greedy, largest first: 100 | 90 | 50, then 10 and 0 to the lightest
     assert set(f["fold"]) == {0, 1, 2} and f["fold"].notna().all()  # the month without usable hours too
+    assert f.loc[f["block"] == 202504, "fold"].iloc[0] == f.loc[f["usable_h"] == 90.0, "fold"].iloc[0]
+    # ^ no usable hours -> fold with the fewest months (tie: fewer usable hours)
     pd.testing.assert_frame_equal(f, dsm.assign_folds(b, 3))
 
 
@@ -172,6 +178,28 @@ def test_plain_windows_are_the_host_and_fd_injection_only_removes_counts(table):
             assert (new[ok] <= host[ok]).all() and (new[ok] < host[ok]).any()
 
 
+def test_plain_windows_have_the_derived_columns_of_the_real_table(table, built):
+    """Training windows must look exactly like the real series the models will be applied to: with the
+    29-day warm-up the recomputed baselines and flags of a window without injection equal the table's."""
+    _, ds = built
+    w = ds["windows"]
+    plain = ds["hours"][ds["hours"]["window_id"].isin(w.loc[w["type"] == "plain", "window_id"])]
+    ref = table.loc[plain["time"]]
+    for c in ("gcr_baseline", "gcr_xrel", "gcr_z", "ch8_xrel", "hi2_xrel"):
+        np.testing.assert_allclose(plain[c].to_numpy(float), ref[c].to_numpy(float), rtol=1e-5, atol=1e-6,
+                                   equal_nan=True, err_msg=c)
+    for c in ("sep_flag", "sep_gcr", "sep_tail"):
+        assert (plain[c].to_numpy() == ref[c].fillna(False).astype(bool).to_numpy()).all(), c
+
+
+def test_fd_onsets_on_hours_with_data_and_null_marks_real_events(built, table):
+    _, ds = built
+    on = ds["events"].loc[ds["events"]["kind"] == "fd", "onset"]
+    assert table.loc[on, "gcr_counts"].notna().all()
+    null = ds["null"].set_index("time")
+    assert null.loc[REAL, "near_real"] and not null.loc[REAL - 10 * D, "near_real"]
+
+
 def test_gap_hours_are_kept_as_nan(table):
     cfg = _cfg(n=48)
     ds = dsm.build(table, cfg, EPISODES, _real(), sigma=1.7)
@@ -208,6 +236,8 @@ def test_save_load_roundtrip_by_fold_with_labels(built, tmp_path):
     assert len(list((tmp_path / "hours").glob("fold-*-part-*.parquet"))) == n_parts
     hours, windows, events = dsm.load(tmp_path)
     assert len(hours) == len(ds["hours"]) and set(hours["label"].unique()) <= {-1, 0, 1}
+    wide, _, _ = dsm.load(tmp_path, pos_h=12)  # keyword arguments override the saved tolerances
+    assert (wide["label"] == 1).sum() > (hours["label"] == 1).sum()
     f0 = int(w_all["fold"].iloc[0])
     h0, w0, e0 = dsm.load(tmp_path, folds=[f0])
     assert set(w0["fold"]) == {f0} and set(h0["window_id"]) == set(w0["window_id"])

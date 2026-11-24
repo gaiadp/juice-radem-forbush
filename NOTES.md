@@ -677,9 +677,22 @@ NASA predictions ─────────────────────
        hours that can actually host windows after the real-event exclusions (greedy, largest first; then SEP
        fraction). No synthetic test set: models are tuned by group k-fold, retrained on all folds and tested
        on the real gold set. Each window has a **visible span of 14 days** (what the models see = the M2
-       crop), entirely inside one month and ≥ 2 days from its edges; only the 15-day baseline warm-up before
-       it (invisible to the models) may come from the previous month. Onset at 3–8 days into the visible
-       span (≥ 72 h before, ≥ 144 h after: the M1 window fits).
+       crop), entirely inside one month and ≥ 2 days from its edges; only the warm-up before it (invisible
+       to the models) may come from the previous month. Onset at 3–8 days into the visible span (≥ 72 h
+       before, ≥ 144 h after: the M1 window fits; M1 training anchors therefore lie in
+       [visible start + 72 h, visible end − 144 h]). Months whose hosts are all excluded go to the folds
+       with the fewest months (they only give null data).
+     - **Warm-up of 43 days (fixed in the review of 24/11).** The baselines and flags recomputed on a window
+       must equal those of the real table, or the models are trained on x_rel slightly different from what
+       they will see on the real series. `sep_flag` uses a 14-day rolling median and a 14-day rolling median
+       of the deviations (MAD) → 28 days of history; the causal 14-day baseline leaves out the `sep_flag`
+       hours → 14 days more. Check on the real data (plain windows vs real table): with 15 days the `gcr`
+       x_rel differed in 14 % of the hours by up to 1.8 % (the size of a small FD); with 29 days in 2.6 %,
+       by up to 0.16 %; with 43 days identical (float32 rounding only). Test
+       `test_plain_windows_have_the_derived_columns_of_the_real_table`. The window is cut at the start of the
+       table when needed, as in the real pipeline. The V5 injector study (21 days before the onset) had the
+       same limitation: its numbers may move slightly; the B1 check on this dataset (0.70 vs 0.73 above 5 %)
+       suggests the effect is small.
      - **Real events to keep out of the hosts: read from catalogue files listed in the config**
        (`dataset.exclude_catalogues`, columns onset + optional depth, any detector) plus the reference FDs.
        v1 (24/11): B1 on `gcr`; once B2 exists: union B1 ∪ B2 with B2 at a low threshold (excluding too much
@@ -687,14 +700,20 @@ NASA predictions ─────────────────────
        regenerate (~4 min), note in the LOGBOOK which version trained which model. Same for the gold-set events
        once the quiz is done: `dataset.gold_overlap` (or `scripts/10_build_dataset.py --gold FILE`) lists the
        windows within 14 d of a gold event → add the events to the catalogues and regenerate. Rules: FD onsets ≥ 14 d
-       from strong real events (deeper than 5 % or without depth, as V5); SEP-only / plain windows: no real
-       event within 3 d of the visible span (relaxed from the ±7 d of the first spec, which left too few
-       hosts); in every window, anchors within ±48 h of a real event are labelled *ignore*. Null data are
-       never filtered by the catalogues (fair false-alarm rate for every detector).
+       from strong real events (deeper than 5 % or without depth, as V5), and on an hour with `gcr` data (an
+       onset inside a gap would be a positive no detector can see); SEP-only / plain windows: no real event
+       within 3 d of the visible span. 3 d covers the onset error of a catalogue (≤ ~1 d): what must be
+       avoided is a real *onset* inside a negative window; a real FD that started before the window only
+       leaves its recovery, and "no onset here" is then the correct label (with ±7 d: 1,339 instead of
+       1,989 possible starts, 8 instead of 10 months). In every window, anchors within ±48 h of a real event
+       are labelled *ignore*. Null data are never filtered by the catalogues; they carry a column
+       `near_real` (within 3 d of a real event) for the false-alarm count (§7.4).
      - **Mix of window types (decided 24/11): 50 % FD, 25 % SEP-only, 25 % plain** (no injection). FD windows:
        SEP before with p 0.5, second FD with p 0.15; SEP-only: SEP injected, no FD. Hosts are sampled
        uniformly among the allowed visible spans of all months (hosts reused many times with new onsets,
-       shapes and noise realisations). Each window has its own seed (`SeedSequence`), so any change of size
+       shapes and noise realisations). The real SEP episodes used as templates (amplitudes, time scales:
+       a few numbers per episode) come from all months, the gold-set ones left out; this is not a background
+       leak between folds. Each window has its own seed (`SeedSequence`), so any change of size
        or order keeps the other windows reproducible.
      - **Content (saved):** for every visible hour: counts and rates of ch1, ch2, ch8, hi2, `gcr`, coverage
        (`n_valid_*`), recomputed baselines / x_rel / z of ch8, hi2, `gcr`, the three SEP flags; NaN hours kept
@@ -714,14 +733,20 @@ NASA predictions ─────────────────────
        the most active ones, are the most excluded, so stratifying by SEP fraction did not balance the usable
        hours. → v2 with folds balanced by usable hours. (Config 2 data of Jul–Nov 2024 as extra hosts: not now,
        decision 24/11.)
-     - **v2 (24/11, `python scripts/10_build_dataset.py --check`, ~4 min):** 12,000 windows (6,000 FD, 3,000
-       SEP-only, 3,000 plain); usable host hours per fold 473–525; each fold has 3 months with windows (fold 1
-       also holds the months that are fully excluded: January, June, November 2025, January 2026 and the 6
-       days of July 2026; they only contribute null data), 2,200–2,700 windows and 64–73
-       distinct visible days; largest month share in a fold 0.40–0.68. FD events 6,925 (second FD ~13 %), SEP
-       before 50 %, slow class ~30 %, median nominal `gcr` depth ~5 %, ~22 % of the events below 2 % (ignore).
+     - **v2 (24/11, after the review: warm-up 43 d, FD onsets on data, excluded months spread;
+       `python scripts/10_build_dataset.py --check`, ~5 min):** 12,000 windows (6,000 FD, 3,000 SEP-only,
+       3,000 plain); usable host hours per fold 473–525; 4 months per fold, 3 of them with windows (the
+       months fully excluded — January, June, November 2025, January 2026, the 6 days of July 2026 — only
+       give null data); 2,200–2,700 windows and 64–73 distinct visible days per fold; largest month share in
+       a fold 0.40–0.68. FD events 6,919 (second FD ~13 %), SEP before 50 %, slow class ~30 %, median nominal
+       `gcr` depth ~5 %, ~22 % of the events below 2 % (ignore); `near_real` covers 26 % of the null hours.
        **Check vs V5:** B1 recall on the FD windows 0.70 above 5 % ch8 depth (per fold 0.65–0.81; V5 study
-       0.73), 0.87 above 14 %, 0.19 at 2–5 %, 0.09 below 2 % (chance hits on disturbed hosts, as in the study).
+       0.73), 0.87 above 14 %, 0.20 at 2–5 %, 0.09 below 2 % (chance hits on disturbed hosts, as in the study).
+     - **Known limits (stated in the report):** hosts are real data, so small unlabelled real FDs can sit
+       among the negatives (B1 catalogue only; better with B1 ∪ B2); slow GCR variations are correlated over
+       weeks, and the visible spans of neighbouring months in different folds are only ≥ 4 days apart → the
+       out-of-fold numbers are slightly optimistic; the background variety is limited (64–73 visible days
+       per fold, hosts reused many times).
 3. **Real expert labels = test set only.** Build a small "gold set":
    - tutors' **Yes** + **Maybe** we confirm + catalogue **high/medium**;
    - plus ~10–20 obvious events we label ourselves with a **protocol**: each of us labels the same
@@ -833,8 +858,8 @@ thresholds use synthetic data only; the gold set is only a test set (§6.3).
   only an extra feature.
 - **Never drop windows with missing hours.** In the scope 10.3 % of the hours are NaN or `sep_gcr`, and
   32 % of the 9-day windows (72 h + 144 h) contain at least one of them; `features.make_windows` (drops every
-  window with a NaN) would lose 8 of the 23 B1 candidates on `gcr`, including the three deepest (−17 %,
-  −14 %, −10 %), i.e. exactly the SEP-adjacent FDs (check 24/11 on the hourly table). → masks as input
+  window with a NaN) would lose 8 of the 23 B1 candidates on `gcr`, including three of the four deepest
+  (−17 %, −14 %, −10 %), i.e. exactly the SEP-adjacent FDs (check 24/11 on the hourly table). → masks as input
   channels (M2), NaN features (M1), weight 0 (B2).
 - **Window 72 h before + 144 h after the anchor** (was + 96 h): the slow class of the injector has main
   phases up to 120 h.
@@ -874,9 +899,10 @@ thresholds use synthetic data only; the gold set is only a test set (§6.3).
   (mean ± spread); synthetic metrics are reported out-of-fold. The final model is retrained on all folds
   and **tested on the real gold set** (+ NASA matching, §6.4). The same folds choose and evaluate, so the
   synthetic numbers are slightly optimistic (few choices: small; stated in the report). M2: 2 folds are
-  enough for the go / no-go, all 5 only if it is kept. Real catalogue (optional, cleaner): score each month
-  with the model of the fold that did not train on it (cross-fitting), since plain windows are real hours
-  used as negatives.
+  enough for the go / no-go, all 5 only if it is kept. **Real catalogue (recommended):** score each month
+  with the model of the fold that did not train on it (cross-fitting): plain windows are real hours used
+  as negatives, so the final model has seen part of the real series labelled "no FD"; the gold-set events
+  are kept out of all windows (`gold_overlap`), so the gold-set test stays clean either way.
 
 ### 7.2 Window features (M1, revised 24/11)
 All levels are relative to the **pre-anchor level** (median of [−72 h, 0), masked hours left out).
@@ -916,8 +942,14 @@ All levels are relative to the **pre-anchor level** (median of [−72 h, 0), mas
   the **out-of-fold scores of the null data** (real hours of every month, no injection: `null` of the
   dataset), at 0.5 and 1 false alarm per month (B1 today gives 23 candidates in ~19 months ≈ 1.2 per month,
   most of them real FDs). Then out-of-fold recall vs depth at that threshold, with bootstrap CIs and the
-  spread between folds. Null windows can contain unlabelled real FDs →
-  the false-alarm rate is an upper bound, with the same bias for every detector.
+  spread between folds.
+- **Counting false alarms (corrected in the review of 24/11):** the null data contain real FDs (~1 per
+  month), and a more sensitive detector finds more of them, so counting every detection as a false alarm
+  is *not* the same bias for every detector: it would push the thresholds up and penalise the best one.
+  → count as false alarms only the detections outside `near_real` (within 3 d of an event of the
+  catalogues), normalised by the hours outside `near_real`; use the union of the catalogues of all the
+  detectors compared (B1 ∪ B2 ∪ M1 … and the gold set) so that no detector is favoured by its own catalogue;
+  report the raw rate too. Remaining unlabelled real FDs still make it an upper bound.
 - Second view on the real series: the same number of candidates for every detector (e.g. the 23 of B1) →
   overlap of the catalogues, gold-set recall, NASA confirmed fraction against its null rate (§6.4).
 - Hyper-parameters and thresholds are chosen only by cross-validation on the synthetic data; the gold set

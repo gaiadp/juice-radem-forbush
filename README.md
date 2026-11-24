@@ -92,6 +92,9 @@ python scripts/04_plot_candidates.py       # quick-look figure of each B1 candid
 python scripts/05_nasa_comparison.py       # FD catalogue vs NASA predictions (default candidates_B1_gcr.csv):
                                            #   many-to-one, undeterminable, null rate from random times
                                            #   -> results/tables/nasa_vs_<name>_{tol*h,groups_tol*h,summary,pairs}.csv
+python scripts/10_build_dataset.py         # synthetic training set (V5 injector, 5 month-block CV folds, ~5 min;
+                                           #   needs candidates_B1_gcr.csv; --check, --gold FILE, --scale 0.05)
+                                           #   -> data/processed/synthetic_v2/, read with radem_fd.dataset.load
 
 # older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl

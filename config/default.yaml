@@ -155,7 +155,8 @@ dataset:
   type_frac: {fd: 0.50, sep: 0.25, plain: 0.25}  # decision 24/11
   visible_d: 14                # span the models see (= M2 crop), entirely inside one month ...
   block_margin_d: 2            # ... at least this far from the month edges
-  warmup_d: 15                 # hours before the visible span used only for the causal 14-day baseline
+  warmup_d: 43                 # history before the visible span: sep_flag needs 28 d (14-d median, then a
+                               # 14-d median of the deviations = MAD), the baseline 14 d more of sep_flag
   tail_d: 1                    # hours after it (sep_gcr padding), not saved
   onset_offset_d: [3, 8]       # onset position inside the visible span (>= 72 h before, >= 144 h after)
   min_valid_frac: 0.8          # valid gcr hours in the visible span
@@ -168,6 +169,7 @@ dataset:
   strong_depth: -0.05          # real events at least this deep (or without depth) ...
   strong_exclude_d: 14         # ... are at least this far from an injected FD onset (as V5)
   negative_clear_d: 3          # SEP-only / plain windows: no real event within this of the visible span
+                               # (covers the onset error of the catalogue); null.near_real uses it too
   real_ignore_h: 48            # anchors within this of a real event in the window: label "ignore"
   labels: {pos_h: 6, ignore_h: 24, min_depth: 0.02}   # applied at loading time (dataset.anchor_labels)
 

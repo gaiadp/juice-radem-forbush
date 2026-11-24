@@ -11,7 +11,12 @@ Main ideas (decision 24/11: cross-validation on synthetic data, real test = gold
   synthetic metrics), retrained on all folds, and tested on the real gold set (+ NASA matching).
 - **Visible span inside one block.** Each window has a *visible* span (what the models see, 14 days,
   the M2 crop) that lies entirely inside its month, at least `block_margin_d` from the month edges. Only
-  the baseline warm-up before it (invisible to the models) may come from the previous month.
+  the warm-up before it (invisible to the models) may come from the previous month. The warm-up is 43
+  days, so that baselines and flags equal those of the real table: `sep_flag` uses a 14-day rolling
+  median and a 14-day rolling median of the deviations from it (MAD) → 28 days of history; the causal
+  14-day baseline leaves out the `sep_flag` hours → 14 days more (checked on the real data: with 15 days
+  the gcr x_rel of plain windows differed from the real table in 14 % of the hours, by up to 1.8 %; with
+  29 days in 2.6 %, by up to 0.16 %; with 43 days identical).
 - **Window types** (decision 24/11): FD (+ SEP before with p 0.5, + second FD with p 0.15), SEP-only and
   plain (no injection) in the proportions of the config, hosts sampled uniformly over all allowed visible
   spans. Null data = the real hourly table of every month with its fold, unchanged, never filtered by the
@@ -73,14 +78,18 @@ def assign_folds(blocks: pd.DataFrame, n_folds: int) -> pd.DataFrame:
     """Cross-validation fold of every month, balancing the usable host hours (column `usable_h`) between
     the folds: months sorted by usable_h (then sep_frac, then block), each one to the fold with the fewest
     usable hours so far (ties: fewer months, then lower SEP fraction, then lower fold number).
-    Deterministic. Months without usable hours still get a fold (their null data are used)."""
+    Months without usable hours (they only give null data) go to the fold with the fewest months, so the
+    null data are spread over the folds. Deterministic."""
     b = blocks.copy()
     tot = np.zeros(n_folds)
     cnt = np.zeros(n_folds, dtype=int)
     sep = np.zeros(n_folds)
     fold = {}
     for _, r in b.sort_values(["usable_h", "sep_frac", "block"], ascending=[False, False, True]).iterrows():
-        f = min(range(n_folds), key=lambda i: (tot[i], cnt[i], sep[i], i))
+        if r["usable_h"] > 0:
+            f = min(range(n_folds), key=lambda i: (tot[i], cnt[i], sep[i], i))
+        else:
+            f = min(range(n_folds), key=lambda i: (cnt[i], tot[i], i))
         fold[r["block"]] = f
         tot[f] += r["usable_h"]
         cnt[f] += 1
@@ -132,11 +141,11 @@ def _near(times: pd.DatetimeIndex, real: pd.DataFrame, pad: pd.Timedelta) -> np.
 # ----------------------------------------------------------------------------------------------------
 def visible_starts(h: pd.DataFrame, blocks: pd.DataFrame, dc: dict) -> pd.DataFrame:
     """All hours that can start a visible span: the span [start, start + visible_d) inside the interior
-    of one block (margin from its edges and from the scope edges), enough valid gcr hours in it, and the
-    baseline warm-up before it available in the table. Returns start, block."""
+    of one block (margin from its edges and from the scope edges) and enough valid gcr hours in it.
+    The warm-up before it is cut at the start of the table when needed (as in the real pipeline).
+    Returns start, block."""
     vis = dc["visible_d"] * D
     margin = dc["block_margin_d"] * D
-    warm = dc["warmup_d"] * D
     valid = h["gcr_counts"].notna().astype(float)
     n = int(vis / H)
     frac = valid.rolling(n, min_periods=1).mean().shift(-(n - 1))  # mean over [t, t + vis)
@@ -146,7 +155,7 @@ def visible_starts(h: pd.DataFrame, blocks: pd.DataFrame, dc: dict) -> pd.DataFr
         hi = min(b["end"], b["scope_end"]) - margin - vis  # last allowed start
         if hi < lo:
             continue
-        idx = h.index[(h.index >= lo) & (h.index <= hi) & (h.index - warm >= h.index[0])]
+        idx = h.index[(h.index >= lo) & (h.index <= hi)]
         idx = idx[(frac.reindex(idx) >= dc["min_valid_frac"]).to_numpy()]
         rows.append(pd.DataFrame({"start": idx, "block": b["block"]}))
     cols = ["start", "block"]
@@ -159,8 +168,9 @@ def visible_starts(h: pd.DataFrame, blocks: pd.DataFrame, dc: dict) -> pd.DataFr
 def anchor_labels(times, events: pd.DataFrame, real_onsets=(), pos_h: float = 6, ignore_h: float = 24,
                   min_depth: float = 0.02, real_ignore_h: float = 48, depth_col: str = "depth_gcr") -> np.ndarray:
     """Label of every anchor hour (NOTES §7.1): 1 if a true onset with depth >= min_depth is within
-    ±pos_h, -1 (ignore) if it is within ±ignore_h, or if the nearest event is shallower than min_depth,
-    or within ±real_ignore_h of a real event of the catalogues; 0 otherwise. A positive always wins."""
+    ±pos_h; -1 (ignore) if a true onset of any depth is within ±ignore_h (so a whole FD shallower than
+    min_depth is ignored, not positive), or a real event of the catalogues within ±real_ignore_h; 0
+    otherwise. A positive always wins."""
     t = pd.DatetimeIndex(times)
     lab = np.zeros(len(t), dtype=np.int8)
     pos = np.zeros(len(t), dtype=bool)
@@ -238,12 +248,15 @@ def _counts(dc: dict) -> dict:
 
 def _pools(h: pd.DataFrame, starts: pd.DataFrame, real: pd.DataFrame, dc: dict) -> dict:
     """Allowed visible starts per window type. FD: starts with at least one allowed onset (far from strong
-    real events) in [start + lo, start + hi], with the index range of those onsets in `on_idx`.
+    real events, gcr data present) in [start + lo, start + hi], with the index range of those onsets in
+    `on_idx`.
     SEP-only / plain: starts with no real event of any depth within negative_clear_d of the span."""
     vis = dc["visible_d"] * D
     off_lo, off_hi = dc["onset_offset_d"]
     strong = _strong(real, dc["strong_depth"])
-    on_idx = h.index[~_near(h.index, strong, dc["strong_exclude_d"] * D)]
+    # FD onsets: far from strong real events and on an hour with gcr data (an onset inside a gap would be
+    # a positive that no detector can see)
+    on_idx = h.index[~_near(h.index, strong, dc["strong_exclude_d"] * D) & h["gcr_counts"].notna().to_numpy()]
     cand = pd.DatetimeIndex(starts["start"])
     lo_i = on_idx.searchsorted(cand + off_lo * D)
     hi_i = on_idx.searchsorted(cand + off_hi * D, side="right")
@@ -287,7 +300,7 @@ def build(h: pd.DataFrame, cfg: dict, episodes: pd.DataFrame, real: pd.DataFrame
           verbose: bool = False) -> dict:
     """Build the whole dataset in memory. Returns a dict with the tables `blocks` (months, usable hours,
     fold), `windows`, `events`, `hours` (visible hours of every window) and `null` (real hours of every
-    month with its fold).
+    month with its fold, and `near_real` = within negative_clear_d of a real event of the catalogues).
 
     h        : hourly table (scripts/01_preprocess_psa.py), with the derived columns
     episodes : real SEP episodes (synthetic.sep_episodes), the gold-set ones already left out if wanted
@@ -321,7 +334,7 @@ def build(h: pd.DataFrame, cfg: dict, episodes: pd.DataFrame, real: pd.DataFrame
             else:
                 t = (vs + float(rng.uniform(off_lo, off_hi)) * D).floor("h")
             ve = vs + vis
-            w = h.loc[vs - warm:ve + tail - H, HOST_COLS]
+            w = h.loc[max(vs - warm, h.index[0]):ve + tail - H, HOST_COLS]
             fd = syn.sample_fd_v2(rng, sc["fd"]) if typ == "fd" else None
             p_sep = sc["sep"]["prob"] if typ == "fd" else (1.0 if typ == "sep" else 0.0)
             sep = syn.sample_sep_v2(rng, sc["sep"], episodes) if rng.random() < p_sep else None
@@ -365,6 +378,8 @@ def build(h: pd.DataFrame, cfg: dict, episodes: pd.DataFrame, real: pd.DataFrame
     for _, b in blocks.iterrows():
         seg = h.loc[(h.index >= b["start"]) & (h.index < b["end"]) & h["in_scope"].astype(bool), SAVE_COLS].copy()
         seg.insert(0, "time", seg.index)
+        # near a known real event: a detection there is not a false alarm (NOTES §7.4)
+        seg.insert(1, "near_real", _near(pd.DatetimeIndex(seg["time"]), real, dc["negative_clear_d"] * D))
         seg.insert(0, "fold", int(b["fold"]))
         seg.insert(0, "block", int(b["block"]))
         null.append(seg.reset_index(drop=True))
@@ -416,9 +431,13 @@ def save(ds: dict, out_dir: Path, cfg: dict, part_windows: int = 2000) -> list[P
 
 def load(out_dir: Path, folds=None, labels: bool = True, **label_kw) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Hours, windows and events of the given folds (None = all; e.g. folds=[0, 1, 2, 3] to train and
-    folds=[4] to validate). Adds the hourly `label` column (anchor_labels) and the electron part
-    `elec_counts` unless labels=False."""
+    folds=[4] to validate). Adds the electron part `elec_counts` and, unless labels=False, the hourly
+    `label` column (anchor_labels) with the tolerances of the dataset's config_used.yaml (dataset.labels,
+    dataset.real_ignore_h), which keyword arguments can override."""
+    import yaml
     out_dir = Path(out_dir)
+    used = yaml.safe_load((out_dir / "config_used.yaml").read_text(encoding="utf-8"))["dataset"]
+    label_kw = {**used.get("labels", {}), "real_ignore_h": used.get("real_ignore_h", 48), **label_kw}
     windows = pd.read_parquet(out_dir / "windows.parquet")
     if folds is not None:
         folds = [folds] if np.isscalar(folds) else list(folds)
