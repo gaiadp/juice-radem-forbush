@@ -143,6 +143,34 @@ synthetic:
   second_fd_after_h: [36, 144]
   second_fd_depth_ratio: [0.3, 1.0]
 
+dataset:
+  # Synthetic training set (src/radem_fd/dataset.py, scripts/10_build_dataset.py, NOTES §6.3 "Dataset builder").
+  # Injector = V5 (block `synthetic` above). Output: <processed_dir>/<version>/
+  version: synthetic_v2          # v1 (24/11) had a train/val/test split, replaced by the folds
+  seed: 20261124
+  # No train/val/test split (decision 24/11): group k-fold on month blocks for tuning and out-of-fold
+  # synthetic metrics, final model retrained on all folds, real test = gold set of the quiz (+ NASA).
+  n_folds: 5                   # months assigned to folds balancing their usable host hours
+  n_windows: 12000             # all used in the cross-validation
+  type_frac: {fd: 0.50, sep: 0.25, plain: 0.25}  # decision 24/11
+  visible_d: 14                # span the models see (= M2 crop), entirely inside one month ...
+  block_margin_d: 2            # ... at least this far from the month edges
+  warmup_d: 15                 # hours before the visible span used only for the causal 14-day baseline
+  tail_d: 1                    # hours after it (sep_gcr padding), not saved
+  onset_offset_d: [3, 8]       # onset position inside the visible span (>= 72 h before, >= 144 h after)
+  min_valid_frac: 0.8          # valid gcr hours in the visible span
+  # Real events kept out of the hosts: catalogue files (columns onset, optional depth) + reference FDs.
+  # v1: B1 on gcr. Once B2 exists add its catalogue at a low threshold (union B1 ∪ B2), and the gold-set
+  # events once the quiz is done (check with dataset.gold_overlap), then regenerate.
+  exclude_catalogues:
+    - {file: results/tables/candidates_B1_gcr.csv}
+    # - {file: results/tables/candidates_B2_gcr.csv}
+  strong_depth: -0.05          # real events at least this deep (or without depth) ...
+  strong_exclude_d: 14         # ... are at least this far from an injected FD onset (as V5)
+  negative_clear_d: 3          # SEP-only / plain windows: no real event within this of the visible span
+  real_ignore_h: 48            # anchors within this of a real event in the window: label "ignore"
+  labels: {pos_h: 6, ignore_h: 24, min_depth: 0.02}   # applied at loading time (dataset.anchor_labels)
+
 evaluation:
   # Comparison of an FD catalogue with the NASA predictions (scripts/05_nasa_comparison.py, NOTES §6.4)
   nasa:

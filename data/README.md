@@ -19,6 +19,7 @@ data/
 ├── interim/                          # produced by scripts/: radem_psa_minutes.parquet, radem_psa_hourly.parquet
 │                                     #   (PSA pipeline), radem_hourly.pkl (older CSV version)
 └── processed/                        # windows, features, synthetic datasets
+    └── synthetic_v2/                   # scripts/10_build_dataset.py (NOTES §6.3 "Dataset builder"); read with radem_fd.dataset.load
 ```
 
 ## Sources
