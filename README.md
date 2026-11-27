@@ -21,7 +21,8 @@ times predicted by NASA (CCMC/DONKI, WSA-ENLIL+Cone) at JUICE.
 │   ├── io.py                 # load RADEM, NASA predictions, tutors' tables
 │   ├── preprocessing.py      # minute grid, exclusions, resampling, baseline, x_rel, SEP flag
 │   ├── synthetic.py          # injection of synthetic FDs (binomial thinning)
-│   ├── detection.py          # non-ML baselines (threshold, template matching)
+│   ├── detection.py          # non-ML detectors: B1 threshold, B2 matched-filter bank (phase 1)
+│   ├── calibration.py        # thresholds at a fixed false-alarm rate (mirror test) + recall on injections
 │   ├── features.py           # sliding windows + hand-crafted features
 │   ├── models.py             # ML models (GBM, 1D-CNN)
 │   ├── evaluation.py         # event matching, metrics, NASA comparison
@@ -95,6 +96,10 @@ python scripts/05_nasa_comparison.py       # FD catalogue vs NASA predictions (d
 python scripts/10_build_dataset.py         # synthetic training set (V5 injector, 5 month-block CV folds, ~5 min;
                                            #   needs candidates_B1_gcr.csv; --check, --gold FILE, --scale 0.05)
                                            #   -> data/processed/synthetic_v2/, read with radem_fd.dataset.load
+python scripts/11_threshold_calibration.py # thresholds of B0 / B1 / B2 at 0.25, 0.5, 1 false alarm per month
+                                           #   (mirror test) + recall on V5 injections (~5 min; needs
+                                           #   candidates_B1_gcr.csv) -> results/tables/threshold_calibration_*.csv,
+                                           #   report/figures/threshold_calibration.{png,pdf}
 
 # older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl

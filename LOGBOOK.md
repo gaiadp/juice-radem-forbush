@@ -16,6 +16,24 @@ Template (copy it):
 
 ---
 
+## 2026-11-27 — Paolo — B2 phase 1 and threshold calibration with the mirror test (branch `paolo/b2-calibration`)
+**Done:**
+- B2 phase 1 in `src/radem_fd/detection.py`: `fd_shape`, `fd_template`, `template_bank`, `matched_filter_scan` (weighted least squares of level + slope + template amplitude in a window common to all templates, 72 h before / 168 h after t0, computed for all hours at once with convolutions), `matched_filter_bank` (best of 12 templates, plus `T_rise` = same search for rises), `b2_candidates`. The sketch `template_matching` is removed (unused). 7 tests in `tests/test_b2.py`.
+- Calibration: `src/radem_fd/calibration.py` (mirror test, threshold at a target false-alarm rate, hit window, recall corrected for chance), `scripts/11_threshold_calibration.py` (B0 ch8, B1 and B2 on `gcr` and ch8; V5 injections, hosts without injection, SEP-only episodes), 4 tests in `tests/test_calibration.py`. Full suite: 85 passed.
+- NOTES §3, §7 (B2 row), §7.4 (mirror test); PLAN phase 2; README.
+**Results:**
+- Checks of B2: on simulated Poisson counts T ~ N(0, 1) under the null and the injected depth and onset are recovered; on the real data the convolution scan equals a direct weighted fit at every hour tested.
+- Real series (01/12/2024 → 22/12/2025, `gcr`): robust std of T 3.4 instead of 1, depth scatter ~2 % vs 0.5–0.6 % of counting noise (slow variations and neighbouring events) → B2 thresholds only from the data.
+- Design choices from tests: per-template windows made the onset ~60 h early (window now common); 72 h / 168 h gave a better recall on FDs injected into the real counts than 120 / 240 h and 168 / 336 h; the 12-template bank keeps ≥ 94 % of the score of the exact shape (the 3 × 3 bank of the spec: ≥ 95 %).
+- Mirror test, 0.5 false alarms per month: B0 ch8 −3 %, B1 `gcr` −4.75 %, B2 `gcr` T 9.5 (today's B1 −3 % ≈ 0.9 per month, B0 −5 % ≈ 0.1). Recall above 5 % depth: B2 `gcr` 0.92, B1 `gcr` 0.81, B0 ch8 0.78; at 5–8 %: 0.83 / 0.48 / 0.40. Table in NOTES §7.4.
+**Problems / doubts:**
+- B2 `gcr` fires on 17 % of the SEP-only episodes (B1 0 %) and gives twice as many real candidates as B1 at the same mirror rate: at the same number of real candidates its gain is mostly at 5–8 % depth.
+- Only 2–11 mirror events per detector on 11 months: thresholds uncertain, to rerun on all of Config 2.
+- B2 onset late by about half the main phase for slow FDs; side lobes of the opposite sign around strong events.
+- Differences from the spec of 24/11 (NOTES §7): background fitted together with the amplitude (not only from the 72 h before t0), one channel per run (not ch8 and electron part separately), 12-template bank.
+**Next:** catalogue script for B2 on the real series (B1 ∪ B2 exclusions of the dataset builder, scripts 04 / 05); B2 thresholds on the null data of the dataset (§7.4) vs the mirror test; ch8 + electron part; phase 2 (Poisson fit of the onset).
+**AI usage:** Claude: derivation and implementation of B2 phase 1 and of the calibration, tests, checks on simulated and real data, NOTES/PLAN/LOGBOOK/README.
+
 ## 2026-11-24 — Gaia — review of the session (models, builder, dataset)
 **Done:** re-read the code and re-checked the reasoning of today against the data. Fixes in `dataset.py` / config / tests, dataset `synthetic_v2` regenerated, NOTES §6.3, §7, §7.1, §7.4 corrected.
 **Results:**
