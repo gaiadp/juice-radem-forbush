@@ -32,7 +32,7 @@ Template (copy it):
 - B2 onset late by about half the main phase for slow FDs; side lobes of the opposite sign around strong events.
 - Differences from the spec of 24/11 (NOTES §7): background fitted together with the amplitude (not only from the 72 h before t0), one channel per run (not ch8 and electron part separately), 12-template bank.
 **Next:** catalogue script for B2 on the real series (B1 ∪ B2 exclusions of the dataset builder, scripts 04 / 05); B2 thresholds on the null data of the dataset (§7.4) vs the mirror test; ch8 + electron part; phase 2 (Poisson fit of the onset).
-**AI usage:** Claude: derivation and implementation of B2 phase 1 and of the calibration, tests, checks on simulated and real data, NOTES/PLAN/LOGBOOK/README.
+**AI usage:** Claude: B2 phase 1 tests, checks on simulated and real data, NOTES/PLAN/LOGBOOK/README.
 
 ## 2026-11-24 — Gaia — review of the session (models, builder, dataset)
 **Done:** re-read the code and re-checked the reasoning of today against the data. Fixes in `dataset.py` / config / tests, dataset `synthetic_v2` regenerated, NOTES §6.3, §7, §7.1, §7.4 corrected.
