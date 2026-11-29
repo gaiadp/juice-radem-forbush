@@ -19,7 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .detection import b2_candidates, matched_filter_bank, threshold_detector
+from .detection import BANK_TAU_D, b2_candidates, matched_filter_bank, template_bank, threshold_detector
 from .preprocessing import causal_baseline
 
 H = pd.Timedelta("1h")
@@ -28,19 +28,29 @@ H = pd.Timedelta("1h")
 @dataclass(frozen=True)
 class Detector:
     """One detector configuration. thresholds: ordered from the most sensitive to the strictest
-    (B0, B1: relative deviation, e.g. -0.03; B2: matched-filter score T)."""
+    (B0, B1: relative deviation, e.g. -0.03; B2: matched-filter score T).
+    mask: flag columns whose hours the detector ignores in its normal configuration (normal_mask).
+    B2 options: bank_fall_h = main phases of the bank (None = detection.BANK_FALL_H); quadratic =
+    quadratic local background; shape_filter = drop the candidates whose best template falls for
+    longer than its recovery e-folding time (fall_h > 24 tau_d)."""
     name: str
     kind: str  # "B0" (gaps version), "B1" or "B2"
     channel: str
     thresholds: tuple
+    mask: tuple = ()
+    bank_fall_h: tuple | None = None
+    quadratic: bool = False
+    shape_filter: bool = False
 
 
+B1_THRESHOLDS = tuple(np.round(np.arange(-0.015, -0.1001, -0.0025), 4))
+B2_THRESHOLDS = tuple(np.arange(3.0, 40.01, 0.5))
 DETECTORS = (
     Detector("B0 ch8", "B0", "ch8", tuple(np.round(np.arange(-0.01, -0.1201, -0.005), 4))),
-    Detector("B1 gcr", "B1", "gcr", tuple(np.round(np.arange(-0.015, -0.1001, -0.0025), 4))),
-    Detector("B1 ch8", "B1", "ch8", tuple(np.round(np.arange(-0.015, -0.1001, -0.0025), 4))),
-    Detector("B2 gcr", "B2", "gcr", tuple(np.arange(3.0, 40.01, 0.5))),
-    Detector("B2 ch8", "B2", "ch8", tuple(np.arange(3.0, 40.01, 0.5))),
+    Detector("B1 gcr", "B1", "gcr", B1_THRESHOLDS, mask=("sep_gcr",)),
+    Detector("B1 ch8", "B1", "ch8", B1_THRESHOLDS, mask=("sep_gcr",)),
+    Detector("B2 gcr", "B2", "gcr", B2_THRESHOLDS, mask=("sep_gcr",)),
+    Detector("B2 ch8", "B2", "ch8", B2_THRESHOLDS, mask=("sep_gcr",)),
 )
 PHI = {"gcr": 1.25}  # overdispersion of the counts (B2); single channels: 1
 
@@ -54,6 +64,16 @@ def _bool(s: pd.Series | None, index) -> pd.Series:
     if s is None:
         return pd.Series(False, index=index)
     return s.reindex(index).astype("boolean").fillna(False).astype(bool)
+
+
+def normal_mask(det: Detector, h: pd.DataFrame) -> pd.Series | None:
+    """Hours ignored by the detector in its normal configuration: union of its mask columns."""
+    if not det.mask:
+        return None
+    m = pd.Series(False, index=h.index)
+    for c in det.mask:
+        m |= _bool(h.get(c), h.index)
+    return m
 
 
 def slow_reference(rate: pd.Series, mask: pd.Series | None = None, days: float = 27) -> pd.Series:
@@ -109,7 +129,9 @@ def detector_score(det: Detector, h: pd.DataFrame, mask: pd.Series | None, cfg: 
         return b1_series(h, det.channel, mask, cfg)
     if det.kind == "B2":
         nv = h[f"n_valid_{group_of(det.channel)}"]
-        return matched_filter_bank(h[f"{det.channel}_counts"], nv, mask=mask, phi=PHI.get(det.channel, 1.0))
+        bank = None if det.bank_fall_h is None else template_bank(fall_h=det.bank_fall_h, tau_d=BANK_TAU_D)
+        return matched_filter_bank(h[f"{det.channel}_counts"], nv, mask=mask, bank=bank,
+                                   phi=PHI.get(det.channel, 1.0), quadratic=det.quadratic)
     if det.kind == "B0":
         from .baseline_b0 import b0_deviation, daily_values
         b = cfg["b0"]
@@ -128,6 +150,8 @@ def detector_onsets(det: Detector, score, threshold: float, cfg: dict) -> pd.Ser
         c = threshold_detector(score, threshold, min_duration_h=12)
     elif det.kind == "B2":
         c = b2_candidates(score, threshold)
+        if det.shape_filter and len(c):
+            c = c[c["fall_h"] <= 24 * c["tau_d"]]
     else:
         from .baseline_b0 import detect_b0
         b = cfg["b0"]

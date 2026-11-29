@@ -1,0 +1,120 @@
+"""Step 12: catalogue of B2 on the real series (NOTES §7 B2): phase 1 (matched-filter bank, candidates
+above the threshold) + phase 2 (Poisson fit of each candidate: onset with 68 % / 95 % profile-likelihood
+interval, depth, main-phase duration, recovery time).
+
+Usage (from the repo root):
+    python scripts/12_b2_catalogue.py [--channel gcr] [--threshold T | --target-far 0.5] [--out FILE]
+Input : data/interim/radem_psa_hourly.parquet; results/tables/threshold_calibration_thresholds.csv
+        (scripts/11_threshold_calibration.py) for the threshold at --target-far false alarms per month,
+        unless --threshold is given (fallback if the table is missing: gcr 9.5, ch8 5)
+Output: results/tables/candidates_B2_<channel>.csv (or --out): one row per candidate, onsets in scope.
+        Columns read by scripts/05_nasa_comparison.py and by the dataset builder (`dataset.exclude_catalogues`):
+        onset, depth (NEGATIVE fraction, same sign as B1); onset = phase 2 when its fit is reliable, else
+        phase 1 (column onset_source; rule checked on V5 injections, NOTES §7 B2: mean absolute onset error
+        11 h vs 14 h for phase 2 alone and 16 h for phase 1); plus onset_p2, onset_lo68 / hi68 / lo95 / hi95
+        (profile-likelihood intervals of phase 2: too narrow, see NOTES), depth_err, fall_h, tau_d, lr, phi,
+        phase-1 values (onset_p1, score, p1_depth, p1_fall_h, p1_tau_d), flags reliable, fall_at_bound,
+        ci_at_edge, onset_in_sep_tail, masked_frac_ci68, fit_ok; fitted background (bg_rate, bg_slope_d)
+        and fit window (fit_start, fit_end), and the scan settings (sep_mask, scan_phi), read by
+        scripts/04_plot_candidates.py --detector B2 to redraw the fit and the score.
+For the exclusions of the dataset builder use a LOW threshold (more real events kept out of the hosts),
+e.g. --threshold 6 --out results/tables/candidates_B2_gcr_low.csv.
+"""
+import argparse
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from radem_fd.config import load_config, path  # noqa: E402
+from radem_fd.detection import b2_candidates, matched_filter_bank, poisson_fd_fit  # noqa: E402
+
+PHI = {"gcr": 1.25}
+FALLBACK_THRESHOLD = {"gcr": 9.5, "ch8": 5.0}
+H = pd.Timedelta("1h")
+
+
+def threshold_from_calibration(tables: Path, channel: str, target: float) -> float | None:
+    f = tables / "threshold_calibration_thresholds.csv"
+    if not f.exists():
+        return None
+    t = pd.read_csv(f)
+    r = t[(t["detector"] == f"B2 {channel}") & np.isclose(t["target_far"], target)]
+    return float(r["threshold"].iloc[0]) if len(r) and np.isfinite(r["threshold"].iloc[0]) else None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--channel", default="gcr", choices=["gcr", "ch8"])
+    ap.add_argument("--threshold", type=float, default=None, help="B2 score threshold (overrides --target-far)")
+    ap.add_argument("--target-far", type=float, default=0.5, help="false alarms per month (calibration table)")
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+    cfg = load_config()
+    tables = path(cfg, "tables_dir")
+    c = args.channel
+    thr, src = args.threshold, "--threshold"
+    if thr is None:
+        thr, src = threshold_from_calibration(tables, c, args.target_far), f"calibration at {args.target_far}/month"
+    if thr is None:
+        thr, src = FALLBACK_THRESHOLD[c], "fallback (no calibration table)"
+    h = pd.read_parquet(path(cfg, "psa_hourly"))
+    nv = h["n_valid_gcr"] if c == "gcr" else h["n_valid_ch"]
+    mask = h["sep_gcr"].astype("boolean").fillna(False).astype(bool)
+    scope = h["in_scope"].astype(bool)
+    print(f"B2 on {c}: threshold T > {thr:g} ({src}); sep_gcr hours masked ({mask[scope].mean():.1%} in scope)")
+
+    scan = matched_filter_bank(h[f"{c}_counts"], nv, mask=mask, phi=PHI.get(c, 1.0))
+    cand = b2_candidates(scan[scope], thr)
+    print(f"Phase 1: {len(cand)} candidates")
+    rows, t_start = [], time.time()
+    for _, p1 in cand.iterrows():
+        fit = poisson_fd_fit(h[f"{c}_counts"], nv, p1["onset"], mask=mask,
+                             start={"depth": p1["depth"], "fall_h": p1["fall_h"], "tau_h": 24 * p1["tau_d"]})
+        row = {"channel": c, "method": "B2", "threshold": thr, "sep_mask": "sep_gcr", "scan_phi": PHI.get(c, 1.0),
+               "onset_p1": p1["onset"], "score": p1["score"],
+               "p1_depth": -p1["depth"], "p1_fall_h": p1["fall_h"], "p1_tau_d": p1["tau_d"], "fit_ok": fit["ok"]}
+        if fit["ok"]:
+            row.update({k: fit[k] for k in ("onset_lo68", "onset_hi68", "onset_lo95", "onset_hi95",
+                                            "depth_err", "fall_h", "tau_d", "lr", "phi", "masked_frac_ci68",
+                                            "ci_at_edge", "ci68_contiguous", "fall_at_bound", "reliable",
+                                            "bg_rate", "bg_slope_d", "fit_start", "fit_end")})
+            row["onset_p2"] = fit["onset"]
+            row["depth"] = -fit["depth"]
+        else:
+            row.update({"depth": -p1["depth"], "reliable": False})
+        row["onset_source"] = "p2" if row["reliable"] else "p1"
+        row["onset"] = row["onset_p2"] if row["reliable"] else p1["onset"]
+        on = pd.Timestamp(row["onset"]).floor("h")
+        row["onset_in_sep_tail"] = bool(h["sep_tail"].loc[on - 6 * H:on + 6 * H].astype(bool).any()) \
+            if "sep_tail" in h else False
+        rows.append(row)
+    out = pd.DataFrame(rows)
+    if len(out):
+        out = out[scope.reindex(pd.DatetimeIndex(out["onset"]).floor("h"), fill_value=False).to_numpy()]
+        out = out.sort_values("onset").reset_index(drop=True)
+    dest = Path(args.out) if args.out else tables / f"candidates_B2_{c}.csv"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    out.to_csv(dest, index=False)
+    print(f"Phase 2: {int(out['fit_ok'].sum()) if len(out) else 0} fits ok in {time.time() - t_start:.0f} s")
+    if len(out):
+        ok = out[out["fit_ok"]]
+        w68 = (ok["onset_hi68"] - ok["onset_lo68"]) / H
+        shift = (ok["onset_p2"] - ok["onset_p1"]) / H
+        print(f"  onset phase 2 - phase 1: median {shift.median():+.0f} h (10-90 %: {shift.quantile(0.1):+.0f} / "
+              f"{shift.quantile(0.9):+.0f} h); 68 % interval width: median {w68.median():.0f} h")
+        print(f"  onset from phase 2 (reliable fit): {int((out['onset_source'] == 'p2').sum())}, "
+              f"from phase 1: {int((out['onset_source'] == 'p1').sum())}")
+        print(f"  depth: {(-out['depth']).min():.3f} - {(-out['depth']).max():.3f}; onset in an SEP tail: "
+              f"{int(out['onset_in_sep_tail'].sum())}; interval at the edge of the search: "
+              f"{int(ok['ci_at_edge'].sum())}")
+    print(f"Saved {dest} ({len(out)} candidates). NASA comparison: "
+          f"python scripts/05_nasa_comparison.py --candidates {dest}")
+
+
+if __name__ == "__main__":
+    main()

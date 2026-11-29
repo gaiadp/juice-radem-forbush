@@ -49,8 +49,8 @@ def injector_study():
 
 
 def normal_mask(det: cal.Detector, w: pd.DataFrame):
-    """Mask of the detector in its normal configuration."""
-    return None if det.kind == "B0" else w["sep_gcr"]
+    """Mask of the detector in its normal configuration (calibration.normal_mask)."""
+    return cal.normal_mask(det, w)
 
 
 def candidates_per_month(h, cfg, thresholds) -> dict:
@@ -67,7 +67,11 @@ def candidates_per_month(h, cfg, thresholds) -> dict:
     return out
 
 
-def run_injections(h, cfg, sigma, thresholds, n_fd, n_null, n_sep) -> pd.DataFrame:
+def injected_windows(h, cfg, n_fd, n_null, n_sep):
+    """V5 injections in a fixed random order (seed of the config): n_fd FDs (SEP before the onset with
+    the probability of the config, second FD), n_null hosts without injection, n_sep SEP episodes
+    without FD. Yields (row, window): row = kind, onset, has_sep and the FD parameters; window = the
+    host window with the injected counts (baselines and flags still to recompute: synthetic.rederive)."""
     s09 = injector_study()
     sc, hc = cfg["synthetic"], cfg["synthetic"]["hosts"]
     hosts = s09.host_hours(h, cfg, "any")
@@ -79,8 +83,7 @@ def run_injections(h, cfg, sigma, thresholds, n_fd, n_null, n_sep) -> pd.DataFra
     print(f"Injections: {len(hosts)} possible onset hours, {len(episodes)} SEP episodes in the pool")
     rng = np.random.default_rng(sc["seed"] + 100)
     plan = ["FD"] * n_fd + ["NULL"] * n_null + ["SEP"] * n_sep
-    rows, t_start = [], time.time()
-    for i, kind in enumerate(plan):
+    for kind in plan:
         t = hosts[int(rng.integers(len(hosts)))]
         w = h.loc[t - before:t + after, s09.COLS + ["in_scope"]]
         fd = syn.sample_fd_v2(rng, sc["fd"]) if kind == "FD" else None
@@ -93,23 +96,30 @@ def run_injections(h, cfg, sigma, thresholds, n_fd, n_null, n_sep) -> pd.DataFra
             fd2 = syn.sample_fd_v2(rng, sc["fd"])
             fd2["depth"] = fd["depth"] * float(rng.uniform(*sc["second_fd_depth_ratio"]))
             wi = syn.inject_v2(wi, t2, fd2, None, rng)
-        wr = syn.rederive(wi, cfg, sigma)
         row = {"kind": kind, "onset": t, "has_sep": sep is not None}
         if fd is not None:
             share8 = float((w["ch8_counts"] / w["gcr_counts"]).median())
             row.update(depth_ch8=fd["depth"],
                        depth_gcr=fd["depth"] * (share8 + (1 - share8) * fd["ratio"]["electrons"]),
                        fall_h=fd["fall_h"], slow=fd["slow"], tau_d=fd["tau_d"], two_step=fd["two_step"])
+        yield row, wi
+
+
+def run_injections(h, cfg, sigma, thresholds, n_fd, n_null, n_sep) -> pd.DataFrame:
+    rows, t_start = [], time.time()
+    n = n_fd + n_null + n_sep
+    for i, (row, wi) in enumerate(injected_windows(h, cfg, n_fd, n_null, n_sep)):
+        wr = syn.rederive(wi, cfg, sigma)
         for det in cal.DETECTORS:
             score = cal.detector_score(det, wr, normal_mask(det, wr), cfg)
             for target, thr in thresholds[det.name].items():
                 if np.isfinite(thr):
-                    ok, err = cal.hit(cal.detector_onsets(det, score, thr, cfg), t)
+                    ok, err = cal.hit(cal.detector_onsets(det, score, thr, cfg), row["onset"])
                     row[f"{det.name}|{target}|hit"] = ok
                     row[f"{det.name}|{target}|err_h"] = err
         rows.append(row)
         if (i + 1) % 200 == 0:
-            print(f"  {i + 1}/{len(plan)} ({time.time() - t_start:.0f} s)")
+            print(f"  {i + 1}/{n} ({time.time() - t_start:.0f} s)")
     return pd.DataFrame(rows)
 
 

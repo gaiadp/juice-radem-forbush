@@ -80,3 +80,22 @@ def test_hit_and_corrected_recall():
     assert ok and err == 42.0
     assert not cal.hit(on, t, after_h=24)[0]
     assert abs(cal.corrected_recall(0.6, 0.2) - 0.5) < 1e-12
+
+
+def test_detector_options_mask_bank_shape():
+    h = table(days=80, fd_depth=0.08, fd_onset_h=40 * 24, seed=5)
+    h.iloc[100:110, h.columns.get_loc("sep_flag")] = True
+    h.iloc[300:305, h.columns.get_loc("sep_gcr")] = True
+    assert cal.normal_mask(cal.DETECTORS[0], h) is None                       # B0: no mask
+    both = cal.Detector("x", "B2", "gcr", (5.0,), mask=("sep_gcr", "sep_flag"))
+    assert int(cal.normal_mask(both, h).sum()) == 15
+    small = cal.Detector("B2 small bank", "B2", "gcr", (5.0,), bank_fall_h=(3.0, 10.0))
+    s = cal.detector_score(small, h, None, CFG)
+    assert set(s["fall_h"].dropna().unique()) <= {3.0, 10.0}
+    plain = cal.Detector("B2", "B2", "gcr", (5.0,))
+    shape = cal.Detector("B2 shape", "B2", "gcr", (5.0,), shape_filter=True)
+    sc = cal.detector_score(plain, h, None, CFG)
+    on_plain = cal.detector_onsets(plain, sc, 5.0, CFG)
+    on_shape = cal.detector_onsets(shape, sc, 5.0, CFG)
+    assert set(on_shape) <= set(on_plain)
+    assert cal.hit(on_shape, h.index[40 * 24])[0]                             # the 12 h / 3 d FD stays

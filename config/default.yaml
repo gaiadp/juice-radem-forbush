@@ -91,6 +91,13 @@ psa:
     tail_channel: "hi2"    # sep_tail: centred mean of this channel's x_rel ...
     tail_window_h: 6       # ... over this many hours ...
     tail_xrel: 0.5         # ... above +50%: SEP tail, FD onset uncertain (hours kept)
+    fallback_reference: true   # true: where the causal baseline is missing (first days after a long gap)
+                               # sep_tail / sep_gcr use a centred median of the same channel ...
+    fallback_min_h: 72         # ... over 14 d with at least these hours without sep_flag
+    decay_x: null          # e.g. 2.0: sep_gcr extended forward while the centred mean of decay_channel
+    decay_channel: "ch1"   # over decay_window_h stays above decay_x x its reference (SEP decay below
+    decay_window_h: 6      # the hourly threshold of sep_gcr); null = off. Off: on V5 injections it loses
+                           # more FDs after an SEP than the SEP-only false alarms it removes (29/11)
   compare_shifts_min: [-120, -60, -3, -2, -1, 0, 1, 2, 3, 60, 120]   # PSA vs CSV time shifts tested
 
 synthetic:

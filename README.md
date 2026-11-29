@@ -88,8 +88,9 @@ python scripts/01_preprocess_psa.py        # -> data/interim/radem_psa_hourly.pa
 python scripts/02_baseline_detection.py    # B1 on 2025, --channel ch8 by default (--channel gcr = combined channel)
                                            #   -> results/tables/candidates_B1_<channel>.csv
 python scripts/03_channel_selection.py     # -> results/tables/chsel_*.csv, report/figures/chsel_*.{pdf,png}
-python scripts/04_plot_candidates.py       # quick-look figure of each B1 candidate, --channel gcr by default
-                                           #   -> results/figures/candidates_B1_<channel>/*.png + index.csv
+python scripts/04_plot_candidates.py       # quick-look figure of each B1 candidate, --channel gcr by default;
+                                           #   --detector B2 for the B2 catalogue (after script 12)
+                                           #   -> results/figures/candidates_<B1|B2>_<channel>/*.png + index.csv
 python scripts/05_nasa_comparison.py       # FD catalogue vs NASA predictions (default candidates_B1_gcr.csv):
                                            #   many-to-one, undeterminable, null rate from random times
                                            #   -> results/tables/nasa_vs_<name>_{tol*h,groups_tol*h,summary,pairs}.csv
@@ -100,6 +101,10 @@ python scripts/11_threshold_calibration.py # thresholds of B0 / B1 / B2 at 0.25,
                                            #   (mirror test) + recall on V5 injections (~5 min; needs
                                            #   candidates_B1_gcr.csv) -> results/tables/threshold_calibration_*.csv,
                                            #   report/figures/threshold_calibration.{png,pdf}
+python scripts/12_b2_catalogue.py          # B2 on the real series: phase 1 (threshold from script 11) + phase 2
+                                           #   (Poisson fit of the onset, ~1 min) -> results/tables/candidates_B2_<channel>.csv
+python scripts/13_b2_variants.py           # SEP-flag and B2 variants at the same false-alarm rate, same
+                                           #   injections for all (~15 min) -> results/tables/b2_variants_*.csv
 
 # older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl

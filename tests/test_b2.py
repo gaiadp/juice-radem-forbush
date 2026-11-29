@@ -112,3 +112,92 @@ def test_candidates_merge_close_peaks():
     cand = b2_candidates(pd.DataFrame({"T": x}, index=idx), threshold=5.0, merge_gap_h=48)
     assert list(cand.onset) == [idx[50], idx[150]]
     assert list(cand.run_h) == [5, 1]
+
+
+def _phase2(counts, n, onset_guess, mask=None):
+    from radem_fd.detection import poisson_fd_fit
+    return poisson_fd_fit(counts, n, onset_guess, mask=mask, search_before_h=48, search_after_h=24,
+                          start={"depth": 0.05, "fall_h": 30.0, "tau_h": 96.0})
+
+
+def test_poisson_fit_recovers_a_slow_onset():
+    """Phase 1 is late for slow main phases; the Poisson fit of phase 2 finds the true onset."""
+    onset = 30 * 24
+    counts, n = simulate(days=60, depth=0.06, onset_h=onset, fall_h=60, tau_h=96, seed=11)
+    truth = counts.index[onset]
+    r = _phase2(counts, n, truth + pd.Timedelta("30h"))  # phase-1-like late guess
+    assert r["ok"]
+    assert abs((r["onset"] - truth) / pd.Timedelta("1h")) <= 15  # slow ramp: the onset is less sharp
+    # (coverage of the intervals is measured on injections, not asserted on one realisation)
+    assert abs(r["depth"] - 0.06) < 0.01 and r["lr"] > 100 and 0.8 < r["phi"] < 1.3
+    assert 30 < r["fall_h"] < 100
+
+
+def test_poisson_fit_masked_onset_widens_the_interval():
+    onset = 30 * 24
+    counts, n = simulate(days=60, depth=0.05, onset_h=onset, fall_h=6, tau_h=72, seed=12)
+    truth = counts.index[onset]
+    free = _phase2(counts, n, truth)
+    mask = pd.Series(False, index=counts.index)
+    mask.iloc[onset - 18:onset + 6] = True  # e.g. SEP hours around the onset
+    masked = _phase2(counts, n, truth, mask=mask)
+    w = lambda r: (r["onset_hi68"] - r["onset_lo68"]) / pd.Timedelta("1h")  # noqa: E731
+    assert w(masked) > w(free)
+    assert masked["masked_frac_ci68"] > 0
+    assert masked["onset_lo95"] <= truth <= masked["onset_hi95"]
+
+
+def test_poisson_fit_needs_data():
+    counts, n = simulate(days=30, seed=13)
+    counts.iloc[:] = np.nan
+    assert not _phase2(counts, n, counts.index[15 * 24])["ok"]
+
+
+def test_fd_model_rate_redraws_the_fit():
+    """The model rebuilt from the stored fit (bg_rate, bg_slope_d, shape) follows the true rate."""
+    from radem_fd.detection import fd_model_rate
+    onset = 30 * 24
+    counts, n = simulate(days=60, depth=0.06, onset_h=onset, fall_h=20, tau_h=96, seed=14)
+    r = _phase2(counts, n, counts.index[onset] + pd.Timedelta("6h"))
+    assert r["ok"] and r["fit_start"] < r["onset"] < r["fit_end"]
+    idx = pd.date_range(r["fit_start"], r["fit_end"], freq="1h", inclusive="left")
+    m = fd_model_rate(idx, r["onset"], r["depth"], r["fall_h"], r["tau_d"], r["bg_rate"], r["bg_slope_d"])
+    assert list(m.columns) == ["model", "background"] and m.index.equals(idx)
+    assert (m["model"] <= m["background"] + 1e-12).all()
+    assert m["model"].min() / m["background"].loc[m["model"].idxmin()] == pytest.approx(1 - r["depth"], abs=0.01)
+    # same expected counts as inside the fit (parameters relative to onset_guess)
+    from radem_fd.detection import _poisson_terms
+    guess = counts.index[onset] + pd.Timedelta("6h")
+    t_h = np.asarray((idx - guess) / pd.Timedelta("1h"), dtype=float)
+    t0b = (r["onset"] - guess) / pd.Timedelta("1h")
+    b0 = np.log(r["bg_rate"]) - r["bg_slope_d"] * t0b / 24
+    p = [b0, r["bg_slope_d"], r["depth"], np.log(r["fall_h"]), np.log(24 * r["tau_d"])]
+    nn = n.reindex(idx).to_numpy()
+    mu = _poisson_terms(p, t0b, t_h, t_h / 24, counts.reindex(idx).to_numpy(), nn, np.ones(len(idx)))[2]
+    assert np.allclose(m["model"].to_numpy() * nn, mu, rtol=1e-10)
+    # and close to the true rate (noise: within 2 %)
+    t = np.arange(len(counts), dtype=float)
+    true = RATE * (1 + 0.002 * (t - t[len(t) // 2]) / 24) * (1 - 0.06 * fd_shape(t + 0.5 - onset, 20, 96))
+    true = pd.Series(true, index=counts.index).reindex(idx)
+    assert (m["model"] / true - 1).abs().max() < 0.02
+
+
+def test_quadratic_background_follows_curvature():
+    """A slow parabolic variation biases T with the linear background, not with the quadratic one,
+    which is still N(0, 1) under the null."""
+    rng = np.random.default_rng(21)
+    idx = pd.date_range("2025-03-01", periods=120 * 24, freq="1h", tz="UTC")
+    t = np.arange(len(idx), dtype=float)
+    rate = RATE * (1 + 0.04 * np.sin(2 * np.pi * t / (20 * 24)))   # 4 % wave, 20-day period
+    n = pd.Series(60.0, index=idx)
+    counts = pd.Series(rng.poisson(rate * 60).astype(float), index=idx)
+    lin = matched_filter_scan(counts, n, phi=1.0, fall_h=30, tau_h=144)["T"].dropna().to_numpy()[::100]
+    quad = matched_filter_scan(counts, n, phi=1.0, fall_h=30, tau_h=144, quadratic=True)["T"].dropna().to_numpy()[::100]
+    assert np.std(lin) > 2.0
+    assert 0.7 < np.std(quad) < 1.5 and abs(np.mean(quad)) < 0.5
+    # without curvature the quadratic version still finds an FD, with a lower score than the linear one
+    c2, n2 = simulate(depth=0.04, onset_h=30 * 24 + 5, seed=22)
+    a = matched_filter_scan(c2, n2, phi=1.0)["T"]
+    b = matched_filter_scan(c2, n2, phi=1.0, quadratic=True)["T"]
+    assert abs(int(np.nanargmax(b.to_numpy())) - (30 * 24 + 5)) <= 8   # the parabola absorbs part of the ramp
+    assert 0.5 * np.nanmax(a) < np.nanmax(b) < np.nanmax(a)

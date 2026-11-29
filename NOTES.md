@@ -442,6 +442,23 @@ group and the days of the event. Main points:
      context flag it misses January and October (§7).
    - The thresholds were set on quiet hours and on physical arguments, not tuned on the reference FDs
      (gold set, §6.3).
+   - **Changes of 29/11** (config `psa.sep`, `preprocessing.derive_hourly`; compared with
+     `scripts/13_b2_variants.py` at the same false-alarm rate, §7.4):
+     - `fallback_reference` (**on**): where the causal baseline is missing (first days after a long gap:
+       01–07/11/2025 and 14–26/01/2026, 435 in-scope hours), `sep_gcr` and `sep_tail` use a centred 14-day
+       median of the same channel (≥ 72 h without `sep_flag`); x_rel and z are unchanged. Before, no SEP
+       flag could be set there: the SEP spike of 19/01/2026 (+35 % on `gcr`) was not masked and became a
+       B2 candidate; now it is flagged (20 h). No change on the injections (the baseline exists near the
+       injected onsets).
+     - `decay_x` (**off**): `sep_gcr` extended forward while the 6 h mean of ch1 stays above 2× (or 3×) its
+       reference. Reason: the decay of an SEP keeps contaminating `gcr` below the hourly threshold of
+       `sep_gcr` (3σ ≈ +9 % on `gcr` in one hour; e.g. 02/03/2025 06 h, `gcr` +8.6 % with ch1 still ×14,
+       `sep_gcr` already off). `sep_gcr` would grow from 2.0 % to 5.9 % (×2) / 4.9 % (×3) of the in-scope
+       hours. Rejected: at 0.5 false alarms per month B2 `gcr` loses 16–18 injected FDs above 3 % depth and
+       gains 3 (recall with an SEP before the onset 0.77 → 0.69–0.70), for SEP-only false detections
+       11 % → 7–8 %; B1 `gcr` loses 12–18 and gains none; on the real series it removes the FDs of
+       05/01/2025 and 23/10/2025. Every strong FD follows an SEP, so a longer mask hides their onsets:
+       the decay of ch1 is more useful as a feature (M1) or as an "onset uncertain" tag than as a mask.
 
 ---
 

@@ -16,6 +16,26 @@ Template (copy it):
 
 ---
 
+## 2026-11-29 — Paolo — B2 phase 2, B2 catalogue and figures, error analysis of B2
+**Done:**
+- B2 phase 2 in `src/radem_fd/detection.py`: `poisson_fd_fit` (Poisson likelihood of the hourly counts with a log-linear background; onset by profile likelihood on a 3 h grid refined to 0.5 h, 68 % / 95 % intervals, depth error from the Fisher information × φ, flag `reliable`) and `fd_model_rate` (fitted model as a rate, for the figures). 4 tests in `tests/test_b2.py`.
+- `scripts/12_b2_catalogue.py`: phase 1 + phase 2 on the real series → `results/tables/candidates_B2_<channel>.csv` (onset = phase 2 if its fit is reliable, else phase 1; threshold from the calibration table at 0.5 false alarms per month).
+- `scripts/04_plot_candidates.py --detector B2` with `plotting.plot_b2_event` (rate with the fitted model and background, phase-1 score with the threshold, both onset estimates, profile intervals); panels 1–2 and the legend shared with the B1 figures through helpers (B1 figures unchanged, byte for byte). 1 test in `tests/test_plotting.py`. Full suite: 90 passed.
+**Results:**
+- Phase 2 on 155 V5 injections into the real `gcr` counts: median onset error +1 h (phase 1: +7 h); mean absolute error 11 h with the rule "phase 2 if reliable" (phase 1: 16 h). Profile intervals far too narrow (coverage 25 % for 68 %, 46 % for 95 %) → the onset uncertainty must come from the error quantiles of the injections.
+- Real catalogue (`gcr`, T > 9.5): 19 candidates, 13 with the onset from phase 2; NASA Impact confirmed 16/79 (B1: 25/79).
+- Expected at this operating point: about 8 of the 19 candidates are false alarms (mirror rate 0.5 per month × 16.4 months), plus SEP-induced ones (11 % of the injected SEP-only episodes); recall at 3–5 % depth 0.48.
+- Error analysis on the figures, three causes:
+  - **Slow background waves:** 07/11/2025, no SEP; fitted fall 90 h with a 6 h recovery, i.e. the opposite of an FD shape. The linear local background does not follow week-long waves.
+  - **SEP decay not covered by the flags:** `sep_gcr` is an hourly 3σ test (≈ +9 % on `gcr`). After the SEP of 28/02/2025 (`gcr` ×7), `sep_gcr` stops at 02/03 06:00 with `gcr` still at +8.6 % and ch1 at ×14; `sep_tail` is already off. The B1 candidate of 03/03/2025 is mostly this decay on top of the recovery of the FD of 26/02 (level after the SEP 50.5 counts/min, before it 44.5); B2 stays below the threshold there (T 7.1).
+  - **No SEP flags where the baseline is missing:** after the gap of 22/12/2025 the causal baseline is missing for 435 h (121 of them with `sep_flag`), so `sep_gcr` / `sep_tail` cannot be computed. The SEP spike of 19/01/2026 (+35 % on `gcr`) is not masked and becomes B2 candidate 16 (B1 cannot run there).
+- 16/03/2025 may be a real event (B1 onset 17/03 11:00, NASA Impact 17/03 11:34); the B2 onset is 27 h earlier (start of a slow ramp).
+**Problems / doubts:**
+- A longer SEP mask also hides the onsets of real FDs (every strong FD follows an SEP): the trade-off must be measured on injections.
+- SEPs of the shock that causes the FD vs other SEPs: the ESP peak at the shock arrival is not reproduced by V5 (SEP episode placed 6–96 h before the onset, no timing link), so M1 cannot learn it from V5. The most robust signature available in RADEM is the `gcr` level after the SEP vs before it.
+**Next:** SEP flags (fallback reference where the baseline is missing; contaminated period closed on ch1); B2 variants (shape check, bank without the 100 h templates, `sep_flag` masked, quadratic background), all compared with script 11 at the same false-alarm rate; NOTES §7 B2 / §7.4 and README for phase 2 and the full-Config-2 calibration.
+**AI usage:** Claude: phase 2, catalogue and figure scripts, tests, error analysis, LOGBOOK.
+
 ## 2026-11-27 — Paolo — B2 phase 1 and threshold calibration with the mirror test (branch `paolo/b2-calibration`)
 **Done:**
 - B2 phase 1 in `src/radem_fd/detection.py`: `fd_shape`, `fd_template`, `template_bank`, `matched_filter_scan` (weighted least squares of level + slope + template amplitude in a window common to all templates, 72 h before / 168 h after t0, computed for all hours at once with convolutions), `matched_filter_bank` (best of 12 templates, plus `T_rise` = same search for rises), `b2_candidates`. The sketch `template_matching` is removed (unused). 7 tests in `tests/test_b2.py`.

@@ -282,6 +282,30 @@ def sep_tail_flag(xrel: pd.Series, window_h: int = 6, threshold: float = 0.5) ->
     return (m > threshold).fillna(False).astype(bool).rename("sep_tail")
 
 
+def centred_reference(rate: pd.Series, days: int = 14, mask: pd.Series | None = None,
+                      segments: pd.Series | None = None, min_periods: int | None = None) -> pd.Series:
+    """Centred rolling median over `days` days, without the masked hours, never across a change of
+    `segments`. It uses the future, so it is NOT a baseline for the detectors: it is the fallback
+    reference of the SEP flags where the causal baseline is missing (e.g. after a long data gap)."""
+    x = rate.copy()
+    if mask is not None:
+        x[mask.reindex(x.index, fill_value=False)] = np.nan
+    seg = segments if segments is not None else pd.Series(0, index=x.index)
+    mp = min_periods if min_periods is not None else 1
+    return x.groupby(seg).transform(lambda s: s.rolling(f"{days}D", center=True, min_periods=mp).median())
+
+
+def extend_while(flag: pd.Series, hot: pd.Series) -> pd.Series:
+    """`flag` extended forward in time over the hours that follow it while `hot` stays True (a run of
+    flagged hours continues as long as the next hour is hot; NaN = not hot)."""
+    f = flag.fillna(False).astype(bool).to_numpy().copy()
+    k = hot.reindex(flag.index).astype("boolean").fillna(False).to_numpy(dtype=bool)
+    for i in range(1, len(f)):
+        if not f[i] and f[i - 1] and k[i]:
+            f[i] = True
+    return pd.Series(f, index=flag.index, name=flag.name)
+
+
 def sep_flag(rate: pd.Series, days: int = 14, n_sigma: float = 5.0) -> pd.Series:
     """True where a low-energy channel is > n_sigma (robust) above its rolling median."""
     med = rate.rolling(f"{days}D", min_periods=24).median()
@@ -299,6 +323,14 @@ def derive_hourly(h: pd.DataFrame, cfg: dict, channels: list[str], group_of: dic
     windows with injected events, by the synthetic injector (synthetic.py), so that synthetic data get
     exactly the same baselines and flags as real data.
     sigma_gcr: robust std of the GCR z on quiet hours; None = measure it on in_scope & ~sep_flag.
+    Options of config `psa.sep` (absent = previous behaviour):
+    - fallback_reference: where the causal baseline is missing (first days after a long gap), the SEP
+      flags use a centred median of the same channel (centred_reference, at least fallback_min_h hours
+      without SEP) instead; {c}_xrel and {c}_z are unchanged.
+    - decay_x (with decay_channel, decay_window_h): sep_gcr is extended forward from each flagged run
+      while the `decay_window_h` centred mean of decay_channel stays above decay_x times its reference
+      (causal baseline without SEP hours, or the fallback): the decay of an SEP keeps contaminating the
+      GCR channel below the hourly threshold of sep_gcr.
     Returns (derived columns, sigma used for sep_gcr or None)."""
     pc, psa = cfg["preprocessing"], cfg["psa"]
     sc = psa["sep"]
@@ -321,19 +353,46 @@ def derive_hourly(h: pd.DataFrame, cfg: dict, channels: list[str], group_of: dic
         extra[f"{c}_baseline"] = b
         extra[f"{c}_xrel"] = relative_deviation(h[f"{c}_rate"], b)
         extra[f"{c}_z"] = poisson_zscore(h[f"{c}_counts"], b, h[f"n_valid_{group_of[c]}"])
-    tx = f"{sc['tail_channel']}_xrel"
-    if tx in extra:
-        extra["sep_tail"] = sep_tail_flag(extra[tx], sc["tail_window_h"], sc["tail_xrel"])
+    fallback = bool(sc.get("fallback_reference", False))
+
+    def flag_reference(c: str) -> pd.Series:
+        """Reference of channel c for the SEP flags: its causal baseline, completed by the fallback."""
+        b = extra.get(f"{c}_baseline")
+        if b is None:
+            b = causal_baseline(h[f"{c}_rate"], pc["baseline_days"], mask=sep, segments=segments,
+                                min_periods=min_periods)
+            b = b.where(b > 0)
+        if fallback:
+            alt = centred_reference(h[f"{c}_rate"], pc["baseline_days"], mask=sep, segments=segments,
+                                    min_periods=int(sc.get("fallback_min_h", 72) * bins_per_day / 24))
+            b = b.fillna(alt.where(alt > 0))
+        return b
+
+    tc = sc["tail_channel"]
+    if f"{tc}_xrel" in extra:
+        tx = relative_deviation(h[f"{tc}_rate"], flag_reference(tc)) if fallback else extra[f"{tc}_xrel"]
+        extra["sep_tail"] = sep_tail_flag(tx, sc["tail_window_h"], sc["tail_xrel"])
     scope = in_scope if in_scope is not None else pd.Series(True, index=h.index)
     quiet = scope & ~sep
-    gz = f"{sc['gcr_channel']}_z"
+    gc = sc["gcr_channel"]
+    gz = f"{gc}_z"
     sigma = None
     if gz in extra:
         # sep_gcr only near an SEP seen by ch1/ch2 or hi2 (NOTES §2.5): outside, a GCR channel above
         # its baseline is baseline lag or an instrumental step, not SEP contamination
         ctx_pad = sc.get("gcr_context_pad_h")
         ctx = None if ctx_pad is None else sep | extra.get("sep_tail", False)
+        z = poisson_zscore(h[f"{gc}_counts"], flag_reference(gc), h[f"n_valid_{group_of[gc]}"]) \
+            if fallback else extra[gz]
+        if sigma_gcr is None:  # robust std of the normal z, also when the fallback is used
+            sigma_gcr = robust_std(extra[gz][quiet.reindex(extra[gz].index, fill_value=False)])
         extra["sep_gcr"], sigma = sep_contamination_flag(
-            extra[gz], quiet, sc["gcr_sigma"], sc["gcr_pad_h"], context=ctx,
+            z, quiet, sc["gcr_sigma"], sc["gcr_pad_h"], context=ctx,
             context_pad_h=ctx_pad if ctx_pad is not None else 0, sigma=sigma_gcr)
+        if sc.get("decay_x") is not None:
+            dc = sc.get("decay_channel", "ch1")
+            ratio = h[f"{dc}_rate"] / flag_reference(dc)
+            wd = int(sc.get("decay_window_h", 6))
+            hot = ratio.rolling(wd, center=True, min_periods=max(1, wd // 2)).mean() > sc["decay_x"]
+            extra["sep_gcr"] = extend_while(extra["sep_gcr"], hot)
     return pd.DataFrame(extra, index=h.index), sigma
