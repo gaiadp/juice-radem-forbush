@@ -21,8 +21,8 @@ Output: results/tables/candidates_B2_<channel>.csv (or --out): one row per candi
         p1_depth_err_ch8, p1_depth_electrons, p1_depth_err_electrons; negative) and their coherence
         coherence_z (calibration.b2_parts: ~N(0, 1) for a real FD, |z| > 3 = the two detector heads
         disagree).
-For the exclusions of the dataset builder use a LOW threshold (more real events kept out of the hosts),
-e.g. --threshold 6 --out results/tables/candidates_B2_gcr_low.csv.
+For the dataset builder: --threshold 6 --out results/tables/candidates_B2_gcr_low.csv (config
+`dataset.exclude_catalogues` with labels_only: true = ignore labels only, NOTES §6.3).
 """
 import argparse
 import sys

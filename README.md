@@ -95,16 +95,23 @@ python scripts/05_nasa_comparison.py       # FD catalogue vs NASA predictions (d
                                            #   many-to-one, undeterminable, null rate from random times
                                            #   -> results/tables/nasa_vs_<name>_{tol*h,groups_tol*h,summary,pairs}.csv
 python scripts/10_build_dataset.py         # synthetic training set (V5 injector, 5 month-block CV folds, ~5 min;
-                                           #   needs candidates_B1_gcr.csv; --check, --gold FILE, --scale 0.05)
+                                           #   needs candidates_B1_gcr.csv and candidates_B2_gcr_low.csv (script 12
+                                           #   --threshold 6, below); --check, --gold FILE, --scale 0.05)
                                            #   -> data/processed/synthetic_v2/, read with radem_fd.dataset.load
 python scripts/11_threshold_calibration.py # thresholds of B0 / B1 / B2 at 0.25, 0.5, 1 false alarm per month
                                            #   (mirror test) + recall on V5 injections (~5 min; needs
                                            #   candidates_B1_gcr.csv) -> results/tables/threshold_calibration_*.csv,
                                            #   report/figures/threshold_calibration.{png,pdf}
 python scripts/12_b2_catalogue.py          # B2 on the real series: phase 1 (threshold from script 11) + phase 2
-                                           #   (Poisson fit of the onset, ~1 min) -> results/tables/candidates_B2_<channel>.csv
+                                           #   (Poisson fit of the onset, ~1 min) -> results/tables/candidates_B2_<channel>.csv;
+                                           #   --threshold 6 --out results/tables/candidates_B2_gcr_low.csv for the
+                                           #   ignore labels of the dataset builder (~2 min)
 python scripts/13_b2_variants.py           # SEP-flag and B2 variants at the same false-alarm rate, same
                                            #   injections for all (~15 min) -> results/tables/b2_variants_*.csv
+python scripts/14_null_thresholds.py       # thresholds of B0 / B1 / B2 on the null data (real series, known events
+                                           #   = catalogues of the other detectors) vs the mirror test (~10 s;
+                                           #   --recall: recall on the injections of script 11, ~6 min)
+                                           #   -> results/tables/null_{far,thresholds,recall}.csv
 
 # older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl

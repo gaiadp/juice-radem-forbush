@@ -167,12 +167,17 @@ dataset:
   tail_d: 1                    # hours after it (sep_gcr padding), not saved
   onset_offset_d: [3, 8]       # onset position inside the visible span (>= 72 h before, >= 144 h after)
   min_valid_frac: 0.8          # valid gcr hours in the visible span
-  # Real events kept out of the hosts: catalogue files (columns onset, optional depth) + reference FDs.
-  # v1: B1 on gcr. Once B2 exists add its catalogue at a low threshold (union B1 ∪ B2), and the gold-set
-  # events once the quiz is done (check with dataset.gold_overlap), then regenerate.
+  # Real events: catalogue files (columns onset, optional depth) + reference FDs. Every catalogue makes
+  # the anchors near its events "ignore" (real_ignore_h); without labels_only its events are also kept out
+  # of the hosts (rules below) and mark null.near_real. B2 at a low threshold (T > 6:
+  # scripts/12_b2_catalogue.py --threshold 6 --out results/tables/candidates_B2_gcr_low.csv) only with
+  # labels_only: as a host exclusion it would cut the possible negative starts from 1,989 to 771 (5 months
+  # of 20 instead of 10), at T > 6 the mirror test finds as many false alarms as real candidates, and in
+  # near_real it would hide the false alarms of the detectors compared with it (NOTES §6.3, §7.4).
+  # Gold-set events once the quiz is done (check with dataset.gold_overlap), then regenerate.
   exclude_catalogues:
     - {file: results/tables/candidates_B1_gcr.csv}
-    # - {file: results/tables/candidates_B2_gcr.csv}
+    - {file: results/tables/candidates_B2_gcr_low.csv, labels_only: true}
   strong_depth: -0.05          # real events at least this deep (or without depth) ...
   strong_exclude_d: 14         # ... are at least this far from an injected FD onset (as V5)
   negative_clear_d: 3          # SEP-only / plain windows: no real event within this of the visible span

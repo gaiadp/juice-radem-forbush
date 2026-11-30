@@ -117,3 +117,23 @@ def test_coherence_veto_drops_a_one_head_drop_only():
     on_veto = cal.detector_onsets(veto, cal.detector_score(veto, h, None, CFG), 8.0, CFG)
     assert cal.hit(on_plain, idx[real])[0] and cal.hit(on_plain, idx[art])[0]
     assert cal.hit(on_veto, idx[real])[0] and not cal.hit(on_veto, idx[art])[0]
+
+
+def test_null_far_table_never_uses_the_own_catalogue():
+    """A real FD found by B2: a false alarm for the raw estimate; for `others` only if the event is in a B2
+    catalogue (the own one is never used), not if it is in a B1 catalogue or among the reference FDs."""
+    onset = 60 * 24
+    h = table(fd_depth=0.08, fd_onset_h=onset)
+    t = h.index[onset]
+    det = cal.Detector("B2 gcr", "B2", "gcr", (8.0,), mask=("sep_gcr",))
+
+    def run(source):
+        real = pd.DataFrame({"onset": [t], "end": [t], "source": [source]})
+        return cal.null_far_table(h, [det], CFG, real).iloc[0]
+
+    own, other, ref = run("candidates_B2_gcr"), run("candidates_B1_gcr"), run("reference_X")
+    assert own["n_raw"] >= 1 and own["n_others"] == own["n_raw"] and own["n_reference"] == own["n_raw"]
+    assert other["n_others"] == other["n_raw"] - 1 and other["n_reference"] == other["n_raw"]
+    assert ref["n_others"] == ref["n_reference"] == ref["n_raw"] - 1
+    # exposure: the 3 days around the event are left out (±3 d = 6 days of the 120)
+    assert np.isclose(other["months_raw"] - other["months_others"], 6 / 30.44, rtol=0.02)

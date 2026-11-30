@@ -209,6 +209,47 @@ def far_table(h: pd.DataFrame, detectors, cfg: dict, mask: pd.Series, days: floa
     return pd.DataFrame(rows)
 
 
+NULL_ESTIMATES = ("raw", "others", "reference")
+
+
+def null_far_table(h: pd.DataFrame, detectors, cfg: dict, real: pd.DataFrame, pad_d: float = 3) -> pd.DataFrame:
+    """False alarms on the null data (NOTES §7.4): the real hourly table unchanged, every detector in its
+    normal configuration (normal_mask), candidates with onset in scope. Three estimates per detector and
+    threshold, each = candidates per month of exposure (in-scope hours with valid data of the channel and
+    not masked), the candidates and the exposure within pad_d of a known real event left out:
+      raw       : no event left out (upper bound: the real FDs count as false alarms);
+      others    : events of the catalogues of the OTHER detector kinds (a B2 candidate near a B1 candidate
+                  is not a false alarm, and vice versa) + reference FDs. A detector never uses its own
+                  catalogue: it finds exactly its own catalogue events, so they would give zero false
+                  alarms above the catalogue threshold by construction. Biased low where the detectors
+                  share false alarms (slow waves seen by both), high where a real FD is missed by the others;
+      reference : reference FDs only (independent of every detector).
+    `real` = dataset.load_catalogues (columns onset, end, source); a catalogue belongs to kind K if its
+    source starts with "candidates_K_"."""
+    from .dataset import _near
+    pad = pd.Timedelta(days=pad_d)
+    scope = _bool(h.get("in_scope", pd.Series(True, index=h.index)), h.index)
+    ref = real["source"].str.startswith("reference_")
+    rows = []
+    for det in detectors:
+        own = real["source"].str.startswith(f"candidates_{det.kind}_")
+        events = {"raw": real.iloc[0:0], "others": real[~own], "reference": real[ref]}
+        mask = normal_mask(det, h)
+        expo = scope & h[f"{det.channel}_counts"].notna() & ~_bool(mask, h.index)
+        score = detector_score(det, h, mask, cfg)
+        near_h = {k: _near(h.index, e, pad) for k, e in events.items()}
+        months = {k: float((expo & ~near_h[k]).sum()) / 24 / 30.44 for k in events}
+        for thr in det.thresholds:
+            on = pd.DatetimeIndex(detector_onsets(det, score, thr, cfg))
+            on = on[scope.reindex(on.floor("h"), fill_value=False).to_numpy()]
+            row = {"detector": det.name, "threshold": float(thr)}
+            for k, e in events.items():
+                n = int((~_near(on, e, pad)).sum())
+                row.update({f"n_{k}": n, f"months_{k}": months[k], f"far_{k}": n / months[k]})
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def threshold_at_far(thresholds, far, target: float) -> float:
     """Most sensitive threshold whose false-alarm rate, and that of every stricter threshold, is
     <= target (thresholds ordered from the most sensitive to the strictest). NaN if none."""

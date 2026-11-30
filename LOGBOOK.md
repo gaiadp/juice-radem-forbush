@@ -16,6 +16,20 @@ Template (copy it):
 
 ---
 
+## 2026-11-30 — Paolo — B2 events in the dataset builder, B1 / B2 thresholds on the null data
+**Done:**
+- Low-threshold B2 catalogue: `scripts/12_b2_catalogue.py --threshold 6 --out results/tables/candidates_B2_gcr_low.csv` (31 candidates). New option `labels_only` of the entries of `dataset.exclude_catalogues` (`dataset.load_catalogues`, `dataset._excluding`): its events only make the anchors near them *ignore*, they exclude no host and do not mark `near_real`. Config: B1 as before + B2 T > 6 with `labels_only: true`; clear error if a catalogue file is missing. Dataset not regenerated yet.
+- Thresholds on the null data: `calibration.null_far_table`, `scripts/14_null_thresholds.py` (estimates *raw*, *others* = catalogues of the other detector kinds + reference FDs, *reference* = reference FDs only; `--recall` = recall on the same V5 injections as script 11). 2 tests (full suite 99 passed). NOTES §6.3, §7 (B2 row), §7.4; PLAN; README.
+**Results:**
+- B2 T > 6: 14 candidates more than 3 d from every B1 candidate, all coherent (|z| ≤ 2.2). As host exclusions (like B1) they would cut the possible negative starts from 1,989 to 771 (months with negative windows 10 → 5 of 20) and the FD starts from 2,963 to 2,345, and at T > 6 the mirror test counts as many false alarms as real candidates (27 vs 26). As ignore labels: hosts unchanged; ignore share of the hours 0 → 14 % in the SEP-only / plain windows and 22 → 34 % in the FD windows (1,200-window build).
+- Thresholds at 0.5 false alarms per month (mirror / null *others* / *reference* / *raw*): B2 `gcr` T 9.5 / 8 / 10.5 / 11.5, B1 `gcr` −3.5 / −3.5 / −4.25 / −5.25 %. For all five detectors and the three rates the mirror threshold lies between *others* and *reference* → mirror thresholds kept.
+- Recall at 3–5 %, 0.5 per month, B2 `gcr` vs B1 `gcr`: 0.48 / 0.29 (mirror), 0.56 / 0.29 (*others*), 0.39 / 0.19 (*reference*), 0.24 / 0.12 (*raw*): B2 better with every estimate; the absolute recall changes by a factor ~2.
+**Problems / doubts:**
+- No null estimate is unbiased: *others* favours a detector whose false alarms coincide with catalogue events of the others (B0 ch8, compared with both B1 and B2, would get −1 % at 0.5 per month and recall 0.40 at 3–5 %, above B1 `gcr`); *reference* and *raw* count real FDs as false alarms. M1 / M2 with `near_real` from B1 ∪ B2 would be in the position of B0 → proposal: mirror test as the operating point of every detector, M1 / M2 included (NOTES §7.4), to decide with the team.
+- The low-threshold B2 catalogue in `near_real` would hide the false alarms of the detectors compared with it (41 % of the null hours instead of 26 %) → only for the labels.
+**Next:** dataset regenerated with the new SEP flags and the B2 ignore labels (with Gaia; `candidates_B2_gcr_low.csv` is not versioned: script 12 `--threshold 6` first); choice of the false-alarm estimate for M1 / M2; M1.
+**AI usage:** Claude: dataset-builder option, tests, docs.
+
 ## 2026-11-30 — Paolo — SEP flags, B2 variants at the same false-alarm rate, B2 on the two detector heads
 **Done:**
 - SEP flags (`preprocessing.derive_hourly`, config `psa.sep`): `fallback_reference` (on) = where the causal baseline is missing, `sep_gcr` and `sep_tail` use a centred 14-day median of the same channel (`centred_reference`, ≥ 72 h without `sep_flag`); `decay_x` (off) = `sep_gcr` extended forward while ch1 stays above x times its reference (`extend_while`). x_rel and z unchanged. 3 tests in `tests/test_psa.py`.
