@@ -15,6 +15,7 @@ B1 (plotting.plot_psa_event): (2) rate of the channel with 6 h rate and baseline
     curve with threshold, onset and minimum. The B1 parameters (threshold, smoothing, SEP mask) are
     read from the candidate table.
 B2 (plotting.plot_b2_event): (2) rate with the phase-2 fit (FD model and background) and its depth,
+    and the phase-1 depths of ch8 and of the electron part with their coherence (if in the table),
     (3) phase-1 score T (best template of the bank) with the threshold and the peak of the candidate;
     onset of the catalogue (solid) and the other estimate (dashed), phase-2 profile intervals (green
     bands, too narrow: NOTES §7 B2). The score is recomputed on the whole table with the settings stored
@@ -30,6 +31,7 @@ import matplotlib  # noqa: E402
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from radem_fd.calibration import PHI, group_of  # noqa: E402
@@ -98,6 +100,11 @@ def b2_figures(cand, h, nasa, args):
         else:
             other, other_label = (c.onset_p2 if fit_ok else None), "phase-2 onset (fit not reliable)"
         near, lag_h, near_txt = nearest_prediction(onset, nasa)
+        note = None
+        if pd.notna(getattr(c, "coherence_z", np.nan)):
+            note = (f"phase 1, same template: ch8 {100 * c.p1_depth_ch8:+.1f} ± {100 * c.p1_depth_err_ch8:.1f}%, "
+                    f"electrons {100 * c.p1_depth_electrons:+.1f} ± {100 * c.p1_depth_err_electrons:.1f}%, "
+                    f"coherence z {c.coherence_z:+.1f}")
         src = "phase 2" if c.onset_source == "p2" else ("phase 1: fit not reliable" if fit_ok else
                                                          "phase 1: no fit")
         line2 = "; ".join(t for t in ("onset in an SEP tail (uncertain)" if tail else "", near_txt) if t)
@@ -108,7 +115,7 @@ def b2_figures(cand, h, nasa, args):
             onset_other=other, onset_other_label=other_label, score=score, threshold=c.threshold,
             peak=(c.onset_p1, c.score), model=model, depth=-c.depth if fit_ok else None,
             depth_err=c.depth_err if fit_ok else None, fall_h=c.fall_h if fit_ok else None,
-            tau_d=c.tau_d if fit_ok else None,
+            tau_d=c.tau_d if fit_ok else None, note=note,
             interval68=(c.onset_lo68, c.onset_hi68) if fit_ok else None,
             interval95=(c.onset_lo95, c.onset_hi95) if fit_ok else None,
             onset_in_sep_tail=tail, predictions=nasa, title=title)

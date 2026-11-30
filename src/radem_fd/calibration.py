@@ -19,7 +19,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .detection import BANK_TAU_D, b2_candidates, matched_filter_bank, template_bank, threshold_detector
+from .detection import (BANK_TAU_D, b2_candidates, coherence_z, matched_filter_bank, matched_filter_parts,
+                        template_bank, threshold_detector)
 from .preprocessing import causal_baseline
 
 H = pd.Timedelta("1h")
@@ -32,7 +33,8 @@ class Detector:
     mask: flag columns whose hours the detector ignores in its normal configuration (normal_mask).
     B2 options: bank_fall_h = main phases of the bank (None = detection.BANK_FALL_H); quadratic =
     quadratic local background; shape_filter = drop the candidates whose best template falls for
-    longer than its recovery e-folding time (fall_h > 24 tau_d)."""
+    longer than its recovery e-folding time (fall_h > 24 tau_d); coherence_max (gcr only) = drop the
+    candidates whose ch8 and electron depths disagree, |coherence_z| > coherence_max (b2_parts)."""
     name: str
     kind: str  # "B0" (gaps version), "B1" or "B2"
     channel: str
@@ -41,6 +43,7 @@ class Detector:
     bank_fall_h: tuple | None = None
     quadratic: bool = False
     shape_filter: bool = False
+    coherence_max: float | None = None
 
 
 B1_THRESHOLDS = tuple(np.round(np.arange(-0.015, -0.1001, -0.0025), 4))
@@ -52,7 +55,9 @@ DETECTORS = (
     Detector("B2 gcr", "B2", "gcr", B2_THRESHOLDS, mask=("sep_gcr",)),
     Detector("B2 ch8", "B2", "ch8", B2_THRESHOLDS, mask=("sep_gcr",)),
 )
-PHI = {"gcr": 1.25}  # overdispersion of the counts (B2); single channels: 1
+# overdispersion of the hourly counts (B2), var / mean of the differences of consecutive quiet hours
+# (29/11): gcr 1.27, electron part 1.29, ch8 1.03; single channels: 1
+PHI = {"gcr": 1.25, "electrons": 1.3}
 
 
 def group_of(channel: str) -> str:
@@ -64,6 +69,18 @@ def _bool(s: pd.Series | None, index) -> pd.Series:
     if s is None:
         return pd.Series(False, index=index)
     return s.reindex(index).astype("boolean").fillna(False).astype(bool)
+
+
+def b2_parts(h: pd.DataFrame, scan: pd.DataFrame, mask: pd.Series | None, bank=None, **kwargs) -> pd.DataFrame:
+    """B2 on ch8 and on the electron part of gcr (dataset.electron_counts) with the template chosen on gcr
+    (`scan` = matched_filter_bank of gcr), and their coherence: columns T_ch8, depth_ch8, depth_err_ch8,
+    the same for electrons, and coherence_z (detection.coherence_z, ch8 = reference)."""
+    from .dataset import electron_counts
+    parts = {"ch8": (h["ch8_counts"], h["n_valid_ch"]), "electrons": (electron_counts(h), h["n_valid_gcr"])}
+    out = matched_filter_parts(parts, scan, mask, phi=PHI, bank=bank, **kwargs)
+    out["coherence_z"] = coherence_z(out["depth_ch8"], out["depth_err_ch8"], out["depth_electrons"],
+                                     out["depth_err_electrons"])
+    return out
 
 
 def normal_mask(det: Detector, h: pd.DataFrame) -> pd.Series | None:
@@ -130,8 +147,11 @@ def detector_score(det: Detector, h: pd.DataFrame, mask: pd.Series | None, cfg: 
     if det.kind == "B2":
         nv = h[f"n_valid_{group_of(det.channel)}"]
         bank = None if det.bank_fall_h is None else template_bank(fall_h=det.bank_fall_h, tau_d=BANK_TAU_D)
-        return matched_filter_bank(h[f"{det.channel}_counts"], nv, mask=mask, bank=bank,
+        scan = matched_filter_bank(h[f"{det.channel}_counts"], nv, mask=mask, bank=bank,
                                    phi=PHI.get(det.channel, 1.0), quadratic=det.quadratic)
+        if det.coherence_max is not None:
+            scan = scan.join(b2_parts(h, scan, mask, bank=bank, quadratic=det.quadratic))
+        return scan
     if det.kind == "B0":
         from .baseline_b0 import b0_deviation, daily_values
         b = cfg["b0"]
@@ -152,6 +172,8 @@ def detector_onsets(det: Detector, score, threshold: float, cfg: dict) -> pd.Ser
         c = b2_candidates(score, threshold)
         if det.shape_filter and len(c):
             c = c[c["fall_h"] <= 24 * c["tau_d"]]
+        if det.coherence_max is not None and len(c):
+            c = c[~(c["coherence_z"].abs() > det.coherence_max)]  # NaN (one part missing): kept
     else:
         from .baseline_b0 import detect_b0
         b = cfg["b0"]
@@ -167,7 +189,7 @@ def far_table(h: pd.DataFrame, detectors, cfg: dict, mask: pd.Series, days: floa
     """Mirror test on the whole hourly table. For every detector and threshold: candidates on the real
     data and on the mirrored data (both with the hours in `mask` removed), with onsets in scope, and
     the rates per month over the in-scope hours with valid data of the detector's channel."""
-    channels = sorted({d.channel for d in detectors})
+    channels = sorted({d.channel for d in detectors} | {"ch8" for d in detectors if d.coherence_max is not None})
     hm = mirror_table(h, channels, mask, days)
     scope = _bool(h.get("in_scope", pd.Series(True, index=h.index)), h.index)
     scope_days = pd.DatetimeIndex(h.index[scope.to_numpy()]).normalize().unique()

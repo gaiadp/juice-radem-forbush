@@ -241,6 +241,63 @@ def b2_candidates(scan: pd.DataFrame, threshold: float, col: str = "T",
 
 
 # ------------------------------------------------------------------------------------------------
+# B2 on the two parts of gcr (NOTES §7 B2, §7.2 "Coherence"): ch8 (proton head) and the electron part
+# e3-e7 (electron head) measure the same GCR flux with independent counting noise. A real FD lowers
+# both; an artefact of one detector head lowers one only; the decay of an SEP lowers ch8 more (SEP
+# excess of ch8 1.0-1.7 x that of gcr, NOTES §6.3).
+# ------------------------------------------------------------------------------------------------
+
+# Depth of the electron part relative to ch8 for a real FD: mean and std of the uniform range 0.8-1.05
+# of the injector (config synthetic.fd.channel_ratio.electrons; 0.99 on the reference FDs of 2025,
+# 0.8 in January, NOTES §2.4).
+ELECTRON_RATIO = (0.925, 0.072)
+
+
+def matched_filter_parts(parts: dict, choice: pd.DataFrame, mask: pd.Series | None = None,
+                         phi: dict | None = None, bank: list[tuple[float, float]] | None = None,
+                         **kwargs) -> pd.DataFrame:
+    """B2 phase 1 on separate measurements of the same flux, with the template of every hour chosen on
+    the combined channel: `choice` = output of matched_filter_bank (columns fall_h, tau_d), so that the
+    amplitudes of the parts compare the same shape at the same onset.
+    parts: {name: (counts, n_valid)}, e.g. {"ch8": (ch8_counts, n_valid_ch), "electrons":
+    (dataset.electron_counts(h), n_valid_gcr)}; phi: overdispersion per part (default 1).
+    Returns T_<name>, depth_<name>, depth_err_<name> on the index of `choice` (NaN where the combined
+    channel has no score)."""
+    bank = template_bank() if bank is None else bank
+    fall = choice["fall_h"].to_numpy(dtype=float)
+    tau_h = 24.0 * choice["tau_d"].to_numpy(dtype=float)
+    out = pd.DataFrame(index=choice.index)
+    for name, (counts, n_valid) in parts.items():
+        res = {c: np.full(len(choice), np.nan) for c in ("T", "depth", "depth_err")}
+        for f, t in bank:
+            sel = np.isclose(fall, f) & np.isclose(tau_h, t)
+            if not sel.any():
+                continue
+            r = matched_filter_scan(counts, n_valid, mask, fall_h=f, tau_h=t, phi=(phi or {}).get(name, 1.0),
+                                    **kwargs).reindex(choice.index)
+            for c in res:
+                res[c][sel] = r[c].to_numpy()[sel]
+        for c in res:
+            out[f"{c}_{name}"] = res[c]
+    return out
+
+
+def coherence_z(depth_ref, err_ref, depth_other, err_other, ratio: float = ELECTRON_RATIO[0],
+                ratio_sd: float = ELECTRON_RATIO[1]):
+    """Coherence of two depth estimates of the same FD (e.g. ref = ch8, other = electron part):
+
+        z = (d_other - r d_ref) / sqrt(err_other^2 + r^2 err_ref^2 + (ratio_sd d_ref)^2),
+
+    r = expected depth ratio other / ref. With independent counting noise and a real FD, z ~ N(0, 1);
+    |z| >> 1 = the two heads disagree: z > 0 the other part drops more than expected (e.g. an artefact of
+    the electron head), z < 0 the reference drops more (e.g. the decay of an SEP, stronger in ch8).
+    The slow GCR variations common to both parts cancel in the difference."""
+    d1, e1 = np.asarray(depth_ref, dtype=float), np.asarray(err_ref, dtype=float)
+    d2, e2 = np.asarray(depth_other, dtype=float), np.asarray(err_other, dtype=float)
+    return (d2 - ratio * d1) / np.sqrt(e2 ** 2 + ratio ** 2 * e1 ** 2 + (ratio_sd * d1) ** 2)
+
+
+# ------------------------------------------------------------------------------------------------
 # B2, phase 2: Poisson fit around a candidate (NOTES §7 B2, §6.4): onset with a profile-likelihood
 # interval, depth, main-phase duration and recovery time, on the hourly COUNTS.
 # ------------------------------------------------------------------------------------------------

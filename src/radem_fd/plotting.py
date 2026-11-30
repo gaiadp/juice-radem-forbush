@@ -247,7 +247,7 @@ def plot_b2_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befor
                   score: pd.Series | None = None, threshold: float | None = None,
                   peak: tuple | None = None, model: pd.DataFrame | None = None, depth: float | None = None,
                   depth_err: float | None = None, fall_h: float | None = None, tau_d: float | None = None,
-                  interval68: tuple | None = None,
+                  note: str | None = None, interval68: tuple | None = None,
                   interval95: tuple | None = None, onset_in_sep_tail: bool = False,
                   predictions: pd.DataFrame | None = None, title: str | None = None):
     """Quick-look of a B2 candidate (NOTES §7 B2), same layout and shading as plot_psa_event:
@@ -255,7 +255,8 @@ def plot_b2_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befor
     (1) SEP context (as plot_psa_event).
     (2) hourly and 6 h rate of `channel`, with the phase-2 fit (`model`: DataFrame with columns model
         and background in counts/min, from detection.fd_model_rate); its minimum is marked, and depth
-        (> 0) ± depth_err, main phase fall_h and recovery tau_d are written in the lower left corner.
+        (> 0) ± depth_err, main phase fall_h and recovery tau_d are written in the lower right corner,
+        with `note` on a second line (e.g. the depths of the two detector heads).
         No B1 baseline: B2 fits its own background.
     (3) phase-1 score `score` (best template of the bank, one value per candidate onset hour) with
         the threshold, and the peak `peak` = (time, value) that defined the candidate.
@@ -292,7 +293,9 @@ def plot_b2_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befor
             txt += f" ± {100 * depth_err:.1f}%"
         if fall_h is not None and tau_d is not None:
             txt += f", main phase {fall_h:.0f} h, recovery {tau_d:.1f} d"
-        ax[1].text(0.01, 0.04, txt, transform=ax[1].transAxes, fontsize=8, color=_INK, zorder=7,
+        if note:
+            txt += f"\n{note}"
+        ax[1].text(0.99, 0.04, txt, transform=ax[1].transAxes, fontsize=8, color=_INK, zorder=7, ha="right",
                    bbox={"facecolor": _SURFACE, "edgecolor": "none", "alpha": 0.85, "pad": 2})
 
     # (3) phase-1 score

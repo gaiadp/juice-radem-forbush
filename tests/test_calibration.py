@@ -99,3 +99,21 @@ def test_detector_options_mask_bank_shape():
     on_shape = cal.detector_onsets(shape, sc, 5.0, CFG)
     assert set(on_shape) <= set(on_plain)
     assert cal.hit(on_shape, h.index[40 * 24])[0]                             # the 12 h / 3 d FD stays
+
+
+def test_coherence_veto_drops_a_one_head_drop_only():
+    rng = np.random.default_rng(8)
+    idx = pd.date_range("2025-01-01", periods=80 * 24, freq="1h", tz="UTC")
+    t = np.arange(len(idx), dtype=float)
+    real, art = 25 * 24, 55 * 24  # FD in both heads; drop of the electron head only
+    s_real, s_art = fd_shape(t + 0.5 - real, 12.0, 72.0), fd_shape(t + 0.5 - art, 12.0, 72.0)
+    c8 = rng.poisson(6.4 * 60 * (1 - 0.08 * s_real)).astype(float)
+    ce = rng.poisson(45.0 * 60 * (1 - 0.074 * s_real - 0.08 * s_art)).astype(float)
+    h = pd.DataFrame({"ch8_counts": c8, "gcr_counts": c8 + ce, "n_valid_ch": 60.0, "n_valid_gcr": 60.0},
+                     index=idx)
+    plain = cal.Detector("B2", "B2", "gcr", (8.0,))
+    veto = cal.Detector("B2 coherence", "B2", "gcr", (8.0,), coherence_max=3.0)
+    on_plain = cal.detector_onsets(plain, cal.detector_score(plain, h, None, CFG), 8.0, CFG)
+    on_veto = cal.detector_onsets(veto, cal.detector_score(veto, h, None, CFG), 8.0, CFG)
+    assert cal.hit(on_plain, idx[real])[0] and cal.hit(on_plain, idx[art])[0]
+    assert cal.hit(on_veto, idx[real])[0] and not cal.hit(on_veto, idx[art])[0]

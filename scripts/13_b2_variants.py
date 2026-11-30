@@ -5,6 +5,10 @@ the tutors' tables.
 
 Usage (from the repo root):
     python scripts/13_b2_variants.py [--n-fd 600] [--n-null 300] [--n-sep 300] [--targets 0.25 0.5 1]
+                                     [--only TEXT ...] [--tag NAME]
+    --only: run only the configurations whose label contains one of the texts (the references B1 gcr |
+    current and B2 gcr | current are always run); the injected windows are the same as in a full run.
+    --tag: outputs b2_variants_<tag>_*.csv instead of b2_variants_*.csv.
 Input : data/interim/radem_psa_hourly.parquet; results/tables/candidates_B1_gcr.csv (hosts of the
         injector, as scripts/09 and 11); config `synthetic`, `psa.sep`
 Output: results/tables/b2_variants_thresholds.csv (threshold, mirror and real counts per variant and
@@ -21,7 +25,8 @@ real candidates) and on every injected window:
   ch1x2           + the same with 2 x
 Detectors: B1 gcr and B2 gcr with every flag variant; with the current flags, B2 gcr variants: bank with
 the 100 h main phase as well (default until 29/11), shape filter (best template falls longer than it
-recovers), sep_flag masked as well as sep_gcr, quadratic local background.
+recovers), sep_flag masked as well as sep_gcr, quadratic local background, coherence veto (candidates whose ch8 and
+electron depths disagree, |coherence_z| > 3 or > 4, calibration.b2_parts).
 Run of 29/11 (with the previous defaults as reference, NOTES §7 B2): fallback = no change on the
 injections, one real candidate less (19/01/2026); no 100 h = better or equal at every rate; ch1
 extension, sep_flag mask, shape filter, quadratic background = more FDs lost than gained.
@@ -61,6 +66,10 @@ CONFIGS = ([(B1, v) for v in FLAG_VARIANTS] + [(B2, v) for v in FLAG_VARIANTS] +
     (cal.Detector("B2 gcr mask sep_flag", "B2", "gcr", cal.B2_THRESHOLDS, mask=("sep_gcr", "sep_flag")),
      "current"),
     (cal.Detector("B2 gcr quadratic", "B2", "gcr", cal.B2_THRESHOLDS, mask=("sep_gcr",), quadratic=True),
+     "current"),
+    (cal.Detector("B2 gcr coherence 3", "B2", "gcr", cal.B2_THRESHOLDS, mask=("sep_gcr",), coherence_max=3.0),
+     "current"),
+    (cal.Detector("B2 gcr coherence 4", "B2", "gcr", cal.B2_THRESHOLDS, mask=("sep_gcr",), coherence_max=4.0),
      "current"),
 ])
 DEPTH_BINS = [0.01, 0.02, 0.03, 0.05, 0.08, 0.14, 0.30]
@@ -136,7 +145,15 @@ def main():
     ap.add_argument("--n-sep", type=int, default=300)
     ap.add_argument("--targets", type=float, nargs="+", default=[0.25, 0.5, 1.0])
     ap.add_argument("--ref-days", type=float, default=27, help="window of the mirror reference (days)")
+    ap.add_argument("--only", nargs="+", default=None, help="run only the configurations containing these texts")
+    ap.add_argument("--tag", default=None, help="suffix of the output files")
     args = ap.parse_args()
+    global CONFIGS, FLAG_VARIANTS
+    if args.only:
+        keep = {label(B1, "current"), label(B2, "current")}
+        CONFIGS = [(d, v) for d, v in CONFIGS if label(d, v) in keep or any(o in label(d, v) for o in args.only)]
+        FLAG_VARIANTS = {v: o for v, o in FLAG_VARIANTS.items() if any(vv == v for _, vv in CONFIGS)}
+    out_name = f"b2_variants_{args.tag}" if args.tag else "b2_variants"
     cfg = load_config()
     tables = path(cfg, "tables_dir")
     h = pd.read_parquet(path(cfg, "psa_hourly"))
@@ -173,9 +190,9 @@ def main():
                 real_rows += [{"config": name, "target_far": target, "threshold": thr, "onset": o} for o in on]
         print(f"  mirror test done for the flags {v}")
     thr_tab = pd.DataFrame(trows)
-    thr_tab.to_csv(tables / "b2_variants_thresholds.csv", index=False)
+    thr_tab.to_csv(tables / f"{out_name}_thresholds.csv", index=False)
     real = pd.DataFrame(real_rows)
-    real.to_csv(tables / "b2_variants_real.csv", index=False)
+    real.to_csv(tables / f"{out_name}_real.csv", index=False)
 
     # 2. recall on the same injected windows for every variant
     s11 = script11()
@@ -198,9 +215,9 @@ def main():
         if (i + 1) % 100 == 0:
             print(f"  {i + 1}/{n} ({time.time() - t_start:.0f} s)", flush=True)
     inj = pd.DataFrame(rows)
-    inj.to_csv(tables / "b2_variants_injections.csv", index=False)
+    inj.to_csv(tables / f"{out_name}_injections.csv", index=False)
     rec = recall_rows(inj, thr_tab, args.targets)
-    rec.to_csv(tables / "b2_variants_recall.csv", index=False)
+    rec.to_csv(tables / f"{out_name}_recall.csv", index=False)
 
     show = ["config", "threshold", "n_mirror", "real_per_month", "recall_0.02-0.03", "recall_0.03-0.05",
             "recall_0.05-0.08", "recall_gt5", "recall_gt3_sep", "recall_gt3_nosep", "recall_gt3_slow",
@@ -208,7 +225,7 @@ def main():
     for target in args.targets:
         print(f"\nAt {target:g} false alarms per month (recall corrected for chance):")
         print(rec[rec["target_far"] == target][show].to_string(index=False, float_format=lambda x: f"{x:.2f}"))
-    print(f"\nTables: {tables}/b2_variants_*.csv")
+    print(f"\nTables: {tables}/{out_name}_*.csv")
 
 
 if __name__ == "__main__":

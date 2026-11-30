@@ -201,3 +201,38 @@ def test_quadratic_background_follows_curvature():
     b = matched_filter_scan(c2, n2, phi=1.0, quadratic=True)["T"]
     assert abs(int(np.nanargmax(b.to_numpy())) - (30 * 24 + 5)) <= 8   # the parabola absorbs part of the ramp
     assert 0.5 * np.nanmax(a) < np.nanmax(b) < np.nanmax(a)
+
+
+def _two_heads(depth8=0.0, depth_e=0.0, onset_h=30 * 24, days=60, seed=30):
+    """ch8 (~6.4 counts/min) and electron part (~45 counts/min) with independent Poisson noise and an
+    optional drop of FD shape in each."""
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2025-03-01", periods=days * 24, freq="1h", tz="UTC")
+    t = np.arange(len(idx), dtype=float)
+    s = fd_shape(t + 0.5 - onset_h, 12.0, 72.0)
+    n = pd.Series(60.0, index=idx)
+    c8 = pd.Series(rng.poisson(6.4 * 60 * (1 - depth8 * s)).astype(float), index=idx)
+    ce = pd.Series(rng.poisson(45.0 * 60 * (1 - depth_e * s)).astype(float), index=idx)
+    return c8, ce, n
+
+
+def test_parts_coherence_of_a_real_fd_and_of_a_one_head_drop():
+    from radem_fd.detection import coherence_z, matched_filter_parts
+    onset = 30 * 24
+    for d8, de, coherent in ((0.08, 0.074, True), (0.0, 0.08, False)):
+        c8, ce, n = _two_heads(d8, de, onset)
+        scan = matched_filter_bank(c8 + ce, n, phi=1.0)
+        parts = matched_filter_parts({"ch8": (c8, n), "electrons": (ce, n)}, scan)
+        j = int(np.nanargmax(scan["T"].to_numpy()))
+        assert abs(j - onset) <= 6
+        z = coherence_z(parts["depth_ch8"].iloc[j], parts["depth_err_ch8"].iloc[j],
+                        parts["depth_electrons"].iloc[j], parts["depth_err_electrons"].iloc[j])
+        assert (abs(z) < 3) if coherent else (z > 3)        # electron-only drop: z >> 0
+    # no event: z ~ N(0, 1) (hours 150 h apart)
+    c8, ce, n = _two_heads(days=120, seed=31)
+    scan = matched_filter_bank(c8 + ce, n, phi=1.0)
+    parts = matched_filter_parts({"ch8": (c8, n), "electrons": (ce, n)}, scan)
+    z = coherence_z(parts["depth_ch8"], parts["depth_err_ch8"], parts["depth_electrons"],
+                    parts["depth_err_electrons"])
+    z = z[np.isfinite(z)][::150]
+    assert 0.7 < np.std(z) < 1.3 and abs(np.mean(z)) < 0.4

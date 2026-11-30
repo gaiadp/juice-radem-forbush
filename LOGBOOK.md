@@ -16,23 +16,25 @@ Template (copy it):
 
 ---
 
-## 2026-11-30 — Paolo — SEP flags and B2 variants at the same false-alarm rate
+## 2026-11-30 — Paolo — SEP flags, B2 variants at the same false-alarm rate, B2 on the two detector heads
 **Done:**
 - SEP flags (`preprocessing.derive_hourly`, config `psa.sep`): `fallback_reference` (on) = where the causal baseline is missing, `sep_gcr` and `sep_tail` use a centred 14-day median of the same channel (`centred_reference`, ≥ 72 h without `sep_flag`); `decay_x` (off) = `sep_gcr` extended forward while ch1 stays above x times its reference (`extend_while`). x_rel and z unchanged. 3 tests in `tests/test_psa.py`.
 - B2: option `quadratic` (quadratic local background) in `matched_filter_scan`; bank reduced to fall 3 / 10 / 30 h × τ 1 / 2.5 / 6 d (`BANK_FALL_H`). `calibration.Detector` with `mask`, `bank_fall_h`, `quadratic`, `shape_filter` and `calibration.normal_mask`; 2 tests. `scripts/11_threshold_calibration.py`: the injections come from a generator (`injected_windows`, same windows as before, checked).
 - `scripts/13_b2_variants.py`: every variant of the flags and of B2 calibrated with its own mirror test and evaluated on the same 1,200 V5 injections (FDs gained / lost counted pairwise).
-- Pipeline rerun with the new defaults: 01 → 02 (`gcr`, ch8) → 11 → 12 → 04 `--detector B2` → 05 → 13. NOTES §2.5, §7 (B2 row), §7.4 (all of Config 2); PLAN; README (scripts 04, 12, 13). Full suite: 95 passed.
+- Pipeline rerun with the new defaults: 01 → 02 (`gcr`, ch8) → 11 → 12 → 04 `--detector B2` → 05 → 13. NOTES §2.5, §7 (B2 row), §7.4 (all of Config 2); PLAN; README (scripts 04, 12, 13).
+- B2 on the two detector heads: `detection.matched_filter_parts` (ch8 and electron part with the template chosen on `gcr`), `detection.coherence_z`, `calibration.b2_parts`; option `coherence_max` of `calibration.Detector`; overdispersion of the electron part in `calibration.PHI`; columns `p1_depth_ch8`, `p1_depth_electrons`, `coherence_z` in the catalogue of script 12 and in the B2 figures; script 13 `--only` / `--tag` (variants on the same injections without rerunning all). 2 tests. Full suite: 97 passed.
 **Results:**
 - Fallback reference: the SEP spike of 19/01/2026 is now in `sep_gcr` (20 h) and is no longer a B2 candidate; no change on the injections; B1 catalogues identical.
 - At 0.5 false alarms per month, FDs above 3 % depth lost / gained against B2 `gcr`: longer `sep_gcr` on the ch1 decay 19–21 / 0–5 (it would also drop the real FDs of 05/01/2025 and 23/10/2025; B1: 12–18 / 0), `sep_flag` masked 50 / 1, shape filter 31 / 0, quadratic background 37 / 17. All rejected. The 100 h templates add no coverage (the 9-template bank keeps ≥ 94 % of the score of the exact shape over the injector ranges) but add false alarms: without them 39 more FDs found at 0.25 per month (none lost), 3 / 3 at 0.5, 11 / 2 at 1.
 - Calibration on all of Config 2 (16.3 months without SEP hours), 0.5 false alarms per month: B0 ch8 −2 %, B1 `gcr` −3.5 %, B1 ch8 −4.75 %, B2 `gcr` T 9.5, B2 ch8 T 4.5. Recall at 3–5 % / 5–8 %: B2 `gcr` 0.48 / 0.75, B1 `gcr` 0.29 / 0.70, B0 ch8 0.20 / 0.53; SEP-only episodes with a B2 `gcr` detection 9 % (was 11 %). At 0.25 per month B2 `gcr` now has T 10.5 (was 13) and recall at 3–5 % 0.39 (was 0.15).
 - B2 catalogue (`gcr`, T > 9.5): 18 candidates (14 with the phase-2 onset); the mid-November 2025 event moves from 14/11 to 17/11 (B1: 18/11); NASA Impact confirmed 17/79 at ±24 h (B1 `gcr` 25/79 with 23 candidates).
+- Two heads: independent counting noise (correlation of the hourly differences 0.004; φ 1.03 for ch8, 1.29 for the electron part). The coherence z is well calibrated on quiet hours (robust std 0.97, |z| > 3 in 0.3 % of the hours, vs robust std 3.4 for T: the slow variations cancel between the heads). All 18 real candidates are coherent (|z| ≤ 2.1). As a veto (|z| > 3 / > 4) no gain: same mirror false alarms, same real candidates, same SEP-only false detections, 5 / 1 injected FDs lost at 0.5 per month (ch8 too noisy to see an SEP decay stronger in ch8) → kept as columns and M1 features, not as a veto.
 **Problems / doubts:**
 - Only 2–16 mirror events per detector and rate: thresholds uncertain by ±25–70 %.
 - The fallback reference changes `sep_gcr` / `sep_tail` of the hourly table and of the injected windows (`synthetic.rederive`): the dataset of the builder should be regenerated with the same flags.
 - The shape filter fails because a main phase longer than the recovery e-folding time is common: 17 % of the V5 shapes (slow main phases, τ ≈ 1 d), and the best phase-1 template of the strong real FDs of 05/01/2025, 26/02/2025 and 23/10/2025 (30 h / 1 d). The fall / recovery asymmetry needs a non-parametric measure (M1 feature of §7.2).
-**Next:** B2 on ch8 and on the electron part separately; B2 catalogue at a low threshold for the B1 ∪ B2 exclusions of the dataset builder; B2 thresholds on the null data of the dataset (§7.4); M1.
-**AI usage:** Claude: flag options, comparison script, tests, NOTES/PLAN/README/LOGBOOK.
+**Next:** B2 catalogue at a low threshold for the B1 ∪ B2 exclusions of the dataset builder, then dataset regenerated with the new SEP flags; B2 thresholds on the null data of the dataset (§7.4); M1 (coherence among its features).
+**AI usage:** Claude: flag options,  comparison script, tests, NOTES/PLAN/README/LOGBOOK.
 
 ## 2026-11-29 — Paolo — B2 phase 2, B2 catalogue and figures, error analysis of B2
 **Done:**
