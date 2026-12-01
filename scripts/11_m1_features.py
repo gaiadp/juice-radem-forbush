@@ -8,7 +8,8 @@ Usage (from the repo root):
     python scripts/11_m1_features.py --check-only   # only the check, from the saved features
 Input : <processed_dir>/<dataset.version>/ (scripts/10_build_dataset.py),
         data/interim/radem_psa_hourly.parquet (quiet levels of ch1 and hi2)
-Output: <processed_dir>/<dataset.version>/<features.version>/anchors-fold-<k>.parquet, null.parquet, info.yaml
+Output: <processed_dir>/<dataset.version>/<features.version>/anchors-fold-<k>.parquet (every hour of the
+        usable span of each window; `train` marks the training sample), null.parquet, info.yaml
         results/tables/m1_feature_check.csv, results/figures/m1_feature_hist.png
 """
 import argparse
@@ -108,10 +109,11 @@ def main():
         folds = args.folds if args.folds is not None else list(range(n_folds))
         for k in folds:
             hours, windows, events = dsm.load(ds_dir, folds=[k])
-            a = ft.dataset_features(hours, windows, events, refs, cfg)
+            a = ft.dataset_features(hours, windows, events, refs, cfg, all_hours=True)
             a.to_parquet(out / f"anchors-fold-{k}.parquet", index=False)
-            n1 = int((a["label"] == 1).sum())
-            print(f"fold {k}: {len(windows)} windows -> {len(a)} anchors ({n1} positive)  [{time.time() - t0:.0f} s]")
+            tr = a[a["train"]]
+            print(f"fold {k}: {len(windows)} windows -> {len(a)} hours, {len(tr)} training anchors "
+                  f"({int((tr['label'] == 1).sum())} positive)  [{time.time() - t0:.0f} s]")
         if args.folds is None:
             null = pd.read_parquet(ds_dir / "null.parquet")
             nf = ft.series_features(null, refs, cfg, times=null["time"])
@@ -132,6 +134,7 @@ def main():
     if not files:
         sys.exit(f"no feature files in {out}: run without --check-only first")
     a = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    a = a[a["train"]].reset_index(drop=True)
     cols = [c for c in ft.feature_names(fc, a.columns) if c in a.columns]
     chk = check(a, cols)
     f_tab = path(cfg, "tables_dir") / "m1_feature_check.csv"

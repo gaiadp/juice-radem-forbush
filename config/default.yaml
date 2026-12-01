@@ -198,6 +198,17 @@ features:
   pad_h: 168                   # empty hours between windows laid end to end (>= every look-back / look-ahead)
   chunk: 50000                 # anchors per block of the matrix computations (memory)
 
+m1:
+  # M1 = HistGradientBoosting on the window features (src/radem_fd/models.py, scripts/12_train_m1.py, NOTES §7).
+  # Output: <processed_dir>/<dataset.version>/<features.version>/<m1.version>/ and <models_dir>/<m1.version>/
+  version: m1_v1
+  exclude_features: [coh_sig24, coh_sig48]   # no single-head negatives in the dataset yet (25/11): the model
+                                             # cannot learn their meaning; kept as a flag on real candidates
+  gbm: {learning_rate: 0.05, max_iter: 300, max_leaf_nodes: 31, min_samples_leaf: 100, l2_regularization: 1.0,
+        class_weight: balanced}
+  seed: 42
+  importance: {n_rows: 30000, n_repeats: 3}  # permutation importance on a sample of the held-out anchors
+
 evaluation:
   # Comparison of an FD catalogue with the NASA predictions (scripts/05_nasa_comparison.py, NOTES §6.4)
   nasa:

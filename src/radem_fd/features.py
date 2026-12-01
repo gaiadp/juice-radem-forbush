@@ -10,9 +10,10 @@ SEP channels: ch1 and hi2 relative to their quiet level over the whole scope (`q
 
 Entry points
 - `series_features(h, refs, cfg)`: features at the hours of one continuous hourly series (real table, null data).
-- `dataset_features(hours, windows, events, refs, cfg)`: training anchors of saved synthetic windows (all
-  positives, one negative every `neg_stride_h`); the windows are laid end to end with empty hours between
-  them, so a window never sees the data of another one.
+- `dataset_features(hours, windows, events, refs, cfg, all_hours)`: anchors of saved synthetic windows
+  (training sample: all positives, one negative every `neg_stride_h`; or every hour, to score held-out
+  windows); the windows are laid end to end with empty hours between them, so a window never sees the data
+  of another one.
 - `families(columns)`: feature families for the ablations (NOTES §7.2).
 """
 from __future__ import annotations
@@ -299,13 +300,15 @@ def series_features(h: pd.DataFrame, refs: dict, cfg: dict, times=None) -> pd.Da
 
 
 def dataset_features(hours: pd.DataFrame, windows: pd.DataFrame, events: pd.DataFrame, refs: dict,
-                     cfg: dict) -> pd.DataFrame:
-    """Training anchors of saved synthetic windows (`dataset.load`, with labels) and their features.
+                     cfg: dict, all_hours: bool = False) -> pd.DataFrame:
+    """Anchors of saved synthetic windows (`dataset.load`, with labels) and their features.
 
     Anchors lie in [visible start + pre_h, visible end - post_h] (the whole M1 window inside the visible
-    span); all positives are kept, ignore anchors are dropped, negatives are kept every `neg_stride_h` hours.
-    Meta columns: window_id, fold, type, time, label, and the nearest injected event of the window (`ev_row`
-    = row of `events`, -1 if none; `ev_dt_h` = anchor - onset; `ev_depth_gcr`)."""
+    span). Training anchors (`train` = True): all positives, negatives every `neg_stride_h` hours, no ignore
+    anchors. With all_hours=True every hour of that span is returned (to score held-out windows hour by
+    hour), the others with `train` = False.
+    Meta columns: window_id, fold, type, time, label, train, and the nearest injected event of the window
+    (`ev_row` = row of `events`, -1 if none; `ev_dt_h` = anchor - onset; `ev_depth_gcr`)."""
     fc = cfg["features"]
     pre, post, pad = fc["pre_h"], fc["post_h"], fc["pad_h"]
     if pad < max(pre, post, fc["sep_pre_h"], fc["sep_post_h"]):
@@ -333,8 +336,10 @@ def dataset_features(hours: pd.DataFrame, windows: pd.DataFrame, events: pd.Data
     lab = hours["label"].to_numpy()
     hi = hours["window_id"].map(span).to_numpy() - post
     zone = (rel >= pre) & (rel <= hi)
-    keep = zone & ((lab == 1) | ((lab == 0) & ((rel - pre) % fc["neg_stride_h"] == 0)))
+    train = zone & ((lab == 1) | ((lab == 0) & ((rel - pre) % fc["neg_stride_h"] == 0)))
+    keep = zone if all_hours else train
     a = hours.loc[keep, ["window_id", "time", "label"]].reset_index(drop=True)
+    a["train"] = train[keep]
     a.insert(1, "fold", a["window_id"].map(w["fold"]).to_numpy())
     a.insert(2, "type", a["window_id"].map(w["type"]).to_numpy())
 

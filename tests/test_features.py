@@ -203,3 +203,13 @@ def test_features_do_not_depend_on_the_events():
     b = ft.dataset_features(hours, windows, moved, REFS, cfg)
     cols = ft.feature_names(cfg["features"])
     pd.testing.assert_frame_equal(a[cols], b[cols])
+
+
+def test_all_hours_contains_the_training_anchors_with_the_same_features():
+    hours, windows, events = _windows()
+    cfg = _cfg()
+    tr = ft.dataset_features(hours, windows, events, REFS, cfg)
+    al = ft.dataset_features(hours, windows, events, REFS, cfg, all_hours=True)
+    assert len(al) == 3 * (14 * 24 - cfg["features"]["pre_h"] - cfg["features"]["post_h"] + 1)
+    assert set(al["label"]) == {-1, 0, 1} and tr["train"].all()
+    pd.testing.assert_frame_equal(al[al["train"]].reset_index(drop=True), tr)

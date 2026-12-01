@@ -16,6 +16,29 @@ Template (copy it):
 
 ---
 
+## 2026-11-25 — Claudia — M1: window features and training script (branch `claudia/m1-features`)
+**Done:**
+- `src/radem_fd/features.py` rewritten (NOTES §7.2, "Implementation 25/11"): 38 features at any anchor hour, relative to the pre-anchor level, gap / `sep_gcr` hours left out (NaN, never 0), B2 columns pluggable from the config (`features.b2_columns`, `b2_score_col`). Windows laid end to end with 168 empty hours → vectorised, ~3 s per fold, a window never sees another one. Old `make_windows` / `label_windows` removed (unused; the first dropped every window with a NaN).
+- `scripts/11_m1_features.py`: features at every usable hour of the 5 folds (`train` = training sample: all positives, one negative every 3 h, no ignore anchors) and of the null data → `data/processed/synthetic_v2/m1_features_v1/`; check of every feature alone (AUC per fold, AUC vs SEP-only windows, NaN rates) → `results/tables/m1_feature_check.csv`, `results/figures/m1_feature_hist.png`.
+- `src/radem_fd/models.py` + `scripts/12_train_m1.py`: HistGradientBoosting (config `m1`), group k-fold on the 5 folds, out-of-fold scores at every hour of the held-out windows and null hours, AP train / held-out, permutation importance per feature and per family, figure of example score series. `coh_sig24/48` excluded from the inputs (below).
+- Tests: `tests/test_features.py` (15), `tests/test_models.py` (3).
+**Results** (feature check on `synthetic_v2`, 25/11):
+- Best single features: `gcr_drop48` / `gcr_drop96` (AUC 0.12–0.13, separation ~0.77), then drop144, minimum, drop24 (~0.67), drop12 (0.49), drop6 (0.30). No feature suspiciously good. `_sig` versions = same ranking as the % ones (same count level everywhere).
+- Non-monotonic features (`gcr_t_min_h`, `gcr_fall_h`, `sep_ch1_max`) have AUC ~0.5 but clearly different histograms → AUC alone is no reason to drop a feature.
+- `sep_ch1_max`: AUC 0.57 overall, 0.40 vs SEP-only windows → the SEP is not a shortcut for "FD".
+- `coh_sig24/48` ~0.5: the dataset has no single-head negatives (injector drops both heads) → the model cannot learn their meaning → excluded from M1, to be used as a flag on real candidates.
+- Gaps: 7.9 % of the real (null) hours have a missing hour in the 72 h before, 0 % of the synthetic anchors (all NaN hours of the windows are in the last 72 h of the span: long real gaps only enter at the edge, min_valid_frac 0.8) → train/real difference.
+- Noise: `gcr_drop24_sig` robust std 2.5 on real null hours far from events (drop48: 3.1), 2.2–2.7 on synthetic negatives → hosts representative; Poisson σ underestimates the real scatter, thresholds only from null data (§7.4).
+**Problems / doubts:**
+- Script 12 written and tested on simulated data only: **not yet run on the real dataset**. On simulated data the score forms a plateau up to ~24 h before the onset (the 6–24 h ignore band is not trained) → onset from the peak imprecise (fine for detection); check on real data.
+- For the group: builder v3 with short-gap augmentation and single-head-step negatives? Common evaluation code for B0/B1/B2/M1 (peak picking 48 h, threshold at 0.5 / 1 false alarm per month on null hours outside `near_real`, recall vs depth by class): who writes it (Paolo, with the thresholds?). M1 saves score series as `window_id, time, score` and `time, fold, near_real, score`.
+**Next:** (needs `data/processed/synthetic_v2/`, else `python scripts/10_build_dataset.py`, ~5 min)
+1. `pytest -q tests/test_features.py tests/test_models.py` → 18 passed.
+2. `python scripts/11_m1_features.py` (rerun: the files now hold every hour + `train`; the check table must equal the one of 25/11).
+3. `python scripts/12_train_m1.py --folds 0`, then all folds: AP train vs held-out (overfitting?), importance, `results/figures/m1_score_examples.png` (plateau before the onset?).
+4. Common evaluation (with Paolo) → table B0/B1/B2/M1 for the call of Fri 4 Dec; B2 columns into M1 when available.
+**AI usage:** Claude: wrote the feature / model code, scripts 11–12 and the tests, explained the check results, ran data checks on the outputs, drafted this entry and the NOTES/PLAN updates.
+
 ## 2026-11-24 — Gaia — review of the session (models, builder, dataset)
 **Done:** re-read the code and re-checked the reasoning of today against the data. Fixes in `dataset.py` / config / tests, dataset `synthetic_v2` regenerated, NOTES §6.3, §7, §7.1, §7.4 corrected.
 **Results:**
