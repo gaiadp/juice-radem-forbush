@@ -9,7 +9,9 @@ Usage (from the repo root):
     python scripts/10_build_dataset.py --check          # + B1 recall vs depth on all FD windows, per fold
     python scripts/10_build_dataset.py --gold FILE.csv  # + windows close to gold-set events (column onset)
 Input : data/interim/radem_psa_hourly.parquet, the catalogues of config `dataset.exclude_catalogues`
-        (now results/tables/candidates_B1_gcr.csv), results/tables/injector_sep_episodes.csv (made if missing)
+        (now results/tables/candidates_B1_gcr.csv: scripts/02_baseline_detection.py --channel gcr, and
+        results/tables/candidates_B2_gcr_low.csv: scripts/12_b2_catalogue.py --threshold 6 --out FILE, only
+        for the ignore labels), results/tables/injector_sep_episodes.csv (made if missing)
 Output: <processed_dir>/<dataset.version>/ blocks, windows, events, null (.parquet),
         hours/fold-<k>-part-<i>.parquet, config_used.yaml; results/tables/dataset_<version>_summary.csv
 Load with `radem_fd.dataset.load(dir, folds=[...])` (adds the hourly labels and the electron part).
@@ -76,8 +78,10 @@ def main():
     if cfg["synthetic"]["sep"].get("exclude_gold", True):
         episodes = syn.sep_pool(episodes, [pd.Timestamp(e["start"], tz="UTC") for e in ref], days=14)
     real = dsm.load_catalogues(dc["exclude_catalogues"], REPO_ROOT, ref)
-    print(f"sigma of gcr_z {sigma:.2f}; {len(episodes)} SEP episodes in the pool; {len(real)} real events "
-          f"from {sorted(real['source'].unique())}")
+    per = {src: f"{len(g)} ({'ignore labels only' if g['labels_only'].all() else 'hosts'})"
+           for src, g in real.groupby("source") if not src.startswith("reference_")}
+    print(f"sigma of gcr_z {sigma:.2f}; {len(episodes)} SEP episodes in the pool; {len(real)} real events: "
+          f"{per}, {int(real['source'].str.startswith('reference_').sum())} reference FDs")
     blocks, starts, _ = dsm.prepare(h, cfg, real)
     print(blocks[["block", "fold", "usable_fd_h", "usable_neg_h", "sep_frac", "valid_frac"]].to_string(index=False))
     print("usable host hours per fold:", blocks.groupby("fold")["usable_h"].sum().round(0).to_dict())

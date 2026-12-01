@@ -39,3 +39,27 @@ def test_plot_psa_event_draws_three_panels(tmp_path):
     assert len(fig.axes) == 3
     fig.savefig(tmp_path / "event.png")
     assert (tmp_path / "event.png").stat().st_size > 10_000
+
+
+def test_plot_b2_event_draws_three_panels(tmp_path):
+    from radem_fd.detection import fd_model_rate
+    from radem_fd.plotting import plot_b2_event
+    idx = pd.date_range("2025-01-01", periods=24 * 30, freq="1h", tz="UTC")
+    rng = np.random.default_rng(1)
+    h = pd.DataFrame({"gcr_counts": rng.poisson(3000, len(idx)).astype(float), "n_valid_gcr": 60,
+                      "ch1_rate": 0.5, "hi2_rate": 0.7, "in_scope": True, "sep_flag": False,
+                      "sep_gcr": False, "sep_tail": False}, index=idx)
+    h["gcr_rate"] = h["gcr_counts"] / h["n_valid_gcr"]
+    h.iloc[24 * 12:24 * 12 + 6, h.columns.get_loc("sep_gcr")] = True
+    on = idx[24 * 15] + pd.Timedelta("30min")
+    model = fd_model_rate(idx[24 * 8:24 * 26], on, 0.08, 10.0, 3.0, 50.0, 0.001)
+    score = pd.Series(rng.normal(0, 2, len(idx)), index=idx)
+    score.iloc[24 * 15 + 5] = 20.0
+    pred = pd.DataFrame({"predicted_impact_time": [idx[24 * 15 - 5]], "impact_type": ["Impact"]})
+    fig = plot_b2_event(h, on, onset=on, onset_other=idx[24 * 15 + 5], score=score, threshold=9.5,
+                        peak=(idx[24 * 15 + 5], 20.0), model=model, depth=0.08, depth_err=0.005,
+                        interval68=(on - pd.Timedelta("2h"), on + pd.Timedelta("2h")),
+                        interval95=(on - pd.Timedelta("5h"), on + pd.Timedelta("4h")), predictions=pred)
+    assert len(fig.axes) == 3
+    fig.savefig(tmp_path / "b2.png")
+    assert (tmp_path / "b2.png").stat().st_size > 10_000

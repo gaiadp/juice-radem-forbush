@@ -3,6 +3,8 @@
 plot_event: old CSV pipeline (ch8 only), used by the notebooks 01 and 02.
 plot_psa_event: PSA hourly table (any channel, SEP flags, B1 curve, NASA predictions), used by
 scripts/04_plot_candidates.py.
+plot_b2_event: same layout for a B2 candidate (phase-2 fit, phase-1 score), used by
+scripts/04_plot_candidates.py --detector B2.
 """
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -55,6 +57,130 @@ def _spans(flag: pd.Series, step: pd.Timedelta = pd.Timedelta("1h")) -> list[tup
     return [(g.index[0], g.index[-1] + step) for _, g in f[f].groupby(run[f])]
 
 
+def _event_window(h: pd.DataFrame, t0: pd.Timestamp, before_d: float, after_d: float):
+    t0 = pd.Timestamp(t0)
+    a, b = t0 - pd.Timedelta(days=before_d), t0 + pd.Timedelta(days=after_d)
+    return t0, a, b, h.loc[a - pd.Timedelta("1D"):b + pd.Timedelta("1D")]
+
+
+def _new_figure():
+    fig, ax = plt.subplots(3, 1, figsize=(11, 8.2), sharex=True,
+                           gridspec_kw={"height_ratios": [1, 1, 1.3], "hspace": 0.08})
+    fig.patch.set_facecolor(_SURFACE)
+    for x in ax:
+        x.set_facecolor(_SURFACE)
+        x.grid(axis="y", color=_GRID, lw=0.6)
+        x.tick_params(colors=_MUTED, labelsize=8.5)
+        for s in ("top", "right"):
+            x.spines[s].set_visible(False)
+        for s in ("left", "bottom"):
+            x.spines[s].set_color(_MUTED)
+    return fig, ax
+
+
+def _shade_flags(ax, w: pd.DataFrame, channel: str):
+    """sep_flag on panel 1; sep_gcr, sep_tail and no data on the other panels."""
+    if "sep_flag" in w:
+        for s0, s1 in _spans(w["sep_flag"]):
+            ax[0].axvspan(s0, s1, color=_SHADE_CONTEXT, lw=0, zorder=0)
+    for x in ax[1:]:
+        if "sep_gcr" in w:
+            for s0, s1 in _spans(w["sep_gcr"]):
+                x.axvspan(s0, s1, color=_SHADE_GCR, lw=0, zorder=0)
+        if "sep_tail" in w:
+            for s0, s1 in _spans(w["sep_tail"]):
+                x.axvspan(s0, s1, facecolor="none", edgecolor="#eda100", hatch="///", lw=0, alpha=0.6,
+                          zorder=0)
+        for s0, s1 in _spans(w[f"{channel}_rate"].isna()):
+            x.axvspan(s0, s1, facecolor="none", edgecolor=_SHADE_GAP, hatch="xx", lw=0, zorder=0)
+
+
+def _panel_sep_context(x, h: pd.DataFrame, w: pd.DataFrame):
+    """(1) ch1 and hi2 relative to their typical level (median of the quiet hours of the table)."""
+    from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
+    quiet = (h["in_scope"].astype(bool) & ~h["sep_flag"].astype(bool)) if "sep_flag" in h else \
+        pd.Series(True, index=h.index)
+    for c, col, lab in [("ch1", _VIOLET, "ch1 (protons ~6–9 MeV)"), ("hi2", _RED, "hi2 (heavy ions)")]:
+        if f"{c}_rate" in w:
+            ref = h[f"{c}_rate"][quiet].median()
+            r = (w[f"{c}_rate"] / ref).rolling(3, center=True, min_periods=1).mean()
+            x.plot(r.index, r, color=col, lw=1.4, label=lab, zorder=3)
+    x.set_yscale("log")
+    y0lo, y0hi = x.get_ylim()
+    x.set_ylim(min(y0lo, 0.5), max(y0hi, 3.0))   # quiet periods: flat around 1, readable ticks
+    x.yaxis.set_major_locator(LogLocator(subs=(1.0, 3.0)))
+    x.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"×{v:g}"))
+    x.yaxis.set_minor_formatter(NullFormatter())
+    x.axhline(1, color=_MUTED, lw=0.8, zorder=1)
+    x.set_ylabel("rate / typical level", color=_INK, fontsize=9)
+
+
+def _panel_rate(x, w: pd.DataFrame, channel: str, a, b, baseline: bool = True, extra: list | None = None):
+    """(2) hourly rate, 6 h rate (preprocessing.aggregate) and, if `baseline`, the causal baseline.
+    y range from the hours not flagged sep_gcr (and the series in `extra`), so that the FD stays
+    visible: the SEP peak is clipped here and visible in panel 1."""
+    from . import preprocessing as pp
+    x.plot(w.index, w[f"{channel}_rate"], color=_BLUE_LIGHT, lw=0.8, label="hourly rate", zorder=2)
+    a6 = pp.aggregate(w, "6h", [channel])
+    x.step(a6.index, a6[f"{channel}_rate"], where="post", color=_BLUE, lw=1.6, label="6 h rate", zorder=3)
+    core = w[f"{channel}_rate"].loc[a:b]
+    if "sep_gcr" in w:
+        core = core[~w["sep_gcr"].loc[a:b].astype(bool)]
+    vals = [core]
+    if baseline and f"{channel}_baseline" in w:
+        x.plot(w.index, w[f"{channel}_baseline"], color=_INK, lw=1.1, ls="--",
+               label="baseline (median of previous 14 d)", zorder=4)
+        vals.append(w[f"{channel}_baseline"].loc[a:b])
+    vals += [e.loc[a:b] for e in extra or []]
+    vals = pd.concat(vals)
+    if vals.notna().any():
+        vlo, vhi = float(vals.min()), float(vals.max())
+        pad = 0.08 * max(vhi - vlo, 0.02 * vhi)
+        x.set_ylim(vlo - pad, vhi + 2 * pad)
+    x.set_ylabel(f"{channel} [counts/min]", color=_INK, fontsize=9)
+
+
+def _mark_predictions(ax, predictions: pd.DataFrame | None, a, b):
+    """NASA predictions as dashed lines, with the ±24 h tolerance as a bar at the bottom of panel 3."""
+    if predictions is None or not len(predictions):
+        return
+    ymax0 = ax[0].get_ylim()[1]
+    y2lo, y2hi = ax[2].get_ylim()
+    ybar = y2lo + 0.04 * (y2hi - y2lo)
+    p = predictions[(predictions["predicted_impact_time"] >= a) & (predictions["predicted_impact_time"] <= b)]
+    for t, g in p.groupby("predicted_impact_time"):
+        for x in ax:
+            x.axvline(t, color=_INK, lw=0.9, ls=(0, (4, 3)), zorder=5)
+        # ±24 h matching tolerance (NOTES §6.4)
+        ax[2].plot([t - pd.Timedelta("24h"), t + pd.Timedelta("24h")], [ybar, ybar], color=_MUTED,
+                   lw=2.2, alpha=0.6, solid_capstyle="butt", zorder=5)
+        types = "+".join(_TYPE_SHORT.get(s, s) for s in g["impact_type"])
+        ax[0].annotate(f"NASA {types}", (t, ymax0), xytext=(2, -10), textcoords="offset points",
+                       fontsize=7.5, color=_INK, rotation=90, va="top")
+
+
+def _finish(fig, ax, a, b, first_handles: list, removed_label: str, title: str):
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    ax[2].set_xlim(a, b)
+    ax[2].xaxis.set_major_locator(mdates.DayLocator(interval=1 if (b - a).days <= 10 else 2))
+    ax[2].xaxis.set_minor_locator(mdates.HourLocator(byhour=[0, 12]))
+    ax[2].xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    ax[2].set_xlabel("UTC", color=_MUTED, fontsize=8.5)
+    handles = [h_ for x in ax for h_ in x.get_legend_handles_labels()[0]]
+    handles += first_handles
+    handles += [Line2D([], [], color=_INK, lw=0.9, ls=(0, (4, 3)), label="NASA predicted arrival"),
+                Line2D([], [], color=_MUTED, lw=2.2, alpha=0.6, label="±24 h tolerance (bottom of panel 3)"),
+                Patch(color=_SHADE_CONTEXT, label="sep_flag (SEP context, ch1)"),
+                Patch(color=_SHADE_GCR, label=removed_label),
+                Patch(facecolor="none", edgecolor="#eda100", hatch="///", label="sep_tail (onset uncertain)"),
+                Patch(facecolor="none", edgecolor=_SHADE_GAP, hatch="xx", label="no data")]
+    fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, fontsize=8,
+               bbox_to_anchor=(0.5, -0.005))
+    fig.suptitle(title, x=0.08, ha="left", fontsize=11, fontweight="bold", color=_INK)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.92, bottom=0.15)
+
+
 def plot_psa_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", before_d: float = 5,
                    after_d: float = 10, onset: pd.Timestamp | None = None,
                    t_min: pd.Timestamp | None = None, depth: float | None = None,
@@ -74,80 +200,15 @@ def plot_psa_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befo
     table.
     Returns the matplotlib figure.
     """
-    from . import preprocessing as pp
+    from matplotlib.lines import Line2D
 
     if f"{channel}_xrel" not in h.columns:
         raise ValueError(f"no column {channel}_xrel in the hourly table")
-    t0 = pd.Timestamp(t0)
-    a, b = t0 - pd.Timedelta(days=before_d), t0 + pd.Timedelta(days=after_d)
-    w = h.loc[a - pd.Timedelta("1D"):b + pd.Timedelta("1D")]
-    quiet = (h["in_scope"].astype(bool) & ~h["sep_flag"].astype(bool)) if "sep_flag" in h else \
-        pd.Series(True, index=h.index)
-
-    fig, ax = plt.subplots(3, 1, figsize=(11, 8.2), sharex=True,
-                           gridspec_kw={"height_ratios": [1, 1, 1.3], "hspace": 0.08})
-    fig.patch.set_facecolor(_SURFACE)
-    for x in ax:
-        x.set_facecolor(_SURFACE)
-        x.grid(axis="y", color=_GRID, lw=0.6)
-        x.tick_params(colors=_MUTED, labelsize=8.5)
-        for s in ("top", "right"):
-            x.spines[s].set_visible(False)
-        for s in ("left", "bottom"):
-            x.spines[s].set_color(_MUTED)
-
-    # shaded hours
-    shade = {}
-    if "sep_flag" in w:
-        for s0, s1 in _spans(w["sep_flag"]):
-            ax[0].axvspan(s0, s1, color=_SHADE_CONTEXT, lw=0, zorder=0)
-        shade["sep_flag"] = True
-    for x in ax[1:]:
-        if "sep_gcr" in w:
-            for s0, s1 in _spans(w["sep_gcr"]):
-                x.axvspan(s0, s1, color=_SHADE_GCR, lw=0, zorder=0)
-        if "sep_tail" in w:
-            for s0, s1 in _spans(w["sep_tail"]):
-                x.axvspan(s0, s1, facecolor="none", edgecolor="#eda100", hatch="///", lw=0, alpha=0.6,
-                          zorder=0)
-        for s0, s1 in _spans(w[f"{channel}_rate"].isna()):
-            x.axvspan(s0, s1, facecolor="none", edgecolor=_SHADE_GAP, hatch="xx", lw=0, zorder=0)
-
-    # (1) SEP context
-    for c, col, lab in [("ch1", _VIOLET, "ch1 (protons ~6–9 MeV)"), ("hi2", _RED, "hi2 (heavy ions)")]:
-        if f"{c}_rate" in w:
-            ref = h[f"{c}_rate"][quiet].median()
-            r = (w[f"{c}_rate"] / ref).rolling(3, center=True, min_periods=1).mean()
-            ax[0].plot(r.index, r, color=col, lw=1.4, label=lab, zorder=3)
-    ax[0].set_yscale("log")
-    y0lo, y0hi = ax[0].get_ylim()
-    ax[0].set_ylim(min(y0lo, 0.5), max(y0hi, 3.0))   # quiet periods: flat around 1, readable ticks
-    from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
-    ax[0].yaxis.set_major_locator(LogLocator(subs=(1.0, 3.0)))
-    ax[0].yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"×{v:g}"))
-    ax[0].yaxis.set_minor_formatter(NullFormatter())
-    ax[0].axhline(1, color=_MUTED, lw=0.8, zorder=1)
-    ax[0].set_ylabel("rate / typical level", color=_INK, fontsize=9)
-
-    # (2) GCR channel rate
-    ax[1].plot(w.index, w[f"{channel}_rate"], color=_BLUE_LIGHT, lw=0.8, label="hourly rate", zorder=2)
-    a6 = pp.aggregate(w, "6h", [channel])
-    ax[1].step(a6.index, a6[f"{channel}_rate"], where="post", color=_BLUE, lw=1.6, label="6 h rate",
-               zorder=3)
-    if f"{channel}_baseline" in w:
-        ax[1].plot(w.index, w[f"{channel}_baseline"], color=_INK, lw=1.1, ls="--",
-                   label="baseline (median of previous 14 d)", zorder=4)
-    # y range from the hours not contaminated by SEPs, so that the FD stays visible (the SEP peak is
-    # clipped here; it is visible in panel 1)
-    core = w[f"{channel}_rate"].loc[a:b]
-    if "sep_gcr" in w:
-        core = core[~w["sep_gcr"].loc[a:b].astype(bool)]
-    vals = pd.concat([core, w[f"{channel}_baseline"].loc[a:b]]) if f"{channel}_baseline" in w else core
-    if vals.notna().any():
-        vlo, vhi = float(vals.min()), float(vals.max())
-        pad = 0.08 * max(vhi - vlo, 0.02 * vhi)
-        ax[1].set_ylim(vlo - pad, vhi + 2 * pad)
-    ax[1].set_ylabel(f"{channel} [counts/min]", color=_INK, fontsize=9)
+    t0, a, b, w = _event_window(h, t0, before_d, after_d)
+    fig, ax = _new_figure()
+    _shade_flags(ax, w, channel)
+    _panel_sep_context(ax[0], h, w)
+    _panel_rate(ax[1], w, channel, a, b)
 
     # (3) x_rel and the B1 curve
     xr = 100 * w[f"{channel}_xrel"]
@@ -174,40 +235,103 @@ def plot_psa_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befo
         ax[2].plot([pd.Timestamp(t_min)], [100 * depth], "o", ms=6, color=_ORANGE, mec=_SURFACE, zorder=6)
         ax[2].annotate(f"min {100 * depth:+.1f}%", (pd.Timestamp(t_min), 100 * depth), xytext=(6, -10),
                        textcoords="offset points", fontsize=8, color=_INK)
-    ymax0 = ax[0].get_ylim()[1]
-    y2lo, y2hi = ax[2].get_ylim()
-    ybar = y2lo + 0.04 * (y2hi - y2lo)
-    if predictions is not None and len(predictions):
-        p = predictions[(predictions["predicted_impact_time"] >= a) & (predictions["predicted_impact_time"] <= b)]
-        for t, g in p.groupby("predicted_impact_time"):
-            for x in ax:
-                x.axvline(t, color=_INK, lw=0.9, ls=(0, (4, 3)), zorder=5)
-            # ±24 h matching tolerance (NOTES §6.4) as a bar at the bottom of panel 3
-            ax[2].plot([t - pd.Timedelta("24h"), t + pd.Timedelta("24h")], [ybar, ybar], color=_MUTED,
-                       lw=2.2, alpha=0.6, solid_capstyle="butt", zorder=5)
-            types = "+".join(_TYPE_SHORT.get(s, s) for s in g["impact_type"])
-            ax[0].annotate(f"NASA {types}", (t, ymax0), xytext=(2, -10), textcoords="offset points",
-                           fontsize=7.5, color=_INK, rotation=90, va="top")
+    _mark_predictions(ax, predictions, a, b)
+    _finish(fig, ax, a, b, [Line2D([], [], color=_GREEN, lw=1.4, label="B1 onset")],
+            "sep_gcr (removed by B1)", title or f"{channel} around {t0:%d/%m/%Y %H:%M} UTC")
+    return fig
 
-    ax[2].set_xlim(a, b)
-    ax[2].xaxis.set_major_locator(mdates.DayLocator(interval=1 if (b - a).days <= 10 else 2))
-    ax[2].xaxis.set_minor_locator(mdates.HourLocator(byhour=[0, 12]))
-    ax[2].xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
-    ax[2].set_xlabel("UTC", color=_MUTED, fontsize=8.5)
 
+def plot_b2_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", before_d: float = 5,
+                  after_d: float = 10, onset: pd.Timestamp | None = None,
+                  onset_other: pd.Timestamp | None = None, onset_other_label: str = "other onset estimate",
+                  score: pd.Series | None = None, threshold: float | None = None,
+                  peak: tuple | None = None, model: pd.DataFrame | None = None, depth: float | None = None,
+                  depth_err: float | None = None, fall_h: float | None = None, tau_d: float | None = None,
+                  note: str | None = None, interval68: tuple | None = None,
+                  interval95: tuple | None = None, onset_in_sep_tail: bool = False,
+                  predictions: pd.DataFrame | None = None, title: str | None = None):
+    """Quick-look of a B2 candidate (NOTES §7 B2), same layout and shading as plot_psa_event:
+
+    (1) SEP context (as plot_psa_event).
+    (2) hourly and 6 h rate of `channel`, with the phase-2 fit (`model`: DataFrame with columns model
+        and background in counts/min, from detection.fd_model_rate); its minimum is marked, and depth
+        (> 0) ± depth_err, main phase fall_h and recovery tau_d are written in the lower right corner,
+        with `note` on a second line (e.g. the depths of the two detector heads).
+        No B1 baseline: B2 fits its own background.
+    (3) phase-1 score `score` (best template of the bank, one value per candidate onset hour) with
+        the threshold, and the peak `peak` = (time, value) that defined the candidate.
+    `onset` (solid green, all panels) = onset of the catalogue; `onset_other` (dashed green, panels 2
+    and 3) = the other estimate (phase 1 or phase 2). interval68 / interval95 = (start, end) of the
+    phase-2 profile-likelihood intervals, as green bands on panels 2 and 3 (too narrow on injections:
+    a relative measure only). Pink = `sep_gcr` (weight 0 in both phases).
+    Returns the matplotlib figure.
+    """
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
-    handles = [h_ for x in ax for h_ in x.get_legend_handles_labels()[0]]
-    handles += [Line2D([], [], color=_GREEN, lw=1.4, label="B1 onset"),
-               Line2D([], [], color=_INK, lw=0.9, ls=(0, (4, 3)), label="NASA predicted arrival"),
-               Line2D([], [], color=_MUTED, lw=2.2, alpha=0.6, label="±24 h tolerance (bottom of panel 3)"),
-               Patch(color=_SHADE_CONTEXT, label="sep_flag (SEP context, ch1)"),
-               Patch(color=_SHADE_GCR, label="sep_gcr (removed by B1)"),
-               Patch(facecolor="none", edgecolor="#eda100", hatch="///", label="sep_tail (onset uncertain)"),
-               Patch(facecolor="none", edgecolor=_SHADE_GAP, hatch="xx", label="no data")]
-    fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, fontsize=8,
-               bbox_to_anchor=(0.5, -0.005))
-    fig.suptitle(title or f"{channel} around {t0:%d/%m/%Y %H:%M} UTC", x=0.08, ha="left", fontsize=11,
-                 fontweight="bold", color=_INK)
-    fig.subplots_adjust(left=0.08, right=0.98, top=0.92, bottom=0.15)
+
+    t0, a, b, w = _event_window(h, t0, before_d, after_d)
+    fig, ax = _new_figure()
+    _shade_flags(ax, w, channel)
+    _panel_sep_context(ax[0], h, w)
+    extra = []
+    if model is not None and len(model):
+        m = model.loc[a - pd.Timedelta("1D"):b + pd.Timedelta("1D")]
+        mt = m.index + pd.Timedelta("30min")  # bin centres
+        ax[1].plot(mt, m["background"], color=_ORANGE, lw=1.1, ls="--", label="phase 2: fitted background",
+                   zorder=4)
+        ax[1].plot(mt, m["model"], color=_ORANGE, lw=1.9, label="phase 2: fitted FD model", zorder=5)
+        extra = [m["model"], m["background"]]
+    _panel_rate(ax[1], w, channel, a, b, baseline=False, extra=extra)
+    if model is not None and len(model):
+        m = model.loc[a:b]
+        if len(m):
+            ax[1].plot([m["model"].idxmin() + pd.Timedelta("30min")], [float(m["model"].min())], "o", ms=6,
+                       color=_ORANGE, mec=_SURFACE, zorder=6)
+    if depth is not None:
+        txt = f"phase-2 fit: depth {100 * depth:.1f}%"
+        if depth_err is not None and np.isfinite(depth_err):
+            txt += f" ± {100 * depth_err:.1f}%"
+        if fall_h is not None and tau_d is not None:
+            txt += f", main phase {fall_h:.0f} h, recovery {tau_d:.1f} d"
+        if note:
+            txt += f"\n{note}"
+        ax[1].text(0.99, 0.04, txt, transform=ax[1].transAxes, fontsize=8, color=_INK, zorder=7, ha="right",
+                   bbox={"facecolor": _SURFACE, "edgecolor": "none", "alpha": 0.85, "pad": 2})
+
+    # (3) phase-1 score
+    if score is not None:
+        sc = score.loc[a - pd.Timedelta("1D"):b + pd.Timedelta("1D")]
+        ax[2].plot(sc.index, sc, color=_ORANGE, lw=1.6, label="B2 phase 1: score T (best template)", zorder=3)
+        vis = sc.loc[a:b]
+        top = float(np.nanmax([vis.max() if vis.notna().any() else 0, threshold or 0, 5]))
+        bot = float(np.nanmax([np.nanmin([vis.min() if vis.notna().any() else 0, -3]), -15]))
+        ax[2].set_ylim(bot - 1, 1.3 * top + 1)
+    ax[2].axhline(0, color=_MUTED, lw=0.8, zorder=1)
+    if threshold is not None:
+        ax[2].axhline(threshold, color=_ORANGE, lw=1, ls=":", zorder=3, label=f"B2 threshold T > {threshold:g}")
+    if peak is not None:
+        ax[2].plot([pd.Timestamp(peak[0])], [peak[1]], "o", ms=6, color=_ORANGE, mec=_SURFACE, zorder=6)
+        ax[2].annotate(f"peak T = {peak[1]:.1f}", (pd.Timestamp(peak[0]), peak[1]), xytext=(6, 3),
+                       textcoords="offset points", fontsize=8, color=_INK)
+    ax[2].set_ylabel(f"{channel} B2 score T", color=_INK, fontsize=9)
+
+    for itv, alpha in ((interval95, 0.10), (interval68, 0.22)):
+        if itv is not None and all(pd.notna(v) for v in itv):
+            for x in ax[1:]:
+                x.axvspan(pd.Timestamp(itv[0]), pd.Timestamp(itv[1]), color=_GREEN, alpha=alpha, lw=0, zorder=1)
+    if onset is not None:
+        for x in ax:
+            x.axvline(pd.Timestamp(onset), color=_GREEN, lw=1.4, zorder=5)
+        ax[2].annotate("onset" + (" (in SEP tail)" if onset_in_sep_tail else ""),
+                       (pd.Timestamp(onset), ax[2].get_ylim()[1]), xytext=(3, -12), textcoords="offset points",
+                       fontsize=8, color=_INK)
+    if onset_other is not None and pd.notna(onset_other):
+        for x in ax[1:]:
+            x.axvline(pd.Timestamp(onset_other), color=_GREEN, lw=1.2, ls=(0, (2, 2)), zorder=5)
+    _mark_predictions(ax, predictions, a, b)
+    first = [Line2D([], [], color=_GREEN, lw=1.4, label="B2 onset (catalogue)"),
+             Line2D([], [], color=_GREEN, lw=1.2, ls=(0, (2, 2)), label=onset_other_label),
+             Patch(color=_GREEN, alpha=0.22, label="phase 2: 68 % / 95 % profile interval (too narrow)")]
+    _finish(fig, ax, a, b, first, "sep_gcr (weight 0 in B2)",
+            title or f"{channel} around {t0:%d/%m/%Y %H:%M} UTC")
     return fig

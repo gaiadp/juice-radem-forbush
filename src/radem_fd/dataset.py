@@ -21,11 +21,12 @@ Main ideas (decision 24/11: cross-validation on synthetic data, real test = gold
   plain (no injection) in the proportions of the config, hosts sampled uniformly over all allowed visible
   spans. Null data = the real hourly table of every month with its fold, unchanged, never filtered by the
   real-event catalogues (false-alarm rate, NOTES §7.4).
-- **Real events** to keep out of the hosts come from catalogue files listed in the config (B1 now,
-  B1 ∪ B2 later, gold-set events once the quiz is done): FD onsets at least `strong_exclude_d` from a
-  strong real event, negative windows with no real event in or near their visible span, and in every
-  window the anchors near a real event are labelled *ignore*. `gold_overlap` checks that no gold-set
-  event is close to a window.
+- **Real events** come from catalogue files listed in the config (B1, B2 at a low threshold, gold-set
+  events once the quiz is done). Events of every catalogue make the anchors near them *ignore* in every
+  window. Those of the catalogues without `labels_only` are also kept out of the hosts (FD onsets at
+  least `strong_exclude_d` from a strong real event, negative windows with no real event in or near their
+  visible span) and mark `near_real` in the null data. `gold_overlap` checks that no gold-set event is
+  close to a window.
 - **Labels are not stored per hour**: the event table holds the true onsets, `anchor_labels` derives the
   hourly labels (positive ±6 h, ignore 6–24 h, ignore if shallower than 2 %) at loading time, so the
   tolerances can change without regenerating.
@@ -99,16 +100,21 @@ def assign_folds(blocks: pd.DataFrame, n_folds: int) -> pd.DataFrame:
 
 
 # ----------------------------------------------------------------------------------------------------
-# Real events to keep out of the hosts
+# Real events of the catalogues (host exclusions, ignore labels, near_real)
 # ----------------------------------------------------------------------------------------------------
 def load_catalogues(files: list[dict], root: Path, reference_fds: list[dict] | None = None) -> pd.DataFrame:
     """Real FD events from catalogue files (columns `onset` and optionally `depth`, any detector) and the
-    reference FDs of the config (start..end). Returns onset, end, depth (NaN = unknown = strong), source.
-    Every entry of `files` is {file: path relative to the repo root or absolute, optional min_depth}."""
+    reference FDs of the config (start..end). Returns onset, end, depth (NaN = unknown = strong), source,
+    labels_only. Every entry of `files` is {file: path relative to the repo root or absolute, optional
+    min_depth, optional labels_only (default false; true = the events only make the anchors near them
+    *ignore*: no host excluded, no near_real; for a low-threshold catalogue with many false alarms)}."""
     rows = []
     for f in files or []:
         p = Path(f["file"])
         p = p if p.is_absolute() else root / p
+        if not p.exists():
+            raise FileNotFoundError(f"catalogue {p} (dataset.exclude_catalogues) not found: make it first "
+                                    "(README, Reproduce)")
         c = pd.read_csv(p, parse_dates=["onset"])
         if "min_depth" in f and "depth" in c:
             c = c[c["depth"] <= f["min_depth"]]
@@ -116,12 +122,17 @@ def load_catalogues(files: list[dict], root: Path, reference_fds: list[dict] | N
             t = pd.Timestamp(r["onset"])
             t = t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
             rows.append({"onset": t, "end": t, "depth": float(r["depth"]) if "depth" in c else np.nan,
-                         "source": p.stem})
+                         "source": p.stem, "labels_only": bool(f.get("labels_only", False))})
     for e in reference_fds or []:
         rows.append({"onset": pd.Timestamp(e["start"], tz="UTC"), "end": pd.Timestamp(e["end"], tz="UTC"),
-                     "depth": np.nan, "source": f"reference_{e['name']}"})
-    out = pd.DataFrame(rows, columns=["onset", "end", "depth", "source"])
+                     "depth": np.nan, "source": f"reference_{e['name']}", "labels_only": False})
+    out = pd.DataFrame(rows, columns=["onset", "end", "depth", "source", "labels_only"])
     return out.sort_values("onset").reset_index(drop=True)
+
+
+def _excluding(real: pd.DataFrame) -> pd.DataFrame:
+    """The events that exclude hosts and mark near_real (not labels_only)."""
+    return real[~real["labels_only"].astype(bool)] if "labels_only" in real else real
 
 
 def _strong(real: pd.DataFrame, strong_depth: float) -> pd.DataFrame:
@@ -250,9 +261,11 @@ def _pools(h: pd.DataFrame, starts: pd.DataFrame, real: pd.DataFrame, dc: dict) 
     """Allowed visible starts per window type. FD: starts with at least one allowed onset (far from strong
     real events, gcr data present) in [start + lo, start + hi], with the index range of those onsets in
     `on_idx`.
-    SEP-only / plain: starts with no real event of any depth within negative_clear_d of the span."""
+    SEP-only / plain: starts with no real event of any depth within negative_clear_d of the span.
+    The labels_only events (load_catalogues) do not count here."""
     vis = dc["visible_d"] * D
     off_lo, off_hi = dc["onset_offset_d"]
+    real = _excluding(real)
     strong = _strong(real, dc["strong_depth"])
     # FD onsets: far from strong real events and on an hour with gcr data (an onset inside a gap would be
     # a positive that no detector can see)
@@ -300,11 +313,13 @@ def build(h: pd.DataFrame, cfg: dict, episodes: pd.DataFrame, real: pd.DataFrame
           verbose: bool = False) -> dict:
     """Build the whole dataset in memory. Returns a dict with the tables `blocks` (months, usable hours,
     fold), `windows`, `events`, `hours` (visible hours of every window) and `null` (real hours of every
-    month with its fold, and `near_real` = within negative_clear_d of a real event of the catalogues).
+    month with its fold, and `near_real` = within negative_clear_d of a real event of the catalogues
+    without labels_only).
 
     h        : hourly table (scripts/01_preprocess_psa.py), with the derived columns
     episodes : real SEP episodes (synthetic.sep_episodes), the gold-set ones already left out if wanted
-    real     : real events (load_catalogues) kept out of the hosts
+    real     : real events (load_catalogues): all of them give the ignore labels (windows.real_onsets);
+               those without labels_only are also kept out of the hosts and mark near_real
     sigma    : robust std of gcr_z on quiet hours (for sep_gcr, as in the real pipeline)"""
     sc, dc = cfg["synthetic"], cfg["dataset"]
     blocks, starts, pools = prepare(h, cfg, real)
@@ -379,7 +394,8 @@ def build(h: pd.DataFrame, cfg: dict, episodes: pd.DataFrame, real: pd.DataFrame
         seg = h.loc[(h.index >= b["start"]) & (h.index < b["end"]) & h["in_scope"].astype(bool), SAVE_COLS].copy()
         seg.insert(0, "time", seg.index)
         # near a known real event: a detection there is not a false alarm (NOTES §7.4)
-        seg.insert(1, "near_real", _near(pd.DatetimeIndex(seg["time"]), real, dc["negative_clear_d"] * D))
+        seg.insert(1, "near_real", _near(pd.DatetimeIndex(seg["time"]), _excluding(real),
+                                         dc["negative_clear_d"] * D))
         seg.insert(0, "fold", int(b["fold"]))
         seg.insert(0, "block", int(b["block"]))
         null.append(seg.reset_index(drop=True))

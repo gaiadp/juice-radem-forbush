@@ -16,6 +16,78 @@ Template (copy it):
 
 ---
 
+## 2026-11-30 — Paolo — B2 events in the dataset builder, B1 / B2 thresholds on the null data
+**Done:**
+- Low-threshold B2 catalogue: `scripts/12_b2_catalogue.py --threshold 6 --out results/tables/candidates_B2_gcr_low.csv` (31 candidates). New option `labels_only` of the entries of `dataset.exclude_catalogues` (`dataset.load_catalogues`, `dataset._excluding`): its events only make the anchors near them *ignore*, they exclude no host and do not mark `near_real`. Config: B1 as before + B2 T > 6 with `labels_only: true`; clear error if a catalogue file is missing. Dataset not regenerated yet.
+- Thresholds on the null data: `calibration.null_far_table`, `scripts/14_null_thresholds.py` (estimates *raw*, *others* = catalogues of the other detector kinds + reference FDs, *reference* = reference FDs only; `--recall` = recall on the same V5 injections as script 11). 2 tests (full suite 99 passed). NOTES §6.3, §7 (B2 row), §7.4; PLAN; README.
+**Results:**
+- B2 T > 6: 14 candidates more than 3 d from every B1 candidate, all coherent (|z| ≤ 2.2). As host exclusions (like B1) they would cut the possible negative starts from 1,989 to 771 (months with negative windows 10 → 5 of 20) and the FD starts from 2,963 to 2,345, and at T > 6 the mirror test counts as many false alarms as real candidates (27 vs 26). As ignore labels: hosts unchanged; ignore share of the hours 0 → 14 % in the SEP-only / plain windows and 22 → 34 % in the FD windows (1,200-window build).
+- Thresholds at 0.5 false alarms per month (mirror / null *others* / *reference* / *raw*): B2 `gcr` T 9.5 / 8 / 10.5 / 11.5, B1 `gcr` −3.5 / −3.5 / −4.25 / −5.25 %. For all five detectors and the three rates the mirror threshold lies between *others* and *reference* → mirror thresholds kept.
+- Recall at 3–5 %, 0.5 per month, B2 `gcr` vs B1 `gcr`: 0.48 / 0.29 (mirror), 0.56 / 0.29 (*others*), 0.39 / 0.19 (*reference*), 0.24 / 0.12 (*raw*): B2 better with every estimate; the absolute recall changes by a factor ~2.
+**Problems / doubts:**
+- No null estimate is unbiased: *others* favours a detector whose false alarms coincide with catalogue events of the others (B0 ch8, compared with both B1 and B2, would get −1 % at 0.5 per month and recall 0.40 at 3–5 %, above B1 `gcr`); *reference* and *raw* count real FDs as false alarms. M1 / M2 with `near_real` from B1 ∪ B2 would be in the position of B0 → proposal: mirror test as the operating point of every detector, M1 / M2 included (NOTES §7.4), to decide with the team.
+- The low-threshold B2 catalogue in `near_real` would hide the false alarms of the detectors compared with it (41 % of the null hours instead of 26 %) → only for the labels.
+**Next:** dataset regenerated with the new SEP flags and the B2 ignore labels (with Gaia; `candidates_B2_gcr_low.csv` is not versioned: script 12 `--threshold 6` first); choice of the false-alarm estimate for M1 / M2; M1.
+**AI usage:** Claude: dataset-builder option, tests, docs.
+
+## 2026-11-30 — Paolo — SEP flags, B2 variants at the same false-alarm rate, B2 on the two detector heads
+**Done:**
+- SEP flags (`preprocessing.derive_hourly`, config `psa.sep`): `fallback_reference` (on) = where the causal baseline is missing, `sep_gcr` and `sep_tail` use a centred 14-day median of the same channel (`centred_reference`, ≥ 72 h without `sep_flag`); `decay_x` (off) = `sep_gcr` extended forward while ch1 stays above x times its reference (`extend_while`). x_rel and z unchanged. 3 tests in `tests/test_psa.py`.
+- B2: option `quadratic` (quadratic local background) in `matched_filter_scan`; bank reduced to fall 3 / 10 / 30 h × τ 1 / 2.5 / 6 d (`BANK_FALL_H`). `calibration.Detector` with `mask`, `bank_fall_h`, `quadratic`, `shape_filter` and `calibration.normal_mask`; 2 tests. `scripts/11_threshold_calibration.py`: the injections come from a generator (`injected_windows`, same windows as before, checked).
+- `scripts/13_b2_variants.py`: every variant of the flags and of B2 calibrated with its own mirror test and evaluated on the same 1,200 V5 injections (FDs gained / lost counted pairwise).
+- Pipeline rerun with the new defaults: 01 → 02 (`gcr`, ch8) → 11 → 12 → 04 `--detector B2` → 05 → 13. NOTES §2.5, §7 (B2 row), §7.4 (all of Config 2); PLAN; README (scripts 04, 12, 13).
+- B2 on the two detector heads: `detection.matched_filter_parts` (ch8 and electron part with the template chosen on `gcr`), `detection.coherence_z`, `calibration.b2_parts`; option `coherence_max` of `calibration.Detector`; overdispersion of the electron part in `calibration.PHI`; columns `p1_depth_ch8`, `p1_depth_electrons`, `coherence_z` in the catalogue of script 12 and in the B2 figures; script 13 `--only` / `--tag` (variants on the same injections without rerunning all). 2 tests. Full suite: 97 passed.
+**Results:**
+- Fallback reference: the SEP spike of 19/01/2026 is now in `sep_gcr` (20 h) and is no longer a B2 candidate; no change on the injections; B1 catalogues identical.
+- At 0.5 false alarms per month, FDs above 3 % depth lost / gained against B2 `gcr`: longer `sep_gcr` on the ch1 decay 19–21 / 0–5 (it would also drop the real FDs of 05/01/2025 and 23/10/2025; B1: 12–18 / 0), `sep_flag` masked 50 / 1, shape filter 31 / 0, quadratic background 37 / 17. All rejected. The 100 h templates add no coverage (the 9-template bank keeps ≥ 94 % of the score of the exact shape over the injector ranges) but add false alarms: without them 39 more FDs found at 0.25 per month (none lost), 3 / 3 at 0.5, 11 / 2 at 1.
+- Calibration on all of Config 2 (16.3 months without SEP hours), 0.5 false alarms per month: B0 ch8 −2 %, B1 `gcr` −3.5 %, B1 ch8 −4.75 %, B2 `gcr` T 9.5, B2 ch8 T 4.5. Recall at 3–5 % / 5–8 %: B2 `gcr` 0.48 / 0.75, B1 `gcr` 0.29 / 0.70, B0 ch8 0.20 / 0.53; SEP-only episodes with a B2 `gcr` detection 9 % (was 11 %). At 0.25 per month B2 `gcr` now has T 10.5 (was 13) and recall at 3–5 % 0.39 (was 0.15).
+- B2 catalogue (`gcr`, T > 9.5): 18 candidates (14 with the phase-2 onset); the mid-November 2025 event moves from 14/11 to 17/11 (B1: 18/11); NASA Impact confirmed 17/79 at ±24 h (B1 `gcr` 25/79 with 23 candidates).
+- Two heads: independent counting noise (correlation of the hourly differences 0.004; φ 1.03 for ch8, 1.29 for the electron part). The coherence z is well calibrated on quiet hours (robust std 0.97, |z| > 3 in 0.3 % of the hours, vs robust std 3.4 for T: the slow variations cancel between the heads). All 18 real candidates are coherent (|z| ≤ 2.1). As a veto (|z| > 3 / > 4) no gain: same mirror false alarms, same real candidates, same SEP-only false detections, 5 / 1 injected FDs lost at 0.5 per month (ch8 too noisy to see an SEP decay stronger in ch8) → kept as columns and M1 features, not as a veto.
+**Problems / doubts:**
+- Only 2–16 mirror events per detector and rate: thresholds uncertain by ±25–70 %.
+- The fallback reference changes `sep_gcr` / `sep_tail` of the hourly table and of the injected windows (`synthetic.rederive`): the dataset of the builder should be regenerated with the same flags.
+- The shape filter fails because a main phase longer than the recovery e-folding time is common: 17 % of the V5 shapes (slow main phases, τ ≈ 1 d), and the best phase-1 template of the strong real FDs of 05/01/2025, 26/02/2025 and 23/10/2025 (30 h / 1 d). The fall / recovery asymmetry needs a non-parametric measure (M1 feature of §7.2).
+**Next:** B2 catalogue at a low threshold for the B1 ∪ B2 exclusions of the dataset builder, then dataset regenerated with the new SEP flags; B2 thresholds on the null data of the dataset (§7.4); M1 (coherence among its features).
+**AI usage:** Claude: flag options,  comparison script, tests, NOTES/PLAN/README/LOGBOOK.
+
+## 2026-11-29 — Paolo — B2 phase 2, B2 catalogue and figures, error analysis of B2
+**Done:**
+- B2 phase 2 in `src/radem_fd/detection.py`: `poisson_fd_fit` (Poisson likelihood of the hourly counts with a log-linear background; onset by profile likelihood on a 3 h grid refined to 0.5 h, 68 % / 95 % intervals, depth error from the Fisher information × φ, flag `reliable`) and `fd_model_rate` (fitted model as a rate, for the figures). 4 tests in `tests/test_b2.py`.
+- `scripts/12_b2_catalogue.py`: phase 1 + phase 2 on the real series → `results/tables/candidates_B2_<channel>.csv` (onset = phase 2 if its fit is reliable, else phase 1; threshold from the calibration table at 0.5 false alarms per month).
+- `scripts/04_plot_candidates.py --detector B2` with `plotting.plot_b2_event` (rate with the fitted model and background, phase-1 score with the threshold, both onset estimates, profile intervals); panels 1–2 and the legend shared with the B1 figures through helpers (B1 figures unchanged, byte for byte). 1 test in `tests/test_plotting.py`. Full suite: 90 passed.
+**Results:**
+- Phase 2 on 155 V5 injections into the real `gcr` counts: median onset error +1 h (phase 1: +7 h); mean absolute error 11 h with the rule "phase 2 if reliable" (phase 1: 16 h). Profile intervals far too narrow (coverage 25 % for 68 %, 46 % for 95 %) → the onset uncertainty must come from the error quantiles of the injections.
+- Real catalogue (`gcr`, T > 9.5): 19 candidates, 13 with the onset from phase 2; NASA Impact confirmed 16/79 (B1: 25/79).
+- Expected at this operating point: about 8 of the 19 candidates are false alarms (mirror rate 0.5 per month × 16.4 months), plus SEP-induced ones (11 % of the injected SEP-only episodes); recall at 3–5 % depth 0.48.
+- Error analysis on the figures, three causes:
+  - **Slow background waves:** 07/11/2025, no SEP; fitted fall 90 h with a 6 h recovery, i.e. the opposite of an FD shape. The linear local background does not follow week-long waves.
+  - **SEP decay not covered by the flags:** `sep_gcr` is an hourly 3σ test (≈ +9 % on `gcr`). After the SEP of 28/02/2025 (`gcr` ×7), `sep_gcr` stops at 02/03 06:00 with `gcr` still at +8.6 % and ch1 at ×14; `sep_tail` is already off. The B1 candidate of 03/03/2025 is mostly this decay on top of the recovery of the FD of 26/02 (level after the SEP 50.5 counts/min, before it 44.5); B2 stays below the threshold there (T 7.1).
+  - **No SEP flags where the baseline is missing:** after the gap of 22/12/2025 the causal baseline is missing for 435 h (121 of them with `sep_flag`), so `sep_gcr` / `sep_tail` cannot be computed. The SEP spike of 19/01/2026 (+35 % on `gcr`) is not masked and becomes B2 candidate 16 (B1 cannot run there).
+- 16/03/2025 may be a real event (B1 onset 17/03 11:00, NASA Impact 17/03 11:34); the B2 onset is 27 h earlier (start of a slow ramp).
+**Problems / doubts:**
+- A longer SEP mask also hides the onsets of real FDs (every strong FD follows an SEP): the trade-off must be measured on injections.
+- SEPs of the shock that causes the FD vs other SEPs: the ESP peak at the shock arrival is not reproduced by V5 (SEP episode placed 6–96 h before the onset, no timing link), so M1 cannot learn it from V5. The most robust signature available in RADEM is the `gcr` level after the SEP vs before it.
+**Next:** SEP flags (fallback reference where the baseline is missing; contaminated period closed on ch1); B2 variants (shape check, bank without the 100 h templates, `sep_flag` masked, quadratic background), all compared with script 11 at the same false-alarm rate; NOTES §7 B2 / §7.4 and README for phase 2 and the full-Config-2 calibration.
+**AI usage:** Claude: phase 2, catalogue and figure scripts, tests, error analysis, LOGBOOK.
+
+## 2026-11-27 — Paolo — B2 phase 1 and threshold calibration with the mirror test (branch `paolo/b2-calibration`)
+**Done:**
+- B2 phase 1 in `src/radem_fd/detection.py`: `fd_shape`, `fd_template`, `template_bank`, `matched_filter_scan` (weighted least squares of level + slope + template amplitude in a window common to all templates, 72 h before / 168 h after t0, computed for all hours at once with convolutions), `matched_filter_bank` (best of 12 templates, plus `T_rise` = same search for rises), `b2_candidates`. The sketch `template_matching` is removed (unused). 7 tests in `tests/test_b2.py`.
+- Calibration: `src/radem_fd/calibration.py` (mirror test, threshold at a target false-alarm rate, hit window, recall corrected for chance), `scripts/11_threshold_calibration.py` (B0 ch8, B1 and B2 on `gcr` and ch8; V5 injections, hosts without injection, SEP-only episodes), 4 tests in `tests/test_calibration.py`. Full suite: 85 passed.
+- NOTES §3, §7 (B2 row), §7.4 (mirror test); PLAN phase 2; README.
+**Results:**
+- Checks of B2: on simulated Poisson counts T ~ N(0, 1) under the null and the injected depth and onset are recovered; on the real data the convolution scan equals a direct weighted fit at every hour tested.
+- Real series (01/12/2024 → 22/12/2025, `gcr`): robust std of T 3.4 instead of 1, depth scatter ~2 % vs 0.5–0.6 % of counting noise (slow variations and neighbouring events) → B2 thresholds only from the data.
+- Design choices from tests: per-template windows made the onset ~60 h early (window now common); 72 h / 168 h gave a better recall on FDs injected into the real counts than 120 / 240 h and 168 / 336 h; the 12-template bank keeps ≥ 94 % of the score of the exact shape (the 3 × 3 bank of the spec: ≥ 95 %).
+- Mirror test, 0.5 false alarms per month: B0 ch8 −3 %, B1 `gcr` −4.75 %, B2 `gcr` T 9.5 (today's B1 −3 % ≈ 0.9 per month, B0 −5 % ≈ 0.1). Recall above 5 % depth: B2 `gcr` 0.92, B1 `gcr` 0.81, B0 ch8 0.78; at 5–8 %: 0.83 / 0.48 / 0.40. Table in NOTES §7.4.
+**Problems / doubts:**
+- B2 `gcr` fires on 17 % of the SEP-only episodes (B1 0 %) and gives twice as many real candidates as B1 at the same mirror rate: at the same number of real candidates its gain is mostly at 5–8 % depth.
+- Only 2–11 mirror events per detector on 11 months: thresholds uncertain, to rerun on all of Config 2.
+- B2 onset late by about half the main phase for slow FDs; side lobes of the opposite sign around strong events.
+- Differences from the spec of 24/11 (NOTES §7): background fitted together with the amplitude (not only from the 72 h before t0), one channel per run (not ch8 and electron part separately), 12-template bank.
+**Next:** catalogue script for B2 on the real series (B1 ∪ B2 exclusions of the dataset builder, scripts 04 / 05); B2 thresholds on the null data of the dataset (§7.4) vs the mirror test; ch8 + electron part; phase 2 (Poisson fit of the onset).
+**AI usage:** Claude: B2 phase 1 tests, checks on simulated and real data, NOTES/PLAN/LOGBOOK/README.
+
 ## 2026-11-25 — Claudia — M1: window features and training script (branch `claudia/m1-features`)
 **Done:**
 - `src/radem_fd/features.py` rewritten (NOTES §7.2, "Implementation 25/11"): 38 features at any anchor hour, relative to the pre-anchor level, gap / `sep_gcr` hours left out (NaN, never 0), B2 columns pluggable from the config (`features.b2_columns`, `b2_score_col`). Windows laid end to end with 168 empty hours → vectorised, ~3 s per fold, a window never sees another one. Old `make_windows` / `label_windows` removed (unused; the first dropped every window with a NaN).

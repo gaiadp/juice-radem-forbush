@@ -223,3 +223,83 @@ def test_anomalies_use_monthly_medians_and_catch_months_stuck_throughout():
     assert a.loc[a["month"] == "2025-06", "reference_median"].iloc[0] < 20   # q25 instead of 1e7
     a2 = m.anomaly_report(df, ["e8"], 20, 50, None)
     assert (a2["covered_by_masks"] == 0).all()
+
+
+def _flag_table(days=40, gap=None, sep_at_h=None, decay_h=12.0, gcr_tail=0.03, seed=0):
+    """Hourly table for derive_hourly: Poisson gcr (~50 counts/min), ch8, hi2, ch1; optional data gap
+    (slice of hours) and an SEP at sep_at_h: ch1 x100 decaying with e-folding decay_h, a +30 % gcr spike
+    for 6 h, then a gcr excess gcr_tail decaying in 24 h (below the hourly threshold of sep_gcr)."""
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2025-01-01", periods=days * 24, freq="1h", tz="UTC")
+    t = np.arange(len(idx), dtype=float)
+    ch1 = np.full(len(idx), 0.5)
+    gcr = np.full(len(idx), 50.0)
+    hi2 = np.full(len(idx), 1.0)
+    if sep_at_h is not None:
+        u = t - sep_at_h
+        after = u >= 0
+        ch1 = ch1 * (1 + np.where(after, 99 * np.exp(-u / decay_h), 0))
+        hi2 = hi2 * (1 + np.where(after, 9 * np.exp(-u / decay_h), 0))
+        gcr = gcr * (1 + np.where((u >= 0) & (u < 6), 0.3, 0) + np.where(u >= 6, gcr_tail * np.exp(-(u - 6) / 24), 0))
+    h = pd.DataFrame(index=idx)
+    for c, r, g in (("ch1", ch1, "ch"), ("ch8", np.full(len(idx), 6.0), "ch"), ("hi2", hi2, "hi"), ("gcr", gcr, "gcr")):
+        h[f"{c}_counts"] = rng.poisson(r * 60).astype(float)
+        h[f"n_valid_{g}"] = 60.0
+    if gap is not None:
+        h.iloc[gap, :] = np.nan
+    for c, g in (("ch1", "ch"), ("ch8", "ch"), ("hi2", "hi"), ("gcr", "gcr")):
+        h[f"{c}_rate"] = h[f"{c}_counts"] / h[f"n_valid_{g}"]
+    return h
+
+
+FLAG_CFG = {"preprocessing": {"baseline_days": 14, "baseline_min_frac": 0.5, "sep_sigma": 5.0, "resample": "1h"},
+            "psa": {"sep_channels": ["ch1"], "sep": {"gcr_channel": "gcr", "gcr_sigma": 3.0, "gcr_pad_h": 3,
+                                                     "gcr_context_pad_h": 6, "tail_channel": "hi2",
+                                                     "tail_window_h": 6, "tail_xrel": 0.5}}}
+GROUPS = {"ch8": "ch", "hi2": "hi", "gcr": "gcr"}
+
+
+def _derive(h, **opts):
+    import copy
+    cfg = copy.deepcopy(FLAG_CFG)
+    cfg["psa"]["sep"].update(opts)
+    return pp.derive_hourly(h, cfg, ["ch8", "hi2", "gcr"], GROUPS)[0]
+
+
+def test_sep_flags_use_a_fallback_reference_after_a_long_gap():
+    # 20-day gap, SEP 2 days after it: no causal baseline there (needs 7 days of data)
+    h = _flag_table(days=45, gap=slice(5 * 24, 25 * 24), sep_at_h=27 * 24)
+    spike = slice(27 * 24, 27 * 24 + 6)
+    d0 = _derive(h)
+    assert d0["gcr_baseline"].iloc[spike].isna().all()
+    assert d0["sep_flag"].iloc[spike].any()                      # the SEP is seen in ch1 ...
+    assert not d0["sep_gcr"].iloc[spike].any()                   # ... but not flagged in gcr
+    d1 = _derive(h, fallback_reference=True)
+    assert d1["sep_gcr"].iloc[spike].all() and d1["sep_tail"].iloc[spike].any()
+    # x_rel / z unchanged, and nothing changes where the causal baseline exists
+    assert d1["gcr_xrel"].equals(d0["gcr_xrel"])
+    has_base = d0["gcr_baseline"].notna() & d0["hi2_baseline"].notna()
+    for c in ("sep_gcr", "sep_tail"):
+        assert (d1[c][has_base] == d0[c][has_base]).all()
+
+
+def test_sep_gcr_extended_while_the_sep_channel_decays():
+    sep_at = 25 * 24
+    h = _flag_table(days=40, sep_at_h=sep_at, decay_h=12.0)
+    d0 = _derive(h)
+    d2 = _derive(h, decay_x=2.0, decay_channel="ch1", decay_window_h=6)
+    end0 = d0.index[d0["sep_gcr"]].max()
+    end2 = d2.index[d2["sep_gcr"]].max()
+    # ch1 = 0.5 (1 + 99 exp(-u / 12 h)) stays above x2 until u = 12 ln(99) = 55 h
+    hours = (end2 - d0.index[sep_at]) / pd.Timedelta("1h")
+    assert end2 > end0 + pd.Timedelta("24h")
+    assert 45 <= hours <= 62
+    assert (d2["sep_gcr"] >= d0["sep_gcr"]).all()                # only extended, never removed
+    assert not d2["sep_gcr"].iloc[: sep_at - 12].any()           # nothing before the SEP
+
+
+def test_extend_while_continues_runs_only_forward():
+    idx = pd.date_range("2025-01-01", periods=10, freq="1h", tz="UTC")
+    f = pd.Series([0, 1, 0, 0, 0, 0, 1, 0, 0, 0], index=idx).astype(bool)
+    hot = pd.Series([1, 1, 1, 1, 0, 1, 1, 1, 1, 0], index=idx).astype(bool)
+    assert list(pp.extend_while(f, hot).astype(int)) == [0, 1, 1, 1, 0, 0, 1, 1, 1, 0]

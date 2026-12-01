@@ -442,6 +442,23 @@ group and the days of the event. Main points:
      context flag it misses January and October (§7).
    - The thresholds were set on quiet hours and on physical arguments, not tuned on the reference FDs
      (gold set, §6.3).
+   - **Changes of 29/11** (config `psa.sep`, `preprocessing.derive_hourly`; compared with
+     `scripts/13_b2_variants.py` at the same false-alarm rate, §7.4):
+     - `fallback_reference` (**on**): where the causal baseline is missing (first days after a long gap:
+       01–07/11/2025 and 14–26/01/2026, 435 in-scope hours), `sep_gcr` and `sep_tail` use a centred 14-day
+       median of the same channel (≥ 72 h without `sep_flag`); x_rel and z are unchanged. Before, no SEP
+       flag could be set there: the SEP spike of 19/01/2026 (+35 % on `gcr`) was not masked and became a
+       B2 candidate; now it is flagged (20 h). No change on the injections (the baseline exists near the
+       injected onsets).
+     - `decay_x` (**off**): `sep_gcr` extended forward while the 6 h mean of ch1 stays above 2× (or 3×) its
+       reference. Reason: the decay of an SEP keeps contaminating `gcr` below the hourly threshold of
+       `sep_gcr` (3σ ≈ +9 % on `gcr` in one hour; e.g. 02/03/2025 06 h, `gcr` +8.6 % with ch1 still ×14,
+       `sep_gcr` already off). `sep_gcr` would grow from 2.0 % to 5.9 % (×2) / 4.9 % (×3) of the in-scope
+       hours. Rejected: at 0.5 false alarms per month B2 `gcr` loses 16–18 injected FDs above 3 % depth and
+       gains 3 (recall with an SEP before the onset 0.77 → 0.69–0.70), for SEP-only false detections
+       11 % → 7–8 %; B1 `gcr` loses 12–18 and gains none; on the real series it removes the FDs of
+       05/01/2025 and 23/10/2025. Every strong FD follows an SEP, so a longer mask hides their onsets:
+       the decay of ch1 is more useful as a feature (M1) or as an "onset uncertain" tag than as a mask.
 
 ---
 
@@ -495,6 +512,8 @@ group and the days of the event. Main points:
     - threshold on `x_rel` (A), ch8: ~17% (1 h), ~10% (6 h), **~8% (1 day)**; combined channel ~7% per day;
     - comparison with the level just before the drop (B: template fit with a local background, §6.4, §7
       B2), ch8: ~16% (1 h), ~7% (6 h), **~4% (1 day)**; combined channel ~6% (1 h), ~3% (6 h), **~2% (1 day)**.
+      These are counting-noise limits: on the real series the depth fitted by B2 scatters by ~2 % (§7 B2,
+      27/11), because the slow variations and the neighbouring events have the same time scales as an FD.
   - This is why the tutors used daily sums, and why template fitting with a local background and the
     combined channel matter (§7).
 - ch1: ~285 counts/h in C1 → ~33 counts/h in C2 (channel becomes differential).
@@ -695,9 +714,20 @@ NASA predictions ─────────────────────
        suggests the effect is small.
      - **Real events to keep out of the hosts: read from catalogue files listed in the config**
        (`dataset.exclude_catalogues`, columns onset + optional depth, any detector) plus the reference FDs.
-       v1 (24/11): B1 on `gcr`; once B2 exists: union B1 ∪ B2 with B2 at a low threshold (excluding too much
-       only costs host days; a real FD among the negatives teaches the model that an FD is negative) →
-       regenerate (~4 min), note in the LOGBOOK which version trained which model. Same for the gold-set events
+       v1 (24/11): B1 on `gcr`. **30/11: + B2 `gcr` at a low threshold, T > 6**
+       (`scripts/12_b2_catalogue.py --threshold 6 --out results/tables/candidates_B2_gcr_low.csv`: 31
+       candidates, 14 of them more than 3 d from every B1 candidate), **with `labels_only: true`**: its events
+       make the anchors within ±48 h *ignore*, but exclude no host and do not mark `near_real`. Measured with
+       `dataset.prepare`: as a host exclusion (as B1) it would cut the possible starts of the negative
+       windows from 1,989 to 771 (months with negative windows 10 → 5 of 20) and of the FD windows from 2,963
+       to 2,345 (with T > 9.5 already 1,236 / 2,658); and at T > 6 the mirror test counts as many false alarms
+       as real candidates (27 vs 26 in 16.3 months, §7.4), so most of the added events are probably slow GCR
+       waves. The risk to avoid (a real FD among the negatives teaches the model that an FD is negative) only
+       needs the *ignore* label, which costs no host. Cost on a 1,200-window build: ignore share of the
+       hours 0 → 14 % in the SEP-only / plain windows (a B2 event in 60 % of them) and 22 → 34 % in the FD
+       windows (T > 9.5: 8–10 % / 29 %). Not in `near_real` (it would cover 41 % of the null hours instead of
+       26 % and hide the false alarms of every detector compared with it, §7.4). → regenerate (~5 min),
+       note in the LOGBOOK which version trained which model. Same for the gold-set events
        once the quiz is done: `dataset.gold_overlap` (or `scripts/10_build_dataset.py --gold FILE`) lists the
        windows within 14 d of a gold event → add the events to the catalogues and regenerate. Rules: FD onsets ≥ 14 d
        from strong real events (deeper than 5 % or without depth, as V5), and on an hour with `gcr` data (an
@@ -743,7 +773,7 @@ NASA predictions ─────────────────────
        **Check vs V5:** B1 recall on the FD windows 0.70 above 5 % ch8 depth (per fold 0.65–0.81; V5 study
        0.73), 0.87 above 14 %, 0.20 at 2–5 %, 0.09 below 2 % (chance hits on disturbed hosts, as in the study).
      - **Known limits (stated in the report):** hosts are real data, so small unlabelled real FDs can sit
-       among the negatives (B1 catalogue only; better with B1 ∪ B2); slow GCR variations are correlated over
+       among the negatives (an FD missed by B1 and by B2 at T > 6 stays negative); slow GCR variations are correlated over
        weeks, and the visible spans of neighbouring months in different folds are only ≥ 4 days apart → the
        out-of-fold numbers are slightly optimistic; the background variety is limited (64–73 visible days
        per fold, hosts reused many times).
@@ -835,7 +865,7 @@ Ladder from simple to complex; each step must be compared to the previous one wi
 |---|---|---|---|
 | **B0** | The tutors' method applied to our data: daily sums of ch8, baseline (Adel's "previous 14 days, no peak" = mean of the days below their mean over D−13…D−1; reconstructed, not confirmed by him), % deviation, threshold. Two versions: **B0-literal** (as Adel: missing minutes count as 0) and **B0-gaps** (missing minutes = NaN, rate = counts / valid minutes) → shows how much of the gain comes only from handling gaps | none | the "standard baseline" to beat; it does not need to match Adel's numbers before July 2024 (§4). Implemented 21/11 (`src/radem_fd/baseline_b0.py`, config `b0`; check in `notebooks/02_reproduce_tutor_plots.ipynb`). The "no peak" baseline keeps only the low half → ~1.7% below the 13-day mean, depths underestimated; after a gap the literal baseline collapses to the partial day. Detector: baseline frozen at the onset day, threshold −5% for ≥ 2 days (provisional). Whole scope: B0-gaps 4 candidates (the 4 reference FDs), B0-literal 5 (gap of 22/12/2025 as a −100% FD; Oct FD −100% instead of −12%). Catalogues saved 22/11 in `results/tables/candidates_B0_{literal,gaps}_ch8.csv`; NASA comparison (22/11, ±24 h): B0-gaps Impact 7/77 confirmed (0.09 vs 0.02 by chance, p 0.001), all 4 candidates near a prediction; B0-literal (5 candidates) also 7/77 — B1 on `gcr` 25/78 (0.32). Daily x_rel on all of Config 2 (583 days): days distorted by gaps 42 (literal) vs 0; |x_rel| > 30% on 43 vs 6 days; 1st–99th percentile −100…+822% (plus 7 infinite days after the gap of 23/12/2025 → 13/01/2026, where the literal baseline is 0) vs −7…+29% |
 | **B1** | Threshold on smoothed x_rel / z-score with min duration, multi-channel coherence, SEP mask | none | implemented (`detection.threshold_detector`); first run 11/11: ~50 candidates at −3%, 24 h smoothing. On 2025 the −3% threshold is crossed in 15% of the hours → calibrate it at a fixed false-alarm rate; the centred 24 h smoothing moves the onset up to ~12 h earlier → refine on hourly data. Multi-channel coherence with the PSA channels (§2.4). Runs on the PSA hourly table, 2025 only (`scripts/02_baseline_detection.py --channel … --sep-mask gcr|context|none`). With the old context flag it missed the two strongest FDs (56 of 72 and 90 of 96 hours removed). With `sep_gcr` (default): 17 candidates on `gcr`, including the January, February, June and October FDs (onsets marked `onset_in_sep_tail`, §2.5); 19 on ch8. NASA comparison (`scripts/05_nasa_comparison.py`, §6.4), Impact predictions at ±24 h: 37.5% confirmed on `gcr` and 31% on ch8, against ~10% by chance. **Rerun 22/11 on all of Config 2 (`gcr` = ch8 + e3–e7):** 23 candidates on `gcr` (onsets of the reference FDs 06/01 03 h, 26/02 07 h, 03/06 10 h, 23/10 17 h; the FD of 18/11/2025 is now found), 27 on ch8; SEP hours in scope: `sep_flag` 8.8%, `sep_gcr` 1.8%, `sep_tail` 3.0%. NASA comparison rerun 22/11: Impact 25/78 confirmed (0.32 vs 0.08), 18 of 23 candidates near a prediction (§6.4) |
-| **B2** | **Matched-filter bank / Poisson likelihood-ratio test with a local background** (revised 24/11). For every candidate onset hour t0: background level from the hours [t0 − 72 h, t0) (masked hours left out; optional linear slope); template bank (fall 6 / 24 / 72 h × recovery τ 2 / 5 / 10 d, one step); amplitude fitted by weighted least squares on the hourly counts of ch8 and of the electron part of `gcr` (Gaussian approximation of Poisson, ~3,000 counts/h on `gcr`); score = max over the bank of the likelihood-ratio statistic (≈ amplitude / σ). Masked hours (gap, `sep_gcr`) get weight 0, never 0 counts. Candidates = peaks of the score series (non-maximum suppression 48 h) above the threshold of §7.4; onset = t0 of the peak, then the Poisson fit of §6.4 | none (template from physics) | the strongest classical competitor and the main input feature of M1. With the local background it is limited by the local scatter (0.7 % per day on `gcr`, 3σ ≈ 2 %) instead of the 2.0 % of x_rel (§3). Replaces the sketch `detection.template_matching` (cross-correlation of x_rel with NaN → 0) |
+| **B2** | **Matched-filter bank / likelihood-ratio test with a local background** (spec 24/11; **phase 1 implemented 27/11**: `detection.matched_filter_scan`, `matched_filter_bank`, `b2_candidates`; tests `tests/test_b2.py`). For every candidate onset hour t0, weighted least squares on the hourly rate y = N / n (counts per valid minute) of one channel, in the window [t0 − 72 h, t0 + 168 h): y_i = b0 + b1 (t_i − t0) − c s_i, Var(y_i) = φ r_i / n_i (φ = 1.25 on `gcr`, 1 on ch8; r = 7-day centred median, used only in the weights; Gaussian approximation of Poisson); s = unit-depth template (linear fall, then exponential recovery, averaged over each hour). Score T = ĉ / sd(ĉ) = likelihood-ratio statistic of "FD with this shape at t0" vs "background only", one-sided; depth = ĉ / b̂0. Level and slope are fitted together with the amplitude (nuisance parameters: T ~ N(0, 1) under Poisson noise whatever the background); the spec's level from [t0 − 72 h, t0) only is a possible variant, not tested. The window is the same for all the templates, so the scores of different shapes at one t0 compare the same data (per-template windows made the onset early by ~60 h in simulations). Bank: fall 3 / 10 / 30 h × τ 1 / 2.5 / 6 d (9 templates; the 100 h main phase was dropped on 29/11, see below); score = max over the bank. Over the injector ranges (fall 2–120 h, τ 1–12 d) the best template keeps ≥ 94 % of the score of the exact shape, as with the 100 h templates (a slow ramp scores even higher with a shorter template at a later onset, because the start of the ramp is absorbed by the background); the spec's bank (fall 6 / 24 / 72 h × τ 2 / 5 / 10 d) gives ≥ 95 %. Masked hours (gap, `sep_gcr`) get weight 0, never 0 counts; no score with < 24 valid hours before t0 or < 50 % of the template energy on valid hours. Candidates = one peak per run above the threshold of §7.4, peaks < 48 h apart merged; onset = t0 of the peak. **Phase 2 (27–29/11)**, `detection.poisson_fd_fit`: around each candidate, Poisson likelihood of the hourly counts, μ_i = n_i exp(b0 + b1 u) (1 − A s_i) (log-linear background, s averaged over each hour), in a fixed window [onset − 168 h, onset + 264 h); profile likelihood of the onset t0 on a 3 h grid from −96 h to +24 h around the phase-1 onset, refined to 0.5 h near the best point; overdispersion φ = Pearson χ² / dof (≥ 1); intervals {Λ ≤ 1} (68 %) and {Λ ≤ 3.84} (95 %) with Λ = 2 Δℓ / φ; depth error from the Fisher information × φ. `reliable` = main phase not at its bounds (1 / 120 h), 95 % interval not at the edge of the search, φ ≤ 2.5. On 155 V5 injections into the real `gcr` counts: median onset error +1 h (phase 1 +7 h), mean absolute error 11 h when phase 2 is used only if reliable (phase 1 16 h); a tail of early onsets (fitted ramp too long, 17 % beyond 24 h); intervals far too narrow (coverage 25 % for 68 %, 46 % for 95 %: t0 is not a regular parameter and the real shapes are not in the model) → the onset uncertainty comes from the error quantiles of the injections. **Catalogue** `scripts/12_b2_catalogue.py` (onset = phase 2 if reliable, else phase 1; threshold from §7.4) → `results/tables/candidates_B2_<channel>.csv`; figures `scripts/04_plot_candidates.py --detector B2` (fitted model and background, phase-1 score, both onsets). Config 2, `gcr`, T > 9.5: 18 candidates, 14 with the onset from phase 2; NASA Impact confirmed 17/79 at ±24 h (B1 `gcr`: 25/79 with 23 candidates). **Variants (29/11, `scripts/13_b2_variants.py`, same V5 injections for all, each at its own threshold, §7.4):** bank without the 100 h main phase = as many or more FDs at every rate (0.25 / month: 39 more FDs above 3 % depth, none lost; 0.5: 3 / 3; 1: 11 / 2) → adopted; rejected because they lose more FDs than they gain (at 0.5 / month, FDs above 3 %): shape filter (best template falls longer than it recovers, 31 lost / 0 gained: 17 % of the V5 shapes have a main phase longer than the recovery e-folding time; on the real series it would also drop the FDs of 05/01/2025, 26/02/2025 and 23/10/2025, whose best template is 30 h / 1 d), `sep_flag` masked too (50 / 1, recall with an SEP before 0.78 → 0.53), quadratic local background (37 / 17: the robust std of T on quiet hours falls from 3.8 to 2.3, but the parabola also absorbs the slow part of the FDs), longer `sep_gcr` on the ch1 decay (§2.5). Errors seen in the figures: slow background waves without SEP (07/11/2025: fitted fall 90 h with a 6 h recovery), SEP decay below the hourly threshold of `sep_gcr` (02–03/03/2025), SEP not flagged after the long gap (19/01/2026, fixed by the fallback reference of §2.5). **Two detector heads (30/11)**, `detection.matched_filter_parts`, `coherence_z`, `calibration.b2_parts`: ch8 (proton head, ~387 counts/h, φ 1.03) and the electron part of `gcr` (e3–e7, `dataset.electron_counts`, ~2,700 counts/h, φ 1.29) have independent counting noise (correlation of the hourly differences 0.004). At every hour both are fitted with the template chosen on `gcr`; coherence z = (d_e − r d_8) / √(σ_e² + r² σ_8² + (s_r d_8)²), r = 0.925 ± 0.072 (electron / ch8 depth ratio of the injector, 0.8–1.05). On quiet hours z has robust std 0.97 and |z| > 3 in 0.3 % of the hours (Gaussian: 0.27 %): the slow GCR variations are common to both heads and cancel, unlike in T (robust std 3.4). All 18 real candidates are coherent (|z| ≤ 2.1), so they are real GCR variations seen by both heads (this does not separate FDs from slow waves). As a veto (|z| > 3 or > 4) it changes neither the mirror false alarms nor the real candidates nor the SEP-only false detections (9 %), and loses 5 (or 1) injected FDs above 3 % at 0.5 per month: ch8 is too noisy (depth error ~1.2 %) to see that an SEP decay is ~1.35× stronger in ch8 (z ≈ −0.6 for a 3 % drop). Kept as columns of the catalogue (`p1_depth_ch8`, `p1_depth_electrons`, `coherence_z`), in the figures and as M1 features (§7.2); a guard against single-head artefacts not covered by `psa.channel_masks` (none in the present data). **Low-threshold catalogue (30/11):** T > 6, 31 candidates (`candidates_B2_gcr_low.csv`), in `dataset.exclude_catalogues` as ignore labels only (`labels_only: true`, §6.3). **Null data (30/11, §7.4):** thresholds T 8–11.5 at 0.5 per month depending on the estimate, the mirror one (9.5) in between → kept | none (template from physics) | the strongest classical competitor and the main input feature of M1. **On the real series** (01/12/2024 → 22/12/2025, `gcr`, hours without SEP flags): robust std of T 3.4 instead of 1, depth scatter ~2 % vs 0.5–0.6 % of counting noise: the slow GCR variations and the neighbouring events are not in the model (upper bound: these hours also contain real FDs) → thresholds only from the data (§7.4), never in units of σ. Window 72 h / 168 h chosen on FDs injected into the real counts: better recall at the same number of candidates than 120 / 240 h and 168 / 336 h (longer windows contain more neighbouring events). Known limits: the onset is late by about half the main phase for slow FDs (simulations: +10 h for 40 h, +65 h for 100 h; the start of a slow ramp is absorbed by the slope); side lobes of the opposite sign a few days before and after strong events. At the same false-alarm rate it has the best recall of B0–B2 (mirror test, §7.4). Replaces the sketch `detection.template_matching` (cross-correlation of x_rel with NaN → 0), removed |
 | **M1** | Gradient boosting (`HistGradientBoostingClassifier`) on window features (§7.2), scored at every hour → score series → peak picking (§7.1) | synthetic (dataset builder, §6.3) | NaN handled natively, so no window is dropped (§7.1); interpretable (permutation importance); cheap ablations: B2 score alone (logistic regression) and M1 without the SEP features |
 | **M2** | Fully convolutional 1D CNN (dilated convolutions or a small U-Net, non-causal, receptive field ≥ 7 days) on multichannel hourly crops with mask channels; output = per-hour score "onset at this hour" (revised 24/11; replaces "P(onset in window) + onset regression") | synthetic | one pass gives the score series, and the peak is the onset (secondary goal). **Go / no-go Tue 8 Dec:** kept only if it beats M1 in cross-validation (2 folds) at the same false-alarm rate (§7.4); otherwise it is reported as a negative result |
 | *opt.* | change-point (ruptures PELT) | none | only if time. Dropped 24/11: Isolation Forest, autoencoder, matrix profile (not aimed at the FD shape; nothing to gain over B2 at this noise level) |
@@ -921,7 +951,9 @@ All levels are relative to the **pre-anchor level** (median of [−72 h, 0), mas
   τ up to 12 d), recovery half-time and ratio = NaN plus a flag "recovery not reached" (informative by
   itself; NaN handled natively). M2 sees the whole shape and does not need it.
 - **Coherence:** the same drops for ch8 and the electron part separately, and their difference in σ
-  (an instrumental step affects one head only, e.g. e2 in Nov 2025).
+  (an instrumental step affects one head only, e.g. e2 in Nov 2025). Implemented for B2 (30/11,
+  `calibration.b2_parts`): depths of ch8 and of the electron part with the template chosen on `gcr`, and
+  `coherence_z` (§7, B2 row); M1 can take them at the anchor.
 - **SEP context:** max of log(ch1 / its level) and of log(hi2 / its level) in [−96 h, +24 h]; hours from the
   first `sep_flag` hour to the anchor; fraction of `sep_gcr` and `sep_tail` hours before and after the
   anchor (an SEP before the drop is a CME signature, Cane 2000; SEP-only windows are negatives, §6.3).
@@ -964,9 +996,87 @@ All levels are relative to the **pre-anchor level** (median of [−72 h, 0), mas
   → count as false alarms only the detections outside `near_real` (within 3 d of an event of the
   catalogues), normalised by the hours outside `near_real`; use the union of the catalogues of all the
   detectors compared (B1 ∪ B2 ∪ M1 … and the gold set) so that no detector is favoured by its own catalogue;
-  report the raw rate too. Remaining unlabelled real FDs still make it an upper bound.
+  report the raw rate too. Remaining unlabelled real FDs still make it an upper bound. **Correction
+  (30/11):** a detector run on the null data (= the real series) finds exactly the events of its own
+  catalogue, so its own catalogue must never be among the known events (zero false alarms above the
+  catalogue threshold by construction), and only catalogues at the operating point count (B1 `gcr`, B2
+  `gcr` at 0.5 per month), not the low-threshold one of the dataset builder (§6.3). Even so the estimate is
+  biased (null-data results below).
 - Second view on the real series: the same number of candidates for every detector (e.g. the 23 of B1) →
   overlap of the catalogues, gold-set recall, NASA confirmed fraction against its null rate (§6.4).
+- **Mirror test (27/11): label-free cross-check of the false-alarm rate on the real series**
+  (`src/radem_fd/calibration.py`, `scripts/11_threshold_calibration.py`, `tests/test_calibration.py`). The
+  operating point stays the one of the null data above (30/11: proposal to use the mirror test instead,
+  null-data results below); the mirror test needs no catalogue (no `near_real`) and gives a second estimate
+  of the same rate, to compare with it.
+  - Method: the hourly counts are reflected around their 27-day centred median, N' = 2 c n − N. On shorter
+    time scales drops become rises and rises become drops, and the counting noise keeps its variance. Each
+    detector, unchanged, finds on the mirrored counts the rises of the real data: if the slow GCR variations
+    are symmetric in sign, their number estimates its false alarms. SEP hours (`sep_flag`, `sep_gcr`,
+    `sep_tail`) are removed in both runs (an SEP would become a deep fake decrease). Physical rises (SEPs not
+    flagged, side lobes of strong events) make it conservative.
+  - Recall: 600 V5 injections (hosts of `scripts/09_injector_study.py`), detectors in their normal
+    configuration (B1, B2: `sep_gcr` masked; B0: gaps version, no mask), detected = onset in [t − 48 h,
+    t + 72 h]; corrected for chance coincidences, (p − p0) / (1 − p0), with p0 from 300 hosts without
+    injection; 300 SEP episodes without FD give the false detections caused by SEPs.
+  - **All of Config 2** (01/12/2024 → 06/07/2026, 16.3–16.5 months without SEP hours; run of 29/11 with the
+    9-template bank of B2 and the fallback reference of the SEP flags, §2.5, §7). Thresholds at 0.5 false
+    alarms per month and recall corrected for chance (depth of the detector's channel; B0 = gaps version,
+    −x % for 2 days):
+
+    | Detector | Threshold | 2–3 % | 3–5 % | 5–8 % | > 5 % | SEP-only episodes with a detection | Onset error 5–8 % (median) |
+    |---|---|---|---|---|---|---|---|
+    | B0 ch8 | −2 % | 0.14 | 0.20 | 0.53 | 0.80 | 6 % | +11 h |
+    | B1 ch8 | −4.75 % | 0.08 | 0.09 | 0.41 | 0.77 | 4 % | +19 h |
+    | B1 `gcr` | −3.5 % | 0.17 | 0.29 | 0.70 | 0.87 | 5 % | +13 h |
+    | B2 ch8 | T 4.5 | 0.21 | 0.44 | 0.77 | 0.91 | 11 % | +5 h |
+    | B2 `gcr` | T 9.5 | 0.25 | 0.48 | 0.75 | 0.90 | 9 % | +2 h |
+
+  - B2 `gcr` at 0.25 / 0.5 / 1 false alarm per month: T 10.5 / 9.5 / 7.5 (12-template bank: 13 / 9.5 / 8); recall
+    at 3–5 % 0.39 / 0.48 / 0.59 (12 templates at 0.25: 0.15). B1 `gcr` at the same rates: −4.75 / −3.5 / −2.5 %;
+    today's −3 % lies between 0.5 and 1 per month.
+  - B2 `gcr` remains the most sensitive to SEPs (9 % of the SEP-only episodes vs 5 % for B1 `gcr`); in its normal
+    configuration it gives 0.94 real candidates per month vs 0.89 for B1 `gcr` at the same rate. `gcr` beats
+    ch8 for B1; for B2 the two channels are close (ch8 slightly better at 5–8 %, `gcr` at 2–3 %).
+  - First run (01/12/2024 → 22/12/2025, 11.2 months, 12-template bank): same ranking, thresholds B1 `gcr`
+    −4.75 %, B2 `gcr` T 9.5.
+  - Uncertain: 2–16 mirror events per detector and rate (Poisson error of the rate ±25–70 %).
+    Thresholds nearly unchanged with a 54-day reference in the first run, laxer with 14 days. Outputs:
+    `results/tables/threshold_calibration_{far,thresholds,injections,recall}.csv`,
+    `report/figures/threshold_calibration.{png,pdf}`.
+  - **Variants compared with the same injections** (`scripts/13_b2_variants.py`, 29/11): every variant of the
+    SEP flags and of B2 is calibrated with its own mirror test and evaluated on the same 1,200 injected
+    windows, so that the FDs gained and lost against the reference are counted pairwise. Results in §2.5
+    (SEP flags) and §7 (B2 row). Outputs: `results/tables/b2_variants_{thresholds,recall,real,injections}.csv`.
+- **Null data, B0 / B1 / B2 (30/11, `calibration.null_far_table`, `scripts/14_null_thresholds.py`):** real
+  series unchanged, detectors in their normal configuration, candidates with onset in scope; false alarm =
+  candidate farther than 3 d from every known real event, rate per month of the in-scope valid hours
+  farther than 3 d from them. Three estimates: *raw* (no known event: upper bound, 17.8–18.3 months),
+  *others* (catalogues of the other detector kinds at their operating point + the 4 reference FDs;
+  12.0–13.5 months), *reference* (reference FDs only, independent of every detector; 16.0–16.4 months).
+  Thresholds at 0.25 / 0.5 / 1 false alarm per month:
+
+  | Detector | Mirror | Null *others* | Null *reference* | Null *raw* |
+  |---|---|---|---|---|
+  | B1 `gcr` | −4.75 / −3.5 / −2.5 % | −4 / −3.5 / −1.75 % | −5.25 / −4.25 / −3.25 % | −9.5 / −5.25 / −3.5 % |
+  | B2 `gcr` | T 10.5 / 9.5 / 7.5 | T 10 / 8 / 6 | T 11.5 / 10.5 / 8.5 | T 20.5 / 11.5 / 10 |
+
+  - For all five detectors and the three rates the mirror threshold lies between the *others* and the
+    *reference* estimates (B0 ch8, B1 ch8, B2 ch8 in `results/tables/null_thresholds.csv`) → **the mirror
+    thresholds are kept** (catalogue of `scripts/12_b2_catalogue.py` unchanged).
+  - Recall corrected for chance (same 1,200 V5 injections as `scripts/11`), 0.5 false alarms per month, B2
+    `gcr` vs B1 `gcr`: at 3–5 % 0.48 vs 0.29 (mirror), 0.56 vs 0.29 (*others*), 0.39 vs 0.19 (*reference*),
+    0.24 vs 0.12 (*raw*); at 5–8 % 0.75 / 0.70, 0.76 / 0.70, 0.73 / 0.58, 0.67 / 0.43 → B2 is better with every
+    estimate, while the absolute recall changes by a factor ~2 between the estimates.
+  - Biases. *others* favours a detector whose false alarms coincide with catalogue events of the other
+    detectors (slow waves seen by both): B0 ch8, compared with both B1 and B2, gets −1 % (the most sensitive
+    threshold tried) at 0.5 per month and recall 0.40 at 3–5 %, above B1 `gcr`. *reference* and *raw* count
+    the real FDs as false alarms and penalise the sensitive detectors. M1 / M2 calibrated with `near_real`
+    from B1 ∪ B2 would be in the position of B0. → **Proposal (to decide with the team):** mirror test as
+    the operating point of every detector, M1 / M2 included (run unchanged on the mirrored counts, SEP
+    hours removed as for B0–B2); null *reference* as the second estimate, *others* only as the lower end of
+    the range.
+  - Outputs: `results/tables/null_{far,thresholds,recall}.csv`.
 - Hyper-parameters and thresholds are chosen only by cross-validation on the synthetic data; the gold set
   and the NASA predictions are never used for tuning.
 

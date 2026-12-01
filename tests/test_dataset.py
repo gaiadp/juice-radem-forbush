@@ -280,3 +280,28 @@ def test_load_catalogues_filters_and_reference_fds(tmp_path):
     assert len(r) == 2 and r["onset"].dt.tz is not None
     assert r.loc[r["source"] == "reference_Jan", "depth"].isna().all()
     assert r["onset"].is_monotonic_increasing
+
+
+def test_labels_only_catalogue_gives_ignore_labels_and_nothing_else(table, tmp_path):
+    """An event of a labels_only catalogue leaves the possible hosts and near_real unchanged, but the anchors
+    near it are ignore."""
+    weak = pd.Timestamp("2025-03-25 12:00", tz="UTC")
+    f = tmp_path / "low.csv"
+    pd.DataFrame({"onset": [str(weak)], "depth": [-0.03]}).to_csv(f, index=False)
+    real = dsm.load_catalogues([{"file": str(f), "labels_only": True}], tmp_path)
+    assert real["labels_only"].all()
+    cfg = _cfg(n=24)
+    both = pd.concat([_real().assign(labels_only=False), real], ignore_index=True)
+    _, starts_ref, _ = dsm.prepare(table, cfg, _real())
+    _, starts, _ = dsm.prepare(table, cfg, both)
+    assert starts[["fd_ok", "neg_ok"]].equals(starts_ref[["fd_ok", "neg_ok"]])
+    ds = dsm.build(table, cfg, EPISODES, both, sigma=1.7)
+    null = ds["null"].set_index("time")
+    assert not null.loc[weak, "near_real"] and null.loc[REAL, "near_real"]
+    w = ds["windows"]
+    inside = w[(w["vis_start"] <= weak - 3 * D) & (w["vis_end"] > weak + 3 * D)]
+    assert len(inside) and inside["real_onsets"].str.contains(str(weak), regex=False).all()
+    hs = ds["hours"][ds["hours"]["window_id"].isin(inside["window_id"])]
+    lab = dsm.add_labels(hs, ds["events"], w, real_ignore_h=48, pos_h=6, ignore_h=24, min_depth=0.02)
+    near = (hs["time"] - weak).abs() <= 48 * H
+    assert (lab[near.to_numpy()] != 0).all()
