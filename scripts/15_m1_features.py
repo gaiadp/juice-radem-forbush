@@ -1,11 +1,11 @@
-"""Step 11: M1 window features (NOTES §7.2) on the synthetic dataset and on the null data, plus a check of
+"""Step 15: M1 window features (NOTES §7.2) on the synthetic dataset and on the null data, plus a check of
 every feature alone: how well it separates positive from negative anchors in each fold (AUC), how often it
 is NaN, and which features look suspicious (too good, or NaN much more often in one class).
 
 Usage (from the repo root):
-    python scripts/11_m1_features.py                # all folds + null data + check
-    python scripts/11_m1_features.py --folds 0      # one fold only, no null data (quick look)
-    python scripts/11_m1_features.py --check-only   # only the check, from the saved features
+    python scripts/15_m1_features.py                # all folds + null data + check
+    python scripts/15_m1_features.py --folds 0      # one fold only, no null data (quick look)
+    python scripts/15_m1_features.py --check-only   # only the check, from the saved features
 Input : <processed_dir>/<dataset.version>/ (scripts/10_build_dataset.py),
         data/interim/radem_psa_hourly.parquet (quiet levels of ch1 and hi2)
 Output: <processed_dir>/<dataset.version>/<features.version>/anchors-fold-<k>.parquet (every hour of the

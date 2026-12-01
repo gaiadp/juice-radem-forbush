@@ -1,4 +1,4 @@
-"""Step 12: train M1 (NOTES §7, §7.1) by group k-fold on the month folds of the synthetic dataset.
+"""Step 16: train M1 (NOTES §7, §7.1) by group k-fold on the month folds of the synthetic dataset.
 
 For every fold k: HistGradientBoosting trained on the training anchors of the other folds (all positives,
 one negative every 3 h, no ignore anchors), then scores at every hour of the held-out windows and of the
@@ -7,10 +7,10 @@ false-alarm rate and the recall vs depth (common evaluation, NOTES §7.4). Also:
 training and held-out anchors, and permutation importance per feature and per family on the held-out anchors.
 
 Usage (from the repo root):
-    python scripts/12_train_m1.py                   # all folds
-    python scripts/12_train_m1.py --folds 0         # one fold (quick look)
-    python scripts/12_train_m1.py --no-importance   # skip the permutation importance (faster)
-Input : <processed_dir>/<dataset.version>/<features.version>/ (scripts/11_m1_features.py)
+    python scripts/16_train_m1.py                   # all folds
+    python scripts/16_train_m1.py --folds 0         # one fold (quick look)
+    python scripts/16_train_m1.py --no-importance   # skip the permutation importance (faster)
+Input : <processed_dir>/<dataset.version>/<features.version>/ (scripts/15_m1_features.py)
 Output: .../<features.version>/<m1.version>/scores-fold-<k>.parquet (window_id, fold, type, time, label, train,
         ev_row, ev_dt_h, ev_depth_gcr, score), null_scores.parquet (time, block, fold, near_real, score),
         config_used.yaml; <models_dir>/<m1.version>/fold-<k>.joblib;
@@ -105,10 +105,10 @@ def main():
 
     files = sorted(f_dir.glob("anchors-fold-*.parquet"))
     if not files:
-        sys.exit(f"no feature files in {f_dir}: run scripts/11_m1_features.py first")
+        sys.exit(f"no feature files in {f_dir}: run scripts/15_m1_features.py first")
     a = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
     if "train" not in a.columns:
-        sys.exit("feature files without the `train` column: rerun scripts/11_m1_features.py")
+        sys.exit("feature files without the `train` column: rerun scripts/15_m1_features.py")
     null = pd.read_parquet(f_dir / "null.parquet")
     cols = mdl.m1_columns(a.columns, cfg)
     print(f"{len(cols)} input features (excluded: {mc.get('exclude_features')}); {len(a)} hours in "

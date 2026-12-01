@@ -186,7 +186,7 @@ dataset:
   labels: {pos_h: 6, ignore_h: 24, min_depth: 0.02}   # applied at loading time (dataset.anchor_labels)
 
 features:
-  # M1 window features (src/radem_fd/features.py, scripts/11_m1_features.py, NOTES §7.2).
+  # M1 window features (src/radem_fd/features.py, scripts/15_m1_features.py, NOTES §7.2).
   # Output: <processed_dir>/<dataset.version>/<features.version>/
   version: m1_features_v1
   pre_h: 72                    # window = [anchor - pre_h, anchor + post_h)
@@ -211,7 +211,7 @@ features:
   chunk: 50000                 # anchors per block of the matrix computations (memory)
 
 m1:
-  # M1 = HistGradientBoosting on the window features (src/radem_fd/models.py, scripts/12_train_m1.py, NOTES §7).
+  # M1 = HistGradientBoosting on the window features (src/radem_fd/models.py, scripts/16_train_m1.py, NOTES §7).
   # Output: <processed_dir>/<dataset.version>/<features.version>/<m1.version>/ and <models_dir>/<m1.version>/
   version: m1_v1
   exclude_features: [coh_sig24, coh_sig48]   # no single-head negatives in the dataset yet (25/11): the model

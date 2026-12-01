@@ -960,7 +960,7 @@ All levels are relative to the **pre-anchor level** (median of [−72 h, 0), mas
 - **Data quality:** fraction of valid hours before / after the anchor; x_rel of `gcr` at the anchor (causal
   baseline) as a secondary feature.
 - `tsfresh` not used.
-- **Implementation 25/11** (`src/radem_fd/features.py`, `scripts/11_m1_features.py`, config `features`): 38 features
+- **Implementation 25/11** (`src/radem_fd/features.py`, `scripts/15_m1_features.py`, config `features`): 38 features
   = drop 6/12/24/48/96/144 h (% and Poisson σ: post-window counts + median of the pre-window), late (24–72 h) minus
   early (0–24 h) drop (two-step FDs), minimum of the 24 h smoothed series, time to it, recovery slope over 48 h,
   fall time (80 %), recovery half-time, their ratio and the flag "recovery not reached", pre-window scatter (in
