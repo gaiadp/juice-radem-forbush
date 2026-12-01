@@ -112,6 +112,13 @@ python scripts/14_null_thresholds.py       # thresholds of B0 / B1 / B2 on the n
                                            #   = catalogues of the other detectors) vs the mirror test (~10 s;
                                            #   --recall: recall on the injections of script 11, ~6 min)
                                            #   -> results/tables/null_{far,thresholds,recall}.csv
+python scripts/15_m1_features.py           # M1 window features (NOTES §7.2) at every usable hour of the synthetic
+                                           #   windows + null data, check of every feature alone (needs script 10)
+                                           #   -> data/processed/synthetic_v2/m1_features_v1/,
+                                           #   results/tables/m1_feature_check.csv, results/figures/m1_feature_hist.png
+python scripts/16_train_m1.py              # M1 = HistGradientBoosting, group k-fold on the 5 folds: out-of-fold scores
+                                           #   at every hour + null hours, AP, permutation importance (--folds 0 quick)
+                                           #   -> .../m1_features_v1/m1_v1/, models/m1_v1/, results/tables/m1_*.csv
 
 # older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl

@@ -960,6 +960,21 @@ All levels are relative to the **pre-anchor level** (median of [−72 h, 0), mas
 - **Data quality:** fraction of valid hours before / after the anchor; x_rel of `gcr` at the anchor (causal
   baseline) as a secondary feature.
 - `tsfresh` not used.
+- **Implementation 25/11** (`src/radem_fd/features.py`, `scripts/15_m1_features.py`, config `features`): 38 features
+  = drop 6/12/24/48/96/144 h (% and Poisson σ: post-window counts + median of the pre-window), late (24–72 h) minus
+  early (0–24 h) drop (two-step FDs), minimum of the 24 h smoothed series, time to it, recovery slope over 48 h,
+  fall time (80 %), recovery half-time, their ratio and the flag "recovery not reached", pre-window scatter (in
+  units of the hourly Poisson σ) and slope; ch8 and electron drops at 24 / 48 h and their difference in σ
+  (`coh_sig`); SEP context; valid fractions and x_rel. ch1 / hi2 relative to their quiet median over the scope
+  (two scalars). **SEP context window [−72 h, +24 h] (not −96 h):** training anchors start 72 h into the 14-day
+  visible span, so a longer look-back would be empty on synthetic windows and not on the real series.
+  **`coh_sig24/48` excluded from the M1 inputs (config `m1.exclude_features`):** the dataset has no negatives
+  with a drop in one head only, so their single-feature AUC is ~0.5 and the model cannot learn that a large
+  value means "instrumental"; used instead as a flag on the real candidates (threshold from the null data,
+  e.g. 99.5th percentile of |coh_sig48|), back as inputs only if the builder gets single-head-step negatives.
+  **Known gap:** the synthetic anchors never have a missing hour in the 72 h before (real: 7.9 % of the hours),
+  because long real gaps enter the 14-day spans only at their end → short-gap augmentation in the builder or
+  a check of the real candidates next to gaps. Real scatter of `gcr_drop24_sig` ≈ 2.5 (Poisson = 1).
 
 ### 7.3 Practical tips
 - Fix seeds; log every experiment (config + metrics) in `results/tables/` and in the LOGBOOK.
