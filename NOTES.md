@@ -738,7 +738,21 @@ NASA predictions ─────────────────────
        1,989 possible starts, 8 instead of 10 months). In every window, anchors within ±48 h of a real event
        are labelled *ignore*. Null data are never filtered by the catalogues; they carry a column
        `near_real` (within 3 d of a real event) for the false-alarm count (§7.4).
-     - **Mix of window types (decided 24/11): 50 % FD, 25 % SEP-only, 25 % plain** (no injection). FD windows:
+     - **Mirror windows = hard negatives (01/12, `synthetic_v3`): 50 % FD, 20 % SEP-only, 15 % plain, 15 % mirror.**
+       Why: M1 v1 (trained on `synthetic_v2`) relied on the drop features (permutation importance: AP drop 0.55
+       for the drop family, ≤ 0.11 for every other family) and flagged most real decreases: its false alarms on
+       the real series (peaks far from B1 / reference events) fall near B2 T > 6 dips (6 of 8 at 0.5 per month),
+       none of them probable / certain in the gold set. The anchors near those dips are *ignore* in the builder,
+       so M1 never saw a real decrease labelled "no FD". Mirror window = real host with the counts of `gcr` and
+       ch8 reflected around their 27-day centred median (`calibration.mirror_table`, as in the mirror test of
+       §7.4): real rises become decreases with the real shapes and noise of the slow GCR variations, certainly
+       not FDs; every anchor negative (no ignore labels: a reflected real event is a rise). Hosts with no SEP
+       flag from 72 h before the span to its end (a reflected SEP would be a deep fake decrease, and "SEP before +
+       decrease = negative" is the opposite of the real FDs); ch1 / hi2 are not reflected. Same assumption as the
+       mirror test (slow variations symmetric in sign). Small build: a decrease below −2 % (48 h mean vs the 72 h
+       before) in 50 % of the mirror windows, 59 % of the plain ones. `synthetic_v2` / `m1_v1` kept for the
+       comparison (results/tables/m1_v1/, results/figures/m1_v1/).
+     - **Mix of window types (decided 24/11, replaced 01/12 above): 50 % FD, 25 % SEP-only, 25 % plain** (no injection). FD windows:
        SEP before with p 0.5, second FD with p 0.15; SEP-only: SEP injected, no FD. Hosts are sampled
        uniformly among the allowed visible spans of all months (hosts reused many times with new onsets,
        shapes and noise realisations). The real SEP episodes used as templates (amplitudes, time scales:
@@ -826,6 +840,19 @@ NASA predictions ─────────────────────
      at least "probable"), *probable* (majority), *uncertain* (one annotator or still unclear); onset = median of
      the marked onsets, their spread = onset uncertainty. The fraction of annotators is kept as a soft label;
      recall is reported separately on certain and uncertain events.
+     **Implemented 01/12** (`src/radem_fd/gold_set.py`, `scripts/18_gold_set.py`, `scripts/19_gold_comparison.py`,
+     config `gold`, `tests/test_gold_set.py`): only the v1.3 answers count (decision 01/12; last submission of each annotator);
+     marks chained into events when their onsets are within 24 h; one vote per annotator and event (the mark
+     closest to the median onset; extra marks counted, e.g. two steps); votes counted among the annotators who
+     checked the panel of the event (`n_eligible`); levels as above, with *certain* also requiring no "unsure" and
+     at least 2 eligible annotators; `frac` = soft label; onset / minimum / depth = medians, `onset_spread_h` =
+     max − min. Pairwise agreement: event F1 (onsets within 24 h) and Cohen's kappa of "FD in this panel" on the
+     panels both annotators checked. Comparison with a catalogue, inside the labelled parts of the checked panels:
+     recall on certain / certain + probable / all events (one-to-one within ±48 h), onset lag, and precision:
+     candidates near a certain / probable event (*agreed*), near an uncertain one (*minority*) or with no mark
+     near them (*none*); bootstrap 95 % intervals. Events to discuss together (adjudication): spread > 24 h or an
+     annotator with two marks, listed by script 18. After the gold set: `scripts/10_build_dataset.py --gold
+     results/label_quiz/gold/gold_events.csv` (gold events out of the training windows), then retrain.
 
 *Optional extensions (only if time):* self-training (add high-confidence real detections as pseudo-labels and retrain); PU-learning using NASA *Impact* as unlabeled-positive mix — **only as an ablation**, clearly declaring the circularity.
 

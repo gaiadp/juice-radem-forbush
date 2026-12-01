@@ -153,13 +153,18 @@ synthetic:
 dataset:
   # Synthetic training set (src/radem_fd/dataset.py, scripts/10_build_dataset.py, NOTES §6.3 "Dataset builder").
   # Injector = V5 (block `synthetic` above). Output: <processed_dir>/<version>/
-  version: synthetic_v2          # v1 (24/11) had a train/val/test split, replaced by the folds
+  version: synthetic_v3          # v1 (24/11) had a train/val/test split, replaced by the folds; v2 (01/12): new
+                                 # SEP flags + B2 ignore labels (trained M1 m1_v1); v3 (01/12): + mirror windows
   seed: 20261124
   # No train/val/test split (decision 24/11): group k-fold on month blocks for tuning and out-of-fold
   # synthetic metrics, final model retrained on all folds, real test = gold set of the quiz (+ NASA).
   n_folds: 5                   # months assigned to folds balancing their usable host hours
   n_windows: 12000             # all used in the cross-validation
-  type_frac: {fd: 0.50, sep: 0.25, plain: 0.25}  # decision 24/11
+  type_frac: {fd: 0.50, sep: 0.20, plain: 0.15, mirror: 0.15}  # 24/11: fd / sep / plain 0.50 / 0.25 / 0.25;
+                               # 01/12: + mirror = hard negatives (real host, GCR counts reflected around the
+                               # 27-day median as in the mirror test: real rises become non-FD decreases, NOTES §6.3)
+  mirror_days: 27              # slow reference of the reflection (calibration.mirror_table)
+  mirror_clear_h: 72           # mirror hosts: no SEP flag from this long before the visible span to its end
   visible_d: 14                # span the models see (= M2 crop), entirely inside one month ...
   block_margin_d: 2            # ... at least this far from the month edges
   warmup_d: 43                 # history before the visible span: sep_flag needs 28 d (14-d median, then a
@@ -213,13 +218,32 @@ features:
 m1:
   # M1 = HistGradientBoosting on the window features (src/radem_fd/models.py, scripts/16_train_m1.py, NOTES §7).
   # Output: <processed_dir>/<dataset.version>/<features.version>/<m1.version>/ and <models_dir>/<m1.version>/
-  version: m1_v1
+  version: m1_v2                # m1_v1: dataset synthetic_v2 (no mirror windows); m1_v2: synthetic_v3
   exclude_features: [coh_sig24, coh_sig48]   # no single-head negatives in the dataset yet (25/11): the model
                                              # cannot learn their meaning; kept as a flag on real candidates
   gbm: {learning_rate: 0.05, max_iter: 300, max_leaf_nodes: 31, min_samples_leaf: 100, l2_regularization: 1.0,
         class_weight: balanced}
   seed: 42
   importance: {n_rows: 30000, n_repeats: 3}  # permutation importance on a sample of the held-out anchors
+  sweep:                                     # scripts/17_m1_hyperparams.py: changes to m1.gbm, same folds
+    max_iter: 600                            # learning curves up to this many iterations ...
+    every: 25                                # ... AP recorded every `every` iterations
+    train_stride: 5                          # training AP on every 5th anchor (speed)
+    configs:
+      m1.gbm: {}
+      min_samples_leaf 500: {min_samples_leaf: 500}
+      15 leaves, leaf 500: {max_leaf_nodes: 15, min_samples_leaf: 500}
+      learning_rate 0.1: {learning_rate: 0.1}
+      no class weight: {class_weight: null}
+
+gold:
+  # Gold set from the labelling quiz (src/radem_fd/gold_set.py, scripts/18_gold_set.py and 19, NOTES §6.3)
+  versions: ["v1.3"]           # only v1.3 answers count (decision 01/12); answer files results/label_quiz/answers/label_quiz_<version>_answers.csv (script 07)
+  cluster_tol_h: 24            # marks of different annotators with onsets chained within this = one event
+  min_annotators: 2            # "certain" needs at least this many annotators who checked the panel
+  match_tol_h: 48              # detector onset vs gold onset (B1 / B2 onsets can be 12-30 h off, NOTES §7)
+  bootstrap: 2000              # resamples for the 95 % intervals
+  seed: 0
 
 evaluation:
   # Comparison of an FD catalogue with the NASA predictions (scripts/05_nasa_comparison.py, NOTES §6.4)

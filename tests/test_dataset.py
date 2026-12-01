@@ -125,7 +125,9 @@ def test_type_counts_and_window_length(built):
     cfg, ds = built
     w = ds["windows"]
     n = cfg["dataset"]["n_windows"]
-    assert len(w) == n and (w["type"] == "fd").sum() == n // 2 and (w["type"] == "sep").sum() == n // 4
+    want = dsm._counts(cfg["dataset"])
+    assert len(w) == n and sum(want.values()) == n
+    assert all((w["type"] == t).sum() == k for t, k in want.items())
     assert (ds["hours"].groupby("window_id").size() == cfg["dataset"]["visible_d"] * 24).all()  # nothing dropped
 
 
@@ -155,7 +157,7 @@ def test_fd_onsets_far_from_strong_real_events_and_negatives_clear(built):
     w = ds["windows"]
     fd = w[w["type"] == "fd"]
     assert ((fd["t_ref"] - REAL).abs() >= dc["strong_exclude_d"] * D).all()
-    neg = w[w["type"] != "fd"]
+    neg = w[w["type"].isin(["sep", "plain"])]   # mirror hosts may contain real events: reflected, they are rises
     pad = dc["negative_clear_d"] * D
     assert not ((neg["vis_start"] - pad < REAL) & (neg["vis_end"] + pad > REAL)).any()
 
@@ -305,3 +307,22 @@ def test_labels_only_catalogue_gives_ignore_labels_and_nothing_else(table, tmp_p
     lab = dsm.add_labels(hs, ds["events"], w, real_ignore_h=48, pos_h=6, ignore_h=24, min_depth=0.02)
     near = (hs["time"] - weak).abs() <= 48 * H
     assert (lab[near.to_numpy()] != 0).all()
+
+
+def test_mirror_windows_are_reflected_hosts(table, built):
+    """Mirror windows (hard negatives): GCR counts = calibration.mirror_table of the real table, no event, no
+    SEP, no ignore label from the real catalogues."""
+    from radem_fd.calibration import mirror_table
+    cfg, ds = built
+    w = ds["windows"]
+    mw = w[w["type"] == "mirror"]
+    if mw.empty:
+        return
+    assert (mw["n_events"] == 0).all() and not mw["has_sep"].any() and (mw["real_onsets"] == "").all()
+    flags = table[list(dsm.FLAG_COLS)].fillna(False).astype(bool).any(axis=1)
+    hm = mirror_table(table, ["ch8", "gcr"], flags, cfg["dataset"]["mirror_days"])
+    hrs = ds["hours"][ds["hours"]["window_id"] == mw["window_id"].iloc[0]].set_index("time")
+    for c in ("gcr_counts", "ch8_counts"):
+        ref = hm.loc[hrs.index, c]
+        ok = ref.notna()
+        assert np.allclose(hrs.loc[ok, c].astype(float), ref[ok].astype(float))

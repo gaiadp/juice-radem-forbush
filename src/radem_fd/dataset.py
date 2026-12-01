@@ -42,7 +42,7 @@ from . import synthetic as syn
 
 H = pd.Timedelta("1h")
 D = pd.Timedelta("1D")
-TYPES = ("fd", "sep", "plain")
+TYPES = ("fd", "sep", "plain", "mirror")   # mirror: real host with the GCR counts reflected (hard negatives)
 LABEL_POS, LABEL_NEG, LABEL_IGNORE = 1, 0, -1
 
 # columns of the hourly table that the injector needs (counts, rates, coverage, baselines)
@@ -252,7 +252,7 @@ def observed_depth(wr: pd.DataFrame, t: pd.Timestamp) -> float:
 def _counts(dc: dict) -> dict:
     n = dc["n_windows"]
     f = dc["type_frac"]
-    k = {t: int(round(n * f[t])) for t in TYPES}
+    k = {t: int(round(n * f.get(t, 0.0))) for t in TYPES}
     k["fd"] += n - sum(k.values())
     return k
 
@@ -277,8 +277,14 @@ def _pools(h: pd.DataFrame, starts: pd.DataFrame, real: pd.DataFrame, dc: dict) 
     pad = dc["negative_clear_d"] * D
     neg_ok = np.array([not ((real["onset"] < v + vis + pad) & (real["end"] > v - pad)).any() for v in cand],
                       dtype=bool)
+    # mirror: no SEP flag from mirror_clear_h before the span to its end (a reflected SEP would be a deep
+    # fake decrease, and "SEP before + decrease = negative" would teach the opposite of the real FDs)
+    sep_any = h[list(FLAG_COLS)].fillna(False).astype(bool).any(axis=1).astype(float)
+    n_look = int((vis + dc.get("mirror_clear_h", 72) * H) / H)
+    sep_ahead = sep_any.rolling(n_look, min_periods=1).max().shift(-(int(vis / H) - 1))   # [t - clear, t + vis)
+    mir_ok = (sep_ahead.reindex(cand).fillna(1.0).to_numpy() == 0)
     return {"on_idx": on_idx, "fd": (cand[fd_ok], lo_i[fd_ok], hi_i[fd_ok]), "neg": cand[neg_ok],
-            "fd_ok": fd_ok, "neg_ok": neg_ok}
+            "mirror": cand[mir_ok], "fd_ok": fd_ok, "neg_ok": neg_ok, "mir_ok": mir_ok}
 
 
 def _fd_record(w: pd.DataFrame, t: pd.Timestamp, fd: dict, wid: int, kind: str) -> dict:
@@ -299,7 +305,7 @@ def prepare(h: pd.DataFrame, cfg: dict, real: pd.DataFrame) -> tuple[pd.DataFram
     blocks = month_blocks(h)
     starts = visible_starts(h, blocks, dc)
     pools = _pools(h, starts, real, dc)
-    starts = starts.assign(fd_ok=pools["fd_ok"], neg_ok=pools["neg_ok"])
+    starts = starts.assign(fd_ok=pools["fd_ok"], neg_ok=pools["neg_ok"], mirror_ok=pools["mir_ok"])
     use = starts.groupby("block")[["fd_ok", "neg_ok"]].sum()
     blocks["usable_fd_h"] = blocks["block"].map(use["fd_ok"]).fillna(0).astype(int)
     blocks["usable_neg_h"] = blocks["block"].map(use["neg_ok"]).fillna(0).astype(int)
@@ -331,10 +337,17 @@ def build(h: pd.DataFrame, cfg: dict, episodes: pd.DataFrame, real: pd.DataFrame
     on_idx = pools["on_idx"]
     windows, events, hours = [], [], []
     wid = 0
+    hm = None
+    if _counts(dc)["mirror"] > 0:   # hard negatives (NOTES §6.3): GCR counts reflected around their slow reference
+        from .calibration import mirror_table
+        hm = mirror_table(h, ["ch8", "gcr"], h[list(FLAG_COLS)].fillna(False).astype(bool).any(axis=1),
+                          dc.get("mirror_days", 27))
     for typ, sseq in zip(TYPES, np.random.SeedSequence(dc["seed"]).spawn(len(TYPES))):
         k = _counts(dc)[typ]
         if typ == "fd":
             pool, lo_i, hi_i = pools["fd"]
+        elif typ == "mirror":
+            pool = pools["mirror"]
         else:
             pool = pools["neg"]
         if k > 0 and len(pool) == 0:
@@ -349,7 +362,7 @@ def build(h: pd.DataFrame, cfg: dict, episodes: pd.DataFrame, real: pd.DataFrame
             else:
                 t = (vs + float(rng.uniform(off_lo, off_hi)) * D).floor("h")
             ve = vs + vis
-            w = h.loc[max(vs - warm, h.index[0]):ve + tail - H, HOST_COLS]
+            w = (hm if typ == "mirror" else h).loc[max(vs - warm, h.index[0]):ve + tail - H, HOST_COLS]
             fd = syn.sample_fd_v2(rng, sc["fd"]) if typ == "fd" else None
             p_sep = sc["sep"]["prob"] if typ == "fd" else (1.0 if typ == "sep" else 0.0)
             sep = syn.sample_sep_v2(rng, sc["sep"], episodes) if rng.random() < p_sep else None
@@ -368,6 +381,8 @@ def build(h: pd.DataFrame, cfg: dict, episodes: pd.DataFrame, real: pd.DataFrame
                 e["obs_depth_gcr"] = observed_depth(wr, e["onset"])
                 e["in_visible"] = bool(vs <= e["onset"] < ve)
             r_in = real[(real["onset"] >= vs - real_ign * H) & (real["onset"] < ve + real_ign * H)]
+            if typ == "mirror":
+                r_in = r_in.iloc[:0]   # a reflected real event is a rise, not an FD: no ignore labels
             blk = int(block_of[vs])
             rec = {"window_id": wid, "fold": int(fold_of[blk]), "block": blk, "type": typ, "t_ref": t,
                    "vis_start": vs, "vis_end": ve, "n_events": len(evs), "has_sep": sep is not None,
