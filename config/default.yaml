@@ -153,8 +153,10 @@ synthetic:
 dataset:
   # Synthetic training set (src/radem_fd/dataset.py, scripts/10_build_dataset.py, NOTES §6.3 "Dataset builder").
   # Injector = V5 (block `synthetic` above). Output: <processed_dir>/<version>/
-  version: synthetic_v3          # v1 (24/11) had a train/val/test split, replaced by the folds; v2 (01/12): new
+  version: synthetic_v4          # v1 (24/11) had a train/val/test split, replaced by the folds; v2 (01/12): new
                                  # SEP flags + B2 ignore labels (trained M1 m1_v1); v3 (01/12): + mirror windows
+                                 # (m1_v2); v4: hosts away from B1 gcr at the calibrated -3.5 % (was -3 %), ignore
+                                 # labels also from B1 gcr -2 % (exclude_catalogues below)
   seed: 20261124
   # No train/val/test split (decision 24/11): group k-fold on month blocks for tuning and out-of-fold
   # synthetic metrics, final model retrained on all folds, real test = gold set of the quiz (+ NASA).
@@ -221,7 +223,8 @@ features:
 m1:
   # M1 = HistGradientBoosting on the window features (src/radem_fd/models.py, scripts/16_train_m1.py, NOTES §7).
   # Output: <processed_dir>/<dataset.version>/<features.version>/<m1.version>/ and <models_dir>/<m1.version>/
-  version: m1_v2                # m1_v1: dataset synthetic_v2 (no mirror windows); m1_v2: synthetic_v3
+  version: m1_v3                # m1_v1: dataset synthetic_v2 (no mirror windows); m1_v2: synthetic_v3;
+                                # m1_v3: synthetic_v4
   exclude_features: [coh_sig24, coh_sig48]   # no single-head negatives in the dataset yet (25/11): the model
                                              # cannot learn their meaning; kept as a flag on real candidates
   gbm: {learning_rate: 0.05, max_iter: 300, max_leaf_nodes: 31, min_samples_leaf: 100, l2_regularization: 1.0,
