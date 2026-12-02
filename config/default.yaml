@@ -198,7 +198,7 @@ dataset:
 features:
   # M1 window features (src/radem_fd/features.py, scripts/15_m1_features.py, NOTES §7.2).
   # Output: <processed_dir>/<dataset.version>/<features.version>/
-  version: m1_features_v1
+  version: m1_features_v2        # v1: no B2 columns (m1_v1 - m1_v3); v2: + B2 (m1_v4)
   pre_h: 72                    # window = [anchor - pre_h, anchor + post_h)
   post_h: 144
   min_pre_h: 24                # valid hours needed for the pre-anchor level (median, gap / sep_gcr left out)
@@ -212,9 +212,11 @@ features:
   rec_slope_h: 48              # recovery slope over this many hours after the minimum
   sep_pre_h: 72                # SEP context in [anchor - sep_pre_h, anchor + sep_post_h] (NOTES §7.2 says
   sep_post_h: 24               # 96 h before: 72 h keeps it inside the visible span of every training anchor)
-  # B2 once it exists: columns of the hourly table -> feature names, and the score column (max within ±12 h)
-  b2_columns: {}               # e.g. {b2_score: b2_score, b2_amp_ch8: b2_amp_ch8, b2_amp_elec: b2_amp_elec}
-  b2_score_col: null           # e.g. b2_score
+  # B2 (features.b2_hourly, the same matched filter as scripts/12_b2_catalogue.py, computed on the window hours and
+  # on the real series): hourly column -> feature name, and the score column. b2_score_max = max of the score within
+  # +-b2_max_h of the anchor; the other columns are read at the hour of that maximum. {} / null = no B2 features.
+  b2_columns: {b2_depth: b2_depth, b2_amp_ch8: b2_amp_ch8, b2_amp_elec: b2_amp_elec}
+  b2_score_col: b2_score
   b2_max_h: 12
   neg_stride_h: 3              # training anchors: all positives, one negative every 3 h
   pad_h: 168                   # empty hours between windows laid end to end (>= every look-back / look-ahead)
@@ -223,8 +225,9 @@ features:
 m1:
   # M1 = HistGradientBoosting on the window features (src/radem_fd/models.py, scripts/16_train_m1.py, NOTES §7).
   # Output: <processed_dir>/<dataset.version>/<features.version>/<m1.version>/ and <models_dir>/<m1.version>/
-  version: m1_v3                # m1_v1: dataset synthetic_v2 (no mirror windows); m1_v2: synthetic_v3;
-                                # m1_v3: synthetic_v4
+  version: m1_v4                # m1_v1: dataset synthetic_v2 (no mirror windows); m1_v2: synthetic_v3;
+                                # m1_v3: synthetic_v4; m1_v4: synthetic_v4 + B2 features (features m1_features_v2)
+  only_families: null           # ablation: train on these feature families only, e.g. [b2] (scripts/16 --only-families)
   exclude_features: [coh_sig24, coh_sig48]   # no single-head negatives in the dataset yet (25/11): the model
                                              # cannot learn their meaning; kept as a flag on real candidates
   gbm: {learning_rate: 0.05, max_iter: 300, max_leaf_nodes: 31, min_samples_leaf: 100, l2_regularization: 1.0,

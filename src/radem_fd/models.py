@@ -13,9 +13,16 @@ from .features import families, feature_names
 
 
 def m1_columns(columns, cfg: dict) -> list[str]:
-    """Input features of M1: the feature columns present, minus `m1.exclude_features`."""
+    """Input features of M1: the feature columns present, minus `m1.exclude_features`; with `m1.only_families`
+    (ablation) only those of the listed families (`features.families`, e.g. ["b2"])."""
     ex = set(cfg["m1"].get("exclude_features") or [])
-    return [c for c in feature_names(cfg["features"], columns) if c in columns and c not in ex]
+    cols = [c for c in feature_names(cfg["features"], columns) if c in columns and c not in ex]
+    only = cfg["m1"].get("only_families")
+    if only:
+        fam = families(cols)
+        keep = {c for f in only for c in fam[f]}
+        cols = [c for c in cols if c in keep]
+    return cols
 
 
 def build_gbm(cfg: dict):

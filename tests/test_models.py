@@ -39,3 +39,14 @@ def test_importance_groups_have_features_and_families():
     assert g["gcr_drop24"] == ["gcr_drop24"]
     assert g["family:drop"] == ["gcr_drop24"] and g["family:asymmetry"] == ["gcr_fall_h"]
     assert "family:b2" not in g
+
+
+def test_m1_columns_only_families_for_the_ablation():
+    cfg = copy.deepcopy(load_config())
+    cfg["m1"]["exclude_features"] = []
+    cfg["m1"]["only_families"] = ["b2"]
+    cfg["features"].update(b2_columns={"b2_depth": "b2_depth"}, b2_score_col="b2_score")
+    cols = mdl.m1_columns(["gcr_drop24", "b2_depth", "b2_score_max"], cfg)
+    assert cols == ["b2_depth", "b2_score_max"]
+    cfg["m1"]["only_families"] = None
+    assert mdl.m1_columns(["gcr_drop24", "b2_depth", "b2_score_max"], cfg) == ["gcr_drop24", "b2_depth", "b2_score_max"]

@@ -51,7 +51,10 @@ def main():
     ap.add_argument("--far", type=float, nargs="*", default=[0.5])
     ap.add_argument("--n-match", type=Path, nargs="*", default=None)
     ap.add_argument("--nms-h", type=float, default=48)
+    ap.add_argument("--m1-version", default=None, help="M1 run to read instead of config m1.version")
     args = ap.parse_args()
+    if args.m1_version:
+        cfg["m1"]["version"] = args.m1_version
     f_dir = (path(cfg, "processed_dir") / cfg["dataset"]["version"] / cfg["features"]["version"] / cfg["m1"]["version"])
     f = f_dir / "null_scores.parquet"
     if not f.exists():
