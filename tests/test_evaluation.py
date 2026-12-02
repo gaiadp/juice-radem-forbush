@@ -76,3 +76,25 @@ def test_candidates_near_and_circular_shift():
     s = shift_circular(pd.to_datetime(["2025-12-30"], utc=True), 72, T("2025-01-01", tz="UTC"),
                        T("2026-01-01", tz="UTC"))
     assert s[0] == T("2025-01-02", tz="UTC")
+
+
+def test_merge_onsets_one_event_per_group():
+    from radem_fd.evaluation import merge_onsets
+    t0 = pd.Timestamp("2025-03-01", tz="UTC")
+    on = [t0, t0 + pd.Timedelta("20h"), t0 + pd.Timedelta("10D"), t0 - pd.Timedelta("3h")]
+    m = merge_onsets(on, tol_h=48)
+    assert list(m) == [t0 - pd.Timedelta("3h"), t0 + pd.Timedelta("10D")]
+
+
+def test_depth_matched_sample_follows_the_real_distribution():
+    from radem_fd.evaluation import depth_matched_sample
+    rng = np.random.default_rng(0)
+    real = np.r_[np.full(10, -0.05), np.full(10, -0.15), np.nan]
+    syn = np.r_[rng.uniform(-0.30, 0.0, 5000), np.nan]
+    idx = depth_matched_sample(real, syn, n_per_real=5, n_bins=2, rng=1)
+    v = syn[idx]
+    assert len(idx) == 20 * 5 and np.isfinite(v).all()
+    assert v.min() >= -0.15 and v.max() <= -0.05            # never outside the real range
+    assert abs(np.mean(v < -0.10) - 0.5) < 0.15              # about half in each half of the real range
+    few = depth_matched_sample(real, np.array([-0.10, -0.12]), n_per_real=5, n_bins=2, rng=1)
+    assert len(few) > 0 and set(few) <= {0, 1}             # drawn with replacement when the pool is small
