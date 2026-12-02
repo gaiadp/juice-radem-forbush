@@ -15,6 +15,8 @@ Entry points
   windows); the windows are laid end to end with empty hours between them, so a window never sees the data
   of another one.
 - `families(columns)`: feature families for the ablations (NOTES §7.2).
+- `b2_hourly(df)`: B2 phase 1 at every hour of a regular hourly frame (score T and depths), added by the two entry
+  points above when config `features.b2_columns` / `b2_score_col` ask for columns the frame does not have.
 """
 from __future__ import annotations
 
@@ -31,6 +33,7 @@ GCR_CHANNELS = {"gcr": ("gcr_counts", "n_valid_gcr"), "ch8": ("ch8_counts", "n_v
 FLAGS = ("sep_flag", "sep_gcr", "sep_tail")
 INPUT_COLS = ["gcr_counts", "n_valid_gcr", "ch8_counts", "n_valid_ch", "elec_counts", "ch1_rate", "hi2_rate",
               "gcr_xrel", *FLAGS]
+B2_HOURLY = ("b2_score", "b2_depth", "b2_amp_ch8", "b2_amp_elec")   # columns of `b2_hourly`
 
 
 # ----------------------------------------------------------------------------------------------------
@@ -81,6 +84,49 @@ def _nanmax(m: np.ndarray) -> np.ndarray:
     f = np.where(np.isnan(m), -np.inf, m)
     v = f.max(axis=1) if f.shape[1] else np.full(len(f), -np.inf)
     return np.where(np.isinf(v), np.nan, v)
+
+
+def b2_hourly(df: pd.DataFrame) -> pd.DataFrame:
+    """B2 phase 1 at every hour of a regular hourly frame (NOTES §7 B2): the same calls as
+    scripts/12_b2_catalogue.py on gcr (`matched_filter_bank`, sep_gcr hours masked, overdispersion
+    `calibration.PHI`) and on its two parts (`calibration.b2_parts`, template chosen on gcr).
+
+    Needs gcr_counts, n_valid_gcr, ch8_counts, n_valid_ch, sep_gcr (any index: a RangeIndex gets a dummy hourly
+    one, only the spacing matters). Returns, on the index of `df` and with a decrease > 0:
+      b2_score    T of the best template of the bank with its onset at this hour
+      b2_depth    its relative depth on gcr
+      b2_amp_ch8, b2_amp_elec   relative depth of ch8 and of the electron part with the same template
+    The scan of an onset at t uses [t - 72 h, t + 168 h): at the end of a series (or of a saved window) the
+    missing hours weigh 0, as for the real series at its end."""
+    from .calibration import PHI, b2_parts
+    from .detection import matched_filter_bank
+
+    idx = df.index if isinstance(df.index, pd.DatetimeIndex) else pd.date_range("2000-01-01", periods=len(df),
+                                                                                 freq="1h")
+    d = pd.DataFrame({c: _num(df, c) for c in ("gcr_counts", "n_valid_gcr", "ch8_counts", "n_valid_ch")}, index=idx)
+    mask = pd.Series(_flag(df, "sep_gcr"), index=idx)
+    scan = matched_filter_bank(d["gcr_counts"], d["n_valid_gcr"], mask=mask, phi=PHI["gcr"])
+    parts = b2_parts(d, scan, mask)
+    return pd.DataFrame({"b2_score": scan["T"].to_numpy(), "b2_depth": scan["depth"].to_numpy(),
+                         "b2_amp_ch8": parts["depth_ch8"].to_numpy(),
+                         "b2_amp_elec": parts["depth_electrons"].to_numpy()}, index=df.index)
+
+
+def _with_b2(df: pd.DataFrame, fc: dict) -> pd.DataFrame:
+    """`df` plus the hourly B2 columns that config `features` asks for and `df` does not have yet."""
+    want = [c for c in [*(fc.get("b2_columns") or {}), fc.get("b2_score_col")] if c]
+    missing = [c for c in dict.fromkeys(want) if c not in df.columns]
+    if not missing:
+        return df
+    unknown = [c for c in missing if c not in B2_HOURLY]
+    if unknown:
+        raise ValueError(f"features.b2_columns / b2_score_col: {unknown} are neither columns of the hourly frame "
+                         f"nor computed by b2_hourly {B2_HOURLY}")
+    b = b2_hourly(df)
+    df = df.copy()
+    for c in missing:
+        df[c] = b[c].to_numpy()
+    return df
 
 
 # ----------------------------------------------------------------------------------------------------
@@ -217,14 +263,23 @@ def _features_at(df: pd.DataFrame, i: np.ndarray, refs: dict, fc: dict) -> pd.Da
     out["valid_frac_post"] = _wsum(present, i, 0, post) / post
     out["gcr_xrel"] = _take(_num(df, "gcr_xrel"), i)
 
-    # B2 (once it exists: columns of the hourly table listed in the config)
+    # B2: the score is the maximum within +-b2_max_h of the anchor; the other columns of config
+    # `features.b2_columns` are read at the hour of that maximum (depth and amplitudes of the same candidate
+    # onset); without a score column they are read at the anchor
+    sc = fc.get("b2_score_col")
+    has_sc = bool(sc) and sc in df.columns
+    at = i
+    if has_sc:
+        b = fc["b2_max_h"]
+        j = i[:, None] + np.arange(-b, b + 1)[None, :]
+        S = _take(_num(df, sc), j)
+        at = np.where(np.isfinite(S).any(axis=1), j[np.arange(len(i)), np.argmax(np.where(np.isnan(S), -np.inf, S),
+                                                                                  axis=1)], i)
     for col, name in (fc.get("b2_columns") or {}).items():
         if col in df.columns:
-            out[name] = _take(_num(df, col), i)
-    sc = fc.get("b2_score_col")
-    if sc and sc in df.columns:
-        b = fc["b2_max_h"]
-        out["b2_score_max"] = _nanmax(_take(_num(df, sc), i[:, None] + np.arange(-b, b + 1)[None, :]))
+            out[name] = _take(_num(df, col), at)
+    if has_sc:
+        out["b2_score_max"] = _nanmax(S)
 
     with np.errstate(invalid="ignore", divide="ignore"):
         res = pd.DataFrame(out)
@@ -238,8 +293,8 @@ def feature_names(fc: dict, columns=()) -> list[str]:
     names += [n for k in fc["coherence_h"] for n in (f"ch8_drop{k}", f"elec_drop{k}", f"coh_sig{k}")]
     names += ["sep_ch1_max", "sep_hi2_max", "sep_hours_since", "sep_gcr_frac_pre", "sep_gcr_frac_post",
               "sep_tail_frac_pre", "sep_tail_frac_post", "valid_frac_pre", "valid_frac_post", "gcr_xrel"]
-    names += [n for c, n in (fc.get("b2_columns") or {}).items() if c in columns]
-    if fc.get("b2_score_col") and fc["b2_score_col"] in columns:
+    names += [n for c, n in (fc.get("b2_columns") or {}).items() if c in columns or n in columns]
+    if fc.get("b2_score_col") and (fc["b2_score_col"] in columns or "b2_score_max" in columns):
         names.append("b2_score_max")
     return names
 
@@ -290,6 +345,7 @@ def series_features(h: pd.DataFrame, refs: dict, cfg: dict, times=None) -> pd.Da
     h = h.sort_index()
     grid = pd.date_range(h.index[0], h.index[-1], freq="1h")
     df = h[[c for c in INPUT_COLS + _b2_inputs(fc, h.columns) if c in h.columns]].reindex(grid)
+    df = _with_b2(df, fc)
     t = h.index if times is None else pd.DatetimeIndex(times)
     pos = grid.get_indexer(t)
     if (pos < 0).any():
@@ -331,7 +387,7 @@ def dataset_features(hours: pd.DataFrame, windows: pd.DataFrame, events: pd.Data
         x = np.full(total, np.nan)
         x[pos] = hours[c].to_numpy(dtype="float64", na_value=np.nan)
         cols[c] = x
-    df = pd.DataFrame(cols)
+    df = _with_b2(pd.DataFrame(cols), fc)
 
     lab = hours["label"].to_numpy()
     hi = hours["window_id"].map(span).to_numpy() - post

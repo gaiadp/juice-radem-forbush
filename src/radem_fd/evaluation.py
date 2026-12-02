@@ -188,3 +188,44 @@ def shift_circular(times, offset_h: float, start, end) -> pd.DatetimeIndex:
     groups and the mix of impact types of the prediction list)."""
     t, s0, s1 = _seconds(times), _seconds([start])[0], _seconds([end])[0]
     return _times(s0 + (t - s0 + int(offset_h * 3600)) % (s1 - s0))
+
+
+# ------------------------------------------------------------------------------------------------
+# Realism of the injected FDs (NOTES §6.3 "Validation plan of the injector")
+# ------------------------------------------------------------------------------------------------
+def merge_onsets(onsets, tol_h: float = 48) -> pd.DatetimeIndex:
+    """Onsets of several catalogues as one list of events: onsets within tol_h of the first one of a group
+    (`group_predictions`, rule "span") are one event, represented by its earliest onset."""
+    t = pd.DatetimeIndex(pd.to_datetime(pd.Series(list(onsets)), utc=True)).sort_values()
+    if not len(t):
+        return t
+    gid = group_predictions(t, span_h=tol_h, rule="span")
+    return pd.DatetimeIndex(pd.Series(t).groupby(gid).min())
+
+
+def depth_matched_sample(real, synthetic, n_per_real: int, n_bins: int = 5, rng=None) -> np.ndarray:
+    """Positions of `synthetic` drawn so that their values (e.g. the observed depth of the drop) follow the
+    distribution of `real`: bins = quantiles of the real values, n_per_real synthetic rows per real row in
+    each bin (with replacement only where a bin has too few). Synthetic values outside the real range and NaN
+    are never drawn. Without this, a classifier real vs synthetic would mostly learn that the detected real
+    FDs are deeper than the injected ones (the injector also makes very shallow FDs)."""
+    rng = np.random.default_rng(rng)
+    r = np.asarray(real, dtype=float)
+    r = r[np.isfinite(r)]
+    x = np.asarray(synthetic, dtype=float)
+    if not len(r):
+        return np.empty(0, dtype=int)
+    edges = np.unique(np.quantile(r, np.linspace(0, 1, n_bins + 1)))
+    if len(edges) == 1:
+        edges = np.array([edges[0], edges[0]])
+    rb = np.clip(np.searchsorted(edges, r, side="right") - 1, 0, len(edges) - 2)
+    ok = np.isfinite(x) & (x >= edges[0]) & (x <= edges[-1])
+    xb = np.clip(np.searchsorted(edges, x, side="right") - 1, 0, len(edges) - 2)
+    out = []
+    for b in range(len(edges) - 1):
+        k = int((rb == b).sum()) * n_per_real
+        pool = np.flatnonzero(ok & (xb == b))
+        if k == 0 or not len(pool):
+            continue
+        out.append(rng.choice(pool, size=k, replace=len(pool) < k))
+    return np.sort(np.concatenate(out)) if out else np.empty(0, dtype=int)

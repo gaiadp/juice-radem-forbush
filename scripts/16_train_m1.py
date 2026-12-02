@@ -93,9 +93,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--folds", type=int, nargs="*", default=None, help="held-out folds (default: all)")
     ap.add_argument("--no-importance", action="store_true")
+    ap.add_argument("--m1-version", default=None, help="output name instead of config m1.version (ablations)")
+    ap.add_argument("--only-families", nargs="*", default=None,
+                    help="train on these feature families only (e.g. b2), instead of config m1.only_families")
     args = ap.parse_args()
     cfg = load_config()
     mc = cfg["m1"]
+    if args.m1_version:
+        mc["version"] = args.m1_version
+    if args.only_families:
+        mc["only_families"] = args.only_families
     f_dir = path(cfg, "processed_dir") / cfg["dataset"]["version"] / cfg["features"]["version"]
     out = f_dir / mc["version"]
     out.mkdir(parents=True, exist_ok=True)
@@ -111,7 +118,8 @@ def main():
         sys.exit("feature files without the `train` column: rerun scripts/15_m1_features.py")
     null = pd.read_parquet(f_dir / "null.parquet")
     cols = mdl.m1_columns(a.columns, cfg)
-    print(f"{len(cols)} input features (excluded: {mc.get('exclude_features')}); {len(a)} hours in "
+    print(f"{len(cols)} input features (excluded: {mc.get('exclude_features')}, only families: "
+          f"{mc.get('only_families')}); {len(a)} hours in "
           f"{a['window_id'].nunique()} windows; {len(null)} null hours")
     folds = args.folds if args.folds is not None else sorted(int(k) for k in a["fold"].unique())
 

@@ -128,3 +128,15 @@ def test_blank_confidence_is_not_unsure():
     marks, panels = gs.answer_tables(ans, key)
     gold, _ = gs.consensus(marks, panels, key, 24, 2)
     assert gold["level"].iloc[0] == "certain"
+
+
+def test_exclude_annotators_removes_votes_and_checked_panels():
+    key = _key()
+    marks, panels = gs.answer_tables(_answers(), key)
+    marks, panels = gs.exclude_annotators(marks, panels, [" Bob "])
+    assert "Bob" not in set(marks["annotator"]) and "Bob" not in set(panels["annotator"])
+    gold, _ = gs.consensus(marks, panels, key, cluster_tol_h=24, min_annotators=2)
+    # A: Ann + Cid of 2 eligible -> certain; B: Ann of 2 -> uncertain; C: Cid of 2 -> uncertain; D (Bob only) gone
+    assert list(gold["level"]) == ["certain", "uncertain", "uncertain"]
+    m2, p2 = gs.exclude_annotators(marks, panels, [])
+    assert m2 is marks and p2 is panels

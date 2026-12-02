@@ -20,8 +20,14 @@ LAM = {"ch8": 384.0, "elec": 2684.0, "ch1": 31.0, "hi2": 44.0}
 ONSET_H = 240  # onset 10 days into the series
 
 
+B2_CFG = dict(b2_columns={"b2_depth": "b2_depth", "b2_amp_ch8": "b2_amp_ch8", "b2_amp_elec": "b2_amp_elec"},
+              b2_score_col="b2_score")
+
+
 def _cfg(**over):
+    """Default config without B2 features (the B2 tests ask for them with **B2_CFG)."""
     cfg = copy.deepcopy(load_config())
+    cfg["features"].update(b2_columns={}, b2_score_col=None)
     cfg["features"].update(over)
     return cfg
 
@@ -213,3 +219,46 @@ def test_all_hours_contains_the_training_anchors_with_the_same_features():
     assert len(al) == 3 * (14 * 24 - cfg["features"]["pre_h"] - cfg["features"]["post_h"] + 1)
     assert set(al["label"]) == {-1, 0, 1} and tr["train"].all()
     pd.testing.assert_frame_equal(al[al["train"]].reset_index(drop=True), tr)
+
+
+# ----------------------------------------------------------------------------------------------------
+# B2 features
+# ----------------------------------------------------------------------------------------------------
+def test_b2_hourly_peaks_at_the_onset_with_the_injected_depth():
+    h, _ = _series(depth=0.08, fall_h=12.0, tau_d=3.0, noise=True, seed=1)
+    b = ft.b2_hourly(h)
+    assert list(b.columns) == list(ft.B2_HOURLY)
+    pk = b["b2_score"].idxmax()
+    assert abs((pk - h.index[ONSET_H]) / H) <= 24
+    assert b.loc[pk, "b2_score"] > 6
+    assert 0.04 < b.loc[pk, "b2_depth"] < 0.12
+    assert b.loc[pk, "b2_amp_ch8"] > 0 and b.loc[pk, "b2_amp_elec"] > 0   # both heads see it
+
+
+def test_b2_features_read_the_peak_within_the_window():
+    h, _ = _series(depth=0.08, noise=True, seed=1)
+    a = _at(h, ONSET_H - 6, _cfg(**B2_CFG))
+    b = ft.b2_hourly(h)
+    win = b["b2_score"].iloc[ONSET_H - 6 - 12:ONSET_H - 6 + 13]
+    assert a["b2_score_max"] == pytest.approx(win.max(), rel=1e-4)
+    assert a["b2_depth"] == pytest.approx(b["b2_depth"].loc[win.idxmax()], rel=1e-4)
+    assert a["b2_amp_ch8"] == pytest.approx(b["b2_amp_ch8"].loc[win.idxmax()], rel=1e-4)
+
+
+def test_b2_quiet_anchor_has_a_low_score():
+    h, _ = _series(depth=0.0, noise=True, seed=2)
+    a = _at(h, 24 * 5, _cfg(**B2_CFG))
+    assert a["b2_score_max"] < 6
+
+
+def test_b2_in_windows_laid_end_to_end_matches_the_series():
+    hours, windows, events = _windows(n=2)
+    cfg = _cfg(**B2_CFG)
+    a = ft.dataset_features(hours, windows, events, REFS, cfg)
+    cols = ft.feature_names(cfg["features"], a.columns)
+    assert {"b2_score_max", "b2_depth", "b2_amp_ch8", "b2_amp_elec"} <= set(cols)
+    for wid in (0, 1):
+        sub = hours[hours["window_id"] == wid].drop(columns=["window_id", "label"])
+        am = a[a["window_id"] == wid]
+        s = ft.series_features(sub, REFS, cfg, times=am["time"])
+        np.testing.assert_allclose(am[cols].to_numpy(), s[cols].to_numpy(), rtol=1e-4, atol=1e-5, equal_nan=True)

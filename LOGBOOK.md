@@ -16,6 +16,45 @@ Template (copy it):
 
 ---
 
+## 2026-12-02/03 — Claudia — M1 v3 run, B2 features in M1 (m1_v4), M1 figures, gold set tutors only, injector realism
+**Done:**
+- Ran the M1 v3 chain locally (01 → 02 → 12 → 10 → 15 → 16 → 20 → 05; quiz 07 → 18; 11 → 19 → 21).
+- Branch `claudia/m1-b2-features`: B2 phase 1 per hour (`features.b2_hourly`) on the synthetic windows and on the real
+  series, features `b2_score_max`, `b2_depth`, `b2_amp_ch8`, `b2_amp_elec` (read at the hour of the maximum score within
+  ±12 h); `m1.only_families` and `--m1-version` / `--only-families` in scripts 16 and 20; features `m1_features_v2`,
+  model `m1_v4`, ablations `m1_v4_b2only` (B2 features only) and `m1_v4_noSEP` (no SEP context).
+- Figures of the M1 candidates: `plotting.plot_m1_event`, `scripts/04_plot_candidates.py --detector M1 --tag <catalogue>`.
+- Gold set tutors only: config `gold.exclude_annotators: [Gaia, paolo]` (`gold_set.exclude_annotators`): team members
+  are not blind to the detectors; their answers are kept for a sensitivity check; Claudia does not take the quiz.
+- Injector realism check (NOTES §6.3, check 1): `scripts/22_injector_realism.py`, `evaluation.merge_onsets` /
+  `depth_matched_sample`.
+- 9 new tests. PLAN updated (phase 2 closed except the false-alarm estimate of M1; leftovers moved to phase 3); slides.
+**Results:**
+- Gold set tutors only: 26 events (4 certain / 8 probable / 14 uncertain), panel kappa 0.04–0.30 (Adel marks 25 FDs,
+  Beatriz 5); onsets spread > 24 h: events 2 (05/02/2025), 3 (25/02/2025), 7 (03/06/2025).
+- At ~18 candidates (gold certain / probable+ [95 %] / all; strict precision; onset MAE; NASA Impact ±24 h):
+  B1 −3.5 % (17) 0.75 / 0.92 [0.75–1.00] / 0.46; 0.65; 13.6 h; 22/77 · B2 T 9.5 0.75 / 0.75 [0.50–1.00] / 0.46; 0.50;
+  11.8 h; 17/77 · m1_v4 0.75 / 0.67 [0.42–0.92] / 0.46; 0.44; 4.8 h; 16/77 · B2 features only 0.75 / 0.67 / 0.42; 0.50;
+  26.2 h · no SEP context 1.00 / 0.75 / 0.58; 0.50; 8.7 h. All intervals overlap: the gold set cannot separate them.
+- Synthetic held-out recall, 2–3 / 3–5 / 5–8 / > 5 %: m1_v4 at 18 candidates 0.19 / 0.39 / 0.71 / 0.85 (m1_v3 0.15 /
+  0.34 / 0.70 / 0.84; B2 features only 0.14 / 0.22 / 0.60 / 0.82); B1 / B2 at 0.5 per month (script 11) 0.07 / 0.27 /
+  0.67 / 0.87 and 0.10 / 0.32 / 0.76 / 0.89. AP held-out m1_v4 0.83–0.92 (m1_v3 0.82–0.93, B2 only 0.56–0.72, no SEP
+  context mean 0.860 vs 0.863). Importance by family (m1_v4): drop 0.275, b2 0.155, coherence 0.134, sep 0.034.
+- Injector realism (AUC real vs depth-matched synthetic FDs, 0.5 = indistinguishable): 0.70 [0.60–0.79] with the
+  B1 + B2 candidates (25, includes false alarms), 0.63 [0.47–0.77] with the gold certain + probable events (12). Most
+  separating features: half-recovery time (real 56 h, synthetic 32 h), GCR slope before the onset (real < 0), SEP size
+  (gold FDs: ch1 / hi2 maxima ~2x the synthetic ones).
+- Figures for the call (`results/figures/candidates_M1_m1_v4_n18_as_B2_gcr/`): 18 textbook FD, 11 ~3 % drop seen by M1
+  and B2 only, 14 FD inside a large SEP (B2 onset 46 h off), 16 probable false alarm (slow variation).
+**Problems / doubts:** false-alarm estimate of M1 (null hours far from known events, favourable to M1, vs mirror test,
+which M1 saw in training): open, question to the group. B2 features overlap with drop / coherence. Near the end of a
+synthetic window the B2 scan sees fewer hours than on the real series (not measured). Olivier's collector row has 84
+panels for 28.
+**Next:** call of 4 Dec (gold-set consensus on events 2, 3, 7, who annotates, injector realism, CIR-like drops, M2
+go / no-go); phase-2 leftovers in PLAN phase 3; NOTES §7.2 paragraph on the B2 features.
+**AI usage:** Claude: guided the run of the M1 v3 chain, wrote the B2 features, the ablation options, the M1 figures,
+the gold-set exclusion and the injector realism check with tests, summarised the results, updated PLAN and LOGBOOK.
+
 ## 2026-12-02 — Claudia — review of B1 / B2 (Paolo) and M1 v2 / gold set (Gaia)
 **Done:**
 - Review of the calibrated thresholds (mirror test, null data), B2 phase 1 / 2, two detector heads, M1 v2 (mirror windows), gold-set aggregation and metrics.
