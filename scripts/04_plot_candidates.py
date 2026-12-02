@@ -1,11 +1,14 @@
-"""Step 4: quick-look figures of the B1 or B2 candidates (layout of the tutors' plots, NOTES §7).
+"""Step 4: quick-look figures of the B1, B2 or M1 candidates (layout of the tutors' plots, NOTES §7).
 
 Usage (from the repo root):
     python scripts/04_plot_candidates.py [--detector B1|B2] [--channel gcr] [--before-d 5] [--after-d 10]
+    python scripts/04_plot_candidates.py --detector M1 --tag m1_v4_n18_as_B2_gcr
 Input : results/tables/candidates_<detector>_<channel>.csv (B1: scripts/02_baseline_detection.py,
-        B2: scripts/12_b2_catalogue.py), data/interim/radem_psa_hourly.parquet, the NASA lists in
-        data/raw/nasa/
-Output: results/figures/candidates_<detector>_<channel>/NN_<YYYYMMDD_HH>.png, one per candidate, and
+        B2: scripts/12_b2_catalogue.py) or results/tables/candidates_M1_<tag>.csv (scripts/20_m1_catalogue.py,
+        with the score series null_scores.parquet of its `source` folder), data/interim/radem_psa_hourly.parquet,
+        the NASA lists in data/raw/nasa/
+Output: results/figures/candidates_<detector>_<channel>/ (M1: candidates_M1_<tag>/) NN_<YYYYMMDD_HH>.png, one
+        per candidate, and
         index.csv (candidate, nearest NASA prediction, lag, file). Not versioned; the PNG files of a
         previous run in that folder are removed first, so the folder always matches the current table.
 
@@ -20,6 +23,10 @@ B2 (plotting.plot_b2_event): (2) rate with the phase-2 fit (FD model and backgro
     onset of the catalogue (solid) and the other estimate (dashed), phase-2 profile intervals (green
     bands, too narrow: NOTES §7 B2). The score is recomputed on the whole table with the settings stored
     in the candidate table (threshold, sep_mask, scan_phi).
+M1 (plotting.plot_m1_event): (2) rate of gcr with 6 h rate and baseline, and the onsets of the B1 / B2 gcr
+    catalogues nearby, (3) cross-fitted M1 score with the threshold of the catalogue and its peak. The title
+    says whether the candidate is near a known event (`near_real` of the null data) and the lag to the nearest
+    B1 / B2 candidate within --match-h; index.csv has the same columns.
 """
 import argparse
 import sys
@@ -35,10 +42,10 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from radem_fd.calibration import PHI, group_of  # noqa: E402
-from radem_fd.config import load_config, path  # noqa: E402
+from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
 from radem_fd.detection import fd_model_rate, matched_filter_bank  # noqa: E402
 from radem_fd.io import load_nasa_predictions  # noqa: E402
-from radem_fd.plotting import plot_b2_event, plot_psa_event  # noqa: E402
+from radem_fd.plotting import plot_b2_event, plot_m1_event, plot_psa_event  # noqa: E402
 
 B2_TIMES = ["onset", "onset_p1", "onset_p2", "onset_lo68", "onset_hi68", "onset_lo95", "onset_hi95",
             "fit_start", "fit_end"]
@@ -124,23 +131,73 @@ def b2_figures(cand, h, nasa, args):
         yield fig, onset, row, near, lag_h
 
 
+def nearest_lag(onset: pd.Timestamp, onsets: pd.Series, max_h: float) -> float:
+    """onset − nearest onset of another catalogue in hours, NaN if none within max_h."""
+    if not len(onsets):
+        return float("nan")
+    lag = (onset - onsets) / pd.Timedelta("1h")
+    best = float(lag.loc[lag.abs().idxmin()])
+    return best if abs(best) <= max_h else float("nan")
+
+
+def m1_figures(cand, h, nasa, args, tables: Path):
+    if not len(cand):
+        return
+    src = REPO_ROOT / str(cand["source"].iloc[0])
+    f = src / "null_scores.parquet"
+    if not f.exists():
+        raise SystemExit(f"{f} not found: run scripts/16_train_m1.py for this M1 version first")
+    s = pd.read_parquet(f, columns=["time", "score"])
+    score = s.set_index(pd.to_datetime(s["time"], utc=True))["score"].astype(float).sort_index()
+    others = {}
+    for det in ("B1", "B2"):
+        p = tables / f"candidates_{det}_gcr.csv"
+        if p.exists():
+            others[f"{det} gcr"] = pd.to_datetime(pd.read_csv(p)["onset"], utc=True, format="ISO8601")
+    for i, c in enumerate(cand.itertuples(), start=1):
+        onset = pd.Timestamp(c.onset)
+        lags = {k: nearest_lag(onset, v, args.match_h) for k, v in others.items()}
+        match = ", ".join(f"{k} {v:+.0f} h" if np.isfinite(v) else f"no {k}" for k, v in lags.items())
+        near, lag_h, near_txt = nearest_prediction(onset, nasa)
+        known = "near a known event" if bool(c.near_real) else "far from known events"
+        title = (f"M1 candidate {i} ({args.tag}): onset {onset:%d/%m/%Y %H:%M} UTC, score {c.score:.3f}, "
+                 f"{known}\nwithin ±{args.match_h:g} h: {match}" + (f"\n{near_txt}" if near_txt else ""))
+        fig = plot_m1_event(h, onset, channel="gcr", before_d=args.before_d, after_d=args.after_d, onset=onset,
+                            score=score, threshold=float(c.threshold), others=others, predictions=nasa,
+                            title=title)
+        row = {"n": i, "onset": onset, "score": c.score, "fold": c.fold, "near_real": bool(c.near_real)}
+        row.update({f"lag_{k.replace(' ', '_')}_h": v for k, v in lags.items()})
+        yield fig, onset, row, near, lag_h
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--detector", default="B1", choices=["B1", "B2"], help="candidate table (default B1)")
-    ap.add_argument("--channel", default="gcr", help="channel of the candidate table (default gcr)")
+    ap.add_argument("--detector", default="B1", choices=["B1", "B2", "M1"], help="candidate table (default B1)")
+    ap.add_argument("--channel", default="gcr", help="channel of the candidate table (default gcr; B1 / B2 only)")
+    ap.add_argument("--tag", default=None,
+                    help="M1 only: catalogue candidates_M1_<tag>.csv (default <m1.version>_far0.5)")
+    ap.add_argument("--match-h", type=float, default=48,
+                    help="M1 only: B1 / B2 onsets within this many hours count as the same event (default 48)")
     ap.add_argument("--before-d", type=float, default=5, help="days shown before the onset")
     ap.add_argument("--after-d", type=float, default=10, help="days shown after the onset")
     args = ap.parse_args()
 
     cfg = load_config()
     tables = path(cfg, "tables_dir")
-    name = f"candidates_{args.detector}_{args.channel}"
+    if args.detector == "M1":
+        args.tag = args.tag or f"{cfg['m1']['version']}_far0.5"
+        name = f"candidates_M1_{args.tag}"
+    else:
+        name = f"candidates_{args.detector}_{args.channel}"
     src = tables / f"{name}.csv"
     if not src.exists():
-        step = "02_baseline_detection.py" if args.detector == "B1" else "12_b2_catalogue.py"
-        raise SystemExit(f"{src} not found: run scripts/{step} --channel {args.channel} first")
+        step = {"B1": "02_baseline_detection.py", "B2": "12_b2_catalogue.py", "M1": "20_m1_catalogue.py"}
+        raise SystemExit(f"{src} not found: run scripts/{step[args.detector]} first")
     if args.detector == "B1":
         cand = pd.read_csv(src, parse_dates=["onset", "t_min"])
+    elif args.detector == "M1":
+        cand = pd.read_csv(src)
+        cand["onset"] = pd.to_datetime(cand["onset"], utc=True, format="ISO8601")
     else:
         cand = pd.read_csv(src)
         for k in B2_TIMES:
@@ -159,9 +216,12 @@ def main():
     for old in out.glob("*.png"):
         old.unlink()
 
-    figures = b1_figures if args.detector == "B1" else b2_figures
+    if args.detector == "M1":
+        gen = m1_figures(cand, h, nasa, args, tables)
+    else:
+        gen = (b1_figures if args.detector == "B1" else b2_figures)(cand, h, nasa, args)
     rows = []
-    for fig, onset, row, near, lag_h in figures(cand, h, nasa, args):
+    for fig, onset, row, near, lag_h in gen:
         fname = f"{row['n']:02d}_{onset:%Y%m%d_%H}.png"
         fig.savefig(out / fname, dpi=130, facecolor=fig.get_facecolor())
         plt.close(fig)

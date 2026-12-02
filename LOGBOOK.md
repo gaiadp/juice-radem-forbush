@@ -16,6 +16,41 @@ Template (copy it):
 
 ---
 
+## 2026-12-02 — Claudia — M1 v3 run, B2 features in M1 (m1_v4), figures of the M1 candidates
+**Done:** Ran the M1 v3 chain locally (01 → 02 → 12 → 10 → 15 → 16 → 20 → 05; quiz 07 → 18; 11 → 19 → 21).
+Branch `claudia/m1-b2-features`: B2 phase 1 per hour (`features.b2_hourly`) on the synthetic windows and on the real
+series, features `b2_score_max`, `b2_depth`, `b2_amp_ch8`, `b2_amp_elec` (read at the hour of the maximum score within
+±12 h); `m1.only_families` and `--m1-version` / `--only-families` in scripts 16 and 20 for the ablations; features
+`m1_features_v2`, model `m1_v4`, ablations `m1_v4_b2only` and `m1_v4_noSEP`. Figures of the M1 candidates:
+`plotting.plot_m1_event`, `scripts/04_plot_candidates.py --detector M1 --tag <catalogue>` (cross-fitted score, B1 / B2
+onsets nearby, lags in the title and in index.csv). Gold set without the team's answers: config
+`gold.exclude_annotators: [Gaia]` (`gold_set.exclude_annotators`, script 18; team members are not blind to the
+detectors; Claudia and Paolo do not take the quiz; to confirm with the tutors). 7 new tests. PLAN updated.
+**Results:**
+- Gold set with Gaia: 27 events (3 certain / 10 probable / 14 uncertain), 4 annotators; Gaia agrees the most with the
+  tutors (kappa 0.58 with Adel, 0.46 with Olivier). Numbers below are with Gaia: rerun 18 → 19 → 21 for tutors only.
+- At 18 candidates (gold certain / probable+ / all; strict precision; onset MAE): B1 −3.5 % (17 cand.) 1.00 / 0.85 /
+  0.44, 0.65, 13.2 h; B2 0.67 / 0.69 / 0.44, 0.50, 14.6 h; m1_v3 1.00 / 0.62 / 0.41, 0.44, 7.2 h; m1_v4 1.00 / 0.62 /
+  0.41, 0.44, 6.4 h; B2 alone 1.00 / 0.62 / 0.41, 0.50, 24.7 h (onset ~20 h early). 95 % intervals all overlap.
+- Synthetic held-out recall at 18 candidates, 2–3 / 3–5 / 5–8 / > 5 %: m1_v3 0.15 / 0.34 / 0.70 / 0.84, m1_v4 0.19 /
+  0.39 / 0.71 / 0.85, B2 alone 0.14 / 0.22 / 0.60 / 0.82. AP held-out m1_v4 0.83–0.92 (m1_v3 0.82–0.93, B2 alone
+  0.56–0.72). Importance by family (m1_v4): drop 0.275, b2 0.155, coherence 0.134, sep 0.034.
+- M1 without SEP context (`m1_v4_noSEP`): AP unchanged (mean 0.860 vs 0.863); on the gold set at 18 candidates 4
+  unmatched candidates instead of 7, probable+ 0.69, onset MAE 12.5 h instead of 6.4 h → no SEP shortcut, the SEP
+  context helps the onset.
+- NASA Impact ±24 h: B1 22/77 (25/78 at −3 %), B2 17/77, m1_v4 16/77. Mirror-test thresholds unchanged (B1 −3.5 %,
+  B2 9.5).
+- Figures for the call: `results/figures/candidates_M1_m1_v4_n18_as_B2_gcr/` 18 (textbook FD, all detectors), 11
+  (~3 % drop seen by M1 and B2 only), 14 (FD inside a large SEP: B2 onset 46 h off), 16 (probable false alarm, slow
+  variation).
+**Problems / doubts:** B2 features overlap with drop / coherence. Near the end of a synthetic window the B2 scan sees
+fewer hours than on the real series (not measured). Olivier's collector row has 84 panels for 28. Gold set too small
+to separate the detectors. No significance test m1_v4 vs m1_v3.
+**Next:** slides for the call of 4 Dec; discuss with the tutors the panels with onsets spread > 24 h (events 2, 3, 8,
+14, 18, 20, 23, 26) and who should be in the gold set; NOTES §7.2 paragraph on the B2 features.
+**AI usage:** Claude: guided the run of the M1 v3 chain, wrote the B2 features, the ablation options and the M1
+figures with tests, summarised the results, updated PLAN and LOGBOOK.
+
 ## 2026-12-02 — Claudia — review of B1 / B2 (Paolo) and M1 v2 / gold set (Gaia)
 **Done:**
 - Review of the calibrated thresholds (mirror test, null data), B2 phase 1 / 2, two detector heads, M1 v2 (mirror windows), gold-set aggregation and metrics.

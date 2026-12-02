@@ -250,6 +250,8 @@ gold:
   versions: ["v1.3"]           # only v1.3 answers count (decision 01/12); answer files results/label_quiz/answers/label_quiz_<version>_answers.csv (script 07)
   cluster_tol_h: 24            # marks of different annotators with onsets chained within this = one event
   min_annotators: 2            # "certain" needs at least this many annotators who checked the panel
+  exclude_annotators: [Gaia]   # not in the gold set: team members are not blind to the detectors (decision 02/12,
+                               # to confirm with the tutors at the call of 4 Dec); names as in the answer files
   match_tol_h: 48              # detector onset vs gold onset (B1 / B2 onsets can be 12-30 h off, NOTES §7)
   bootstrap: 2000              # resamples for the 95 % intervals
   seed: 0

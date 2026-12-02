@@ -5,6 +5,8 @@ plot_psa_event: PSA hourly table (any channel, SEP flags, B1 curve, NASA predict
 scripts/04_plot_candidates.py.
 plot_b2_event: same layout for a B2 candidate (phase-2 fit, phase-1 score), used by
 scripts/04_plot_candidates.py --detector B2.
+plot_m1_event: same layout for an M1 candidate (cross-fitted M1 score, B1 / B2 onsets nearby), used by
+scripts/04_plot_candidates.py --detector M1.
 """
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -178,7 +180,7 @@ def _finish(fig, ax, a, b, first_handles: list, removed_label: str, title: str):
     fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, fontsize=8,
                bbox_to_anchor=(0.5, -0.005))
     fig.suptitle(title, x=0.08, ha="left", fontsize=11, fontweight="bold", color=_INK)
-    fig.subplots_adjust(left=0.08, right=0.98, top=0.92, bottom=0.15)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.92 if title.count("\n") < 2 else 0.895, bottom=0.15)
 
 
 def plot_psa_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", before_d: float = 5,
@@ -333,5 +335,60 @@ def plot_b2_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befor
              Line2D([], [], color=_GREEN, lw=1.2, ls=(0, (2, 2)), label=onset_other_label),
              Patch(color=_GREEN, alpha=0.22, label="phase 2: 68 % / 95 % profile interval (too narrow)")]
     _finish(fig, ax, a, b, first, "sep_gcr (weight 0 in B2)",
+            title or f"{channel} around {t0:%d/%m/%Y %H:%M} UTC")
+    return fig
+
+
+def plot_m1_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", before_d: float = 5,
+                  after_d: float = 10, onset: pd.Timestamp | None = None, score: pd.Series | None = None,
+                  threshold: float | None = None, others: dict | None = None,
+                  predictions: pd.DataFrame | None = None, title: str | None = None):
+    """Quick-look of an M1 candidate (NOTES §7), same layout and shading as plot_psa_event:
+
+    (1) SEP context (as plot_psa_event).
+    (2) hourly and 6 h rate of `channel` with the causal baseline (the level M1 does not use directly: its
+        features are relative to the median of the 72 h before each hour).
+    (3) M1 score `score` (hourly, cross-fitted: each month scored by the model of the fold that did not use
+        it), with the threshold of the catalogue and the peak at `onset`.
+    `others` = {label: onsets} of other catalogues (e.g. B1, B2), drawn as short ticks at the top of panel 3
+    and as thin lines on panel 2. Pink = `sep_gcr` (left out of every M1 feature).
+    Returns the matplotlib figure.
+    """
+    from matplotlib.lines import Line2D
+
+    t0, a, b, w = _event_window(h, t0, before_d, after_d)
+    fig, ax = _new_figure()
+    _shade_flags(ax, w, channel)
+    _panel_sep_context(ax[0], h, w)
+    _panel_rate(ax[1], w, channel, a, b)
+
+    # (3) M1 score
+    if score is not None:
+        sc = score.loc[a - pd.Timedelta("1D"):b + pd.Timedelta("1D")]
+        ax[2].plot(sc.index, sc, color=_ORANGE, lw=1.6, label="M1 score (cross-fitted)", zorder=3)
+    if threshold is not None:
+        ax[2].axhline(threshold, color=_ORANGE, lw=1, ls=":", zorder=3, label=f"M1 threshold {threshold:.3f}")
+    ax[2].set_ylim(-0.03, 1.2)
+    ax[2].set_ylabel("M1 score", color=_INK, fontsize=9)
+
+    first = [Line2D([], [], color=_GREEN, lw=1.4, label="M1 onset (score peak)")]
+    styles = [(_VIOLET, (0, (4, 2)), 1.13), (_BLUE, (0, (1, 1.5)), 1.06)]
+    for (lab, ts), (col, ls, y) in zip((others or {}).items(), styles):
+        ts = [pd.Timestamp(t) for t in ts if a <= pd.Timestamp(t) <= b]
+        for t in ts:
+            ax[1].axvline(t, color=col, lw=1.0, ls=ls, zorder=4)
+            ax[2].plot([t], [y], marker="v", ms=7, color=col, mec=_SURFACE, zorder=6)
+        first.append(Line2D([], [], color=col, lw=1.0, ls=ls, marker="v", ms=6, label=f"{lab} onset"))
+
+    if onset is not None:
+        on = pd.Timestamp(onset)
+        for x in ax:
+            x.axvline(on, color=_GREEN, lw=1.4, zorder=5)
+        if score is not None and on in score.index and pd.notna(score.loc[on]):
+            ax[2].plot([on], [float(score.loc[on])], "o", ms=6, color=_ORANGE, mec=_SURFACE, zorder=6)
+            ax[2].annotate(f"peak {float(score.loc[on]):.3f}", (on, float(score.loc[on])), xytext=(6, -12),
+                           textcoords="offset points", fontsize=8, color=_INK)
+    _mark_predictions(ax, predictions, a, b)
+    _finish(fig, ax, a, b, first, "sep_gcr (left out of the M1 features)",
             title or f"{channel} around {t0:%d/%m/%Y %H:%M} UTC")
     return fig

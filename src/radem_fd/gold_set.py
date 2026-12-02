@@ -83,6 +83,17 @@ def answer_tables(answers: pd.DataFrame, key: pd.DataFrame) -> tuple[pd.DataFram
     return marks[inside].sort_values("onset").reset_index(drop=True), p
 
 
+def exclude_annotators(marks: pd.DataFrame, panels: pd.DataFrame, names) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Marks and panels of `answer_tables` without the annotators in `names` (config `gold.exclude_annotators`,
+    e.g. team members who are not blind to the detectors): their marks do not vote and their panels do not count
+    as checked. Names are compared with the same whitespace normalisation as `answer_tables`."""
+    ex = {" ".join(str(s).split()) for s in names or []}
+    if not ex:
+        return marks, panels
+    return (marks[~marks["annotator"].isin(ex)].reset_index(drop=True),
+            panels[~panels["annotator"].isin(ex)].reset_index(drop=True))
+
+
 # -------------------------------------------------------------------------------------------- consensus
 def cluster_marks(onsets, t_mins, tol_h: float) -> np.ndarray:
     """Cluster id of every mark (any order). Marks sorted by onset; a mark joins the current event if its onset

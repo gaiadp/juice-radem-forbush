@@ -44,6 +44,12 @@ def main():
     key = gs.read_key(qdir / f"label_quiz_{qc['version']}_key.csv")
 
     marks, panels = gs.answer_tables(answers, key)
+    ex = gc.get("exclude_annotators") or []
+    if ex:
+        missing = sorted(set(ex) - set(panels["annotator"]))
+        marks, panels = gs.exclude_annotators(marks, panels, ex)
+        print(f"excluded annotators (config gold.exclude_annotators): {ex}"
+              + (f"; not in the answers: {missing}" if missing else ""))
     gold, marks = gs.consensus(marks, panels, key, gc["cluster_tol_h"], gc["min_annotators"])
     agr = gs.agreement(marks, panels, gc["cluster_tol_h"])
 

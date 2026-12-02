@@ -63,3 +63,22 @@ def test_plot_b2_event_draws_three_panels(tmp_path):
     assert len(fig.axes) == 3
     fig.savefig(tmp_path / "b2.png")
     assert (tmp_path / "b2.png").stat().st_size > 10_000
+
+
+def test_plot_m1_event_draws_three_panels(tmp_path):
+    from radem_fd.plotting import plot_m1_event
+    idx = pd.date_range("2025-01-01", periods=24 * 30, freq="1h", tz="UTC")
+    rng = np.random.default_rng(2)
+    h = pd.DataFrame({"gcr_counts": rng.poisson(3000, len(idx)).astype(float), "n_valid_gcr": 60,
+                      "gcr_baseline": 50.0, "ch1_rate": 0.5, "hi2_rate": 0.7, "in_scope": True,
+                      "sep_flag": False, "sep_gcr": False, "sep_tail": False}, index=idx)
+    h["gcr_rate"] = h["gcr_counts"] / h["n_valid_gcr"]
+    on = idx[24 * 15]
+    score = pd.Series(rng.uniform(0, 0.3, len(idx)), index=idx)
+    score.loc[on] = 0.99
+    others = {"B1 gcr": [on + pd.Timedelta("12h")], "B2 gcr": [on - pd.Timedelta("6h"), idx[0]]}
+    pred = pd.DataFrame({"predicted_impact_time": [on - pd.Timedelta("5h")], "impact_type": ["Impact"]})
+    fig = plot_m1_event(h, on, onset=on, score=score, threshold=0.97, others=others, predictions=pred)
+    assert len(fig.axes) == 3
+    fig.savefig(tmp_path / "m1.png")
+    assert (tmp_path / "m1.png").stat().st_size > 10_000
