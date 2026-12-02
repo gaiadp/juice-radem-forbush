@@ -13,7 +13,7 @@ def fd_profile(t_h: np.ndarray, onset_h: float, amplitude: float, fall_h: float,
     def one(t0, a, fall):
         dt = t_h - t0
         depth = np.where(dt < 0, 0.0, np.where(dt < fall, a * dt / fall,
-                         a * np.exp(-(dt - fall) / (tau_d * 24.0))))
+                         a * np.exp(-np.maximum(dt - fall, 0.0) / (tau_d * 24.0))))
         return depth
 
     if two_step:
@@ -102,7 +102,7 @@ def fd_depth_v2(t_h: np.ndarray, p: dict) -> tuple[np.ndarray, float]:
     bottom = max(f1, d2 + f2) if a2 > 0 else f1
     end_plateau = bottom + p["plateau_h"]
     d = ramp(0.0, a1, f1) + (ramp(d2, a2, f2) if a2 > 0 else 0.0)
-    d = np.where(t > end_plateau, A * np.exp(-(t - end_plateau) / (24.0 * p["tau_d"])), d)
+    d = np.where(t > end_plateau, A * np.exp(-np.maximum(t - end_plateau, 0.0) / (24.0 * p["tau_d"])), d)
     if p.get("pre_depth", 0) > 0:
         pre = (t >= -p["pre_h"]) & (t < 0)
         d = np.where(pre, p["pre_depth"] * (t + p["pre_h"]) / p["pre_h"], d)
@@ -136,7 +136,7 @@ def sample_sep_v2(rng: np.random.Generator, c: dict, episodes: pd.DataFrame) -> 
 def sep_shape(t_h: np.ndarray, start_h: float, rise_h: float, efold_h: float) -> np.ndarray:
     """Normalised SEP time profile (peak 1): linear rise, exponential decay."""
     t = np.asarray(t_h, dtype=float) - start_h
-    return np.where(t < 0, 0.0, np.where(t < rise_h, t / rise_h, np.exp(-(t - rise_h) / efold_h)))
+    return np.where(t < 0, 0.0, np.where(t < rise_h, t / rise_h, np.exp(-np.maximum(t - rise_h, 0.0) / efold_h)))
 
 
 def _quiet_rate(w: pd.DataFrame, c: str, onset: pd.Timestamp) -> pd.Series:
