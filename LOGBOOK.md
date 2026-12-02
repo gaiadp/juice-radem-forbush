@@ -16,6 +16,21 @@ Template (copy it):
 
 ---
 
+## 2026-11-30 — Paolo — calibrated thresholds in the config
+**Done:**
+- Config: new block `detection` with the thresholds at 0.5 false alarms per month (B1 `gcr` −3.5 %, ch8 −4.75 %; B2 `gcr` T 9.5, ch8 4.5); `b0.threshold` −5 % → −2 % (B0-gaps on ch8). `scripts/02_baseline_detection.py` and `scripts/12_b2_catalogue.py` read them by default (`--threshold` still overrides; script 12 uses the calibration table only with `--target-far`); script 02 has `--out`.
+- Dataset builder: hosts kept away from B1 `gcr` at −3.5 %; ignore labels also from B1 `gcr` at −2 % (`candidates_B1_gcr_low.csv`, new) and B2 `gcr` at T > 6, both `labels_only` and at ~1.5 false alarms per month in the mirror test. Dataset not regenerated yet.
+- Rerun: 02 (`gcr`, ch8, `gcr` −2 %) → 12 (B2 catalogue identical) → 11 → 14 `--recall` → 04 (B1 `gcr`, ch8) → 05 (B1 `gcr`, B1 ch8, B2 `gcr`). Not rerun: 13 (variants of 29–30/11, on the injections of the B1 catalogue at −3 %). NOTES §6.3, §6.4, §7 (B0, B1, B2 rows), §7.4; PLAN; README.
+**Results:**
+- B1 catalogues: `gcr` 23 → 17 candidates (the 6 dropped are drops of −3.3 to −4 %; the 11 deeper than 5 % kept, onsets 0–7 h later), ch8 27 → 14. NASA at ±24 h: B1 `gcr` Impact 22/79 (0.29 against 0.06, p 0.001), 16 of 17 candidates near a prediction; B1 ch8 23/79; B2 `gcr` 17/79 (unchanged).
+- Dataset builder (`dataset.prepare`, 1,200-window build): possible starts 2,952 FD / 2,808 negative (were 2,963 / 1,989), months with negative windows 13 of 20 (were 10), usable host hours per fold 549–596 (473–525); ignore share 24–27 % of the hours of the negative windows, 34 % in the FD windows; `near_real` 21 % of the null hours (26 %).
+- Script 11 rerun: same thresholds; the injection hosts depend on the strong FDs of the B1 catalogue, so the 1,200 injections are a new sample. Recall at 0.5 per month, 3–5 % / 5–8 %: B2 `gcr` 0.32 / 0.76 (29/11 sample 0.48 / 0.75), B1 `gcr` 0.27 / 0.67 (0.29 / 0.70), B0 ch8 0.29 / 0.57 (0.20 / 0.53); SEP-only episodes with a detection B2 `gcr` 9 %, B1 `gcr` 3 %.
+- Null data (script 14): B1 unchanged; for B2 `gcr` the *others* estimate (now with fewer B1 events) gives T 10.5 / 10 / 8 at 0.25 / 0.5 / 1 per month, 0.50 per month at T 9.5 → mirror thresholds still consistent.
+**Problems / doubts:**
+- The recall per depth bin moves by up to 0.16 between two samples of 600 FDs (1–2 standard errors: ~0.05–0.06 per bin plus the chance correction). Pairwise on the same injections B2 `gcr` stays better than B1 `gcr` in both samples (FDs found only by B2 / only by B1 at 3–5 %: 15 / 5, before 21 / 3) → for the report more injections (e.g. 2,400 FDs) and bootstrap CIs; until then quote pairwise comparisons, not single recall values.
+**Next:** dataset regenerated with the new flags, B1 at −3.5 % and the two low-threshold catalogues (with Gaia: `candidates_B1_gcr_low.csv` and `candidates_B2_gcr_low.csv` are not versioned, make them first, README); more injections for the final B0–B2 comparison; M1.
+**AI usage:** Claude: config and scripts 02 / 12, reruns, docs.
+
 ## 2026-11-30 — Paolo — B2 events in the dataset builder, B1 / B2 thresholds on the null data
 **Done:**
 - Low-threshold B2 catalogue: `scripts/12_b2_catalogue.py --threshold 6 --out results/tables/candidates_B2_gcr_low.csv` (31 candidates). New option `labels_only` of the entries of `dataset.exclude_catalogues` (`dataset.load_catalogues`, `dataset._excluding`): its events only make the anchors near them *ignore*, they exclude no host and do not mark `near_real`. Config: B1 as before + B2 T > 6 with `labels_only: true`; clear error if a catalogue file is missing. Dataset not regenerated yet.

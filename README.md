@@ -85,8 +85,10 @@ python scripts/download_psa.py            # ESA PSA raw files (sc + hk) -> data/
                                           #   (period of config `period`, or --start / --end; --dry-run to list)
 python scripts/00_psa_to_interim.py        # -> data/interim/radem_psa_minutes.parquet (+ checks vs RADEM_data.csv)
 python scripts/01_preprocess_psa.py        # -> data/interim/radem_psa_hourly.parquet
-python scripts/02_baseline_detection.py    # B1 on 2025, --channel ch8 by default (--channel gcr = combined channel)
-                                           #   -> results/tables/candidates_B1_<channel>.csv
+python scripts/02_baseline_detection.py    # B1, --channel ch8 by default (--channel gcr = combined channel), threshold
+                                           #   of config `detection` (calibrated, 0.5 false alarms per month)
+                                           #   -> results/tables/candidates_B1_<channel>.csv; for the dataset builder also
+                                           #   --channel gcr --threshold -0.02 --out results/tables/candidates_B1_gcr_low.csv
 python scripts/03_channel_selection.py     # -> results/tables/chsel_*.csv, report/figures/chsel_*.{pdf,png}
 python scripts/04_plot_candidates.py       # quick-look figure of each B1 candidate, --channel gcr by default;
                                            #   --detector B2 for the B2 catalogue (after script 12)
@@ -95,14 +97,15 @@ python scripts/05_nasa_comparison.py       # FD catalogue vs NASA predictions (d
                                            #   many-to-one, undeterminable, null rate from random times
                                            #   -> results/tables/nasa_vs_<name>_{tol*h,groups_tol*h,summary,pairs}.csv
 python scripts/10_build_dataset.py         # synthetic training set (V5 injector, 5 month-block CV folds, ~5 min;
-                                           #   needs candidates_B1_gcr.csv and candidates_B2_gcr_low.csv (script 12
-                                           #   --threshold 6, below); --check, --gold FILE, --scale 0.05)
+                                           #   needs candidates_B1_gcr.csv, candidates_B1_gcr_low.csv (script 02, above)
+                                           #   and candidates_B2_gcr_low.csv (script 12 --threshold 6, below);
+                                           #   --check, --gold FILE, --scale 0.05)
                                            #   -> data/processed/synthetic_v2/, read with radem_fd.dataset.load
 python scripts/11_threshold_calibration.py # thresholds of B0 / B1 / B2 at 0.25, 0.5, 1 false alarm per month
                                            #   (mirror test) + recall on V5 injections (~5 min; needs
                                            #   candidates_B1_gcr.csv) -> results/tables/threshold_calibration_*.csv,
                                            #   report/figures/threshold_calibration.{png,pdf}
-python scripts/12_b2_catalogue.py          # B2 on the real series: phase 1 (threshold from script 11) + phase 2
+python scripts/12_b2_catalogue.py          # B2 on the real series: phase 1 (threshold of config `detection`) + phase 2
                                            #   (Poisson fit of the onset, ~1 min) -> results/tables/candidates_B2_<channel>.csv;
                                            #   --threshold 6 --out results/tables/candidates_B2_gcr_low.csv for the
                                            #   ignore labels of the dataset builder (~2 min)

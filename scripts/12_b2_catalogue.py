@@ -3,10 +3,11 @@ above the threshold) + phase 2 (Poisson fit of each candidate: onset with 68 % /
 interval, depth, main-phase duration, recovery time).
 
 Usage (from the repo root):
-    python scripts/12_b2_catalogue.py [--channel gcr] [--threshold T | --target-far 0.5] [--out FILE]
-Input : data/interim/radem_psa_hourly.parquet; results/tables/threshold_calibration_thresholds.csv
-        (scripts/11_threshold_calibration.py) for the threshold at --target-far false alarms per month,
-        unless --threshold is given (fallback if the table is missing: gcr 9.5, ch8 5)
+    python scripts/12_b2_catalogue.py [--channel gcr] [--threshold T | --target-far F] [--out FILE]
+Input : data/interim/radem_psa_hourly.parquet. Threshold: --threshold, else with --target-far the one at
+        F false alarms per month of results/tables/threshold_calibration_thresholds.csv
+        (scripts/11_threshold_calibration.py), else the calibrated one of config `detection.b2`
+        (0.5 per month: gcr 9.5, ch8 4.5, NOTES §7.4)
 Output: results/tables/candidates_B2_<channel>.csv (or --out): one row per candidate, onsets in scope.
         Columns read by scripts/05_nasa_comparison.py and by the dataset builder (`dataset.exclude_catalogues`):
         onset, depth (NEGATIVE fraction, same sign as B1); onset = phase 2 when its fit is reliable, else
@@ -38,7 +39,6 @@ from radem_fd.calibration import PHI, b2_parts  # noqa: E402
 from radem_fd.config import load_config, path  # noqa: E402
 from radem_fd.detection import b2_candidates, matched_filter_bank, poisson_fd_fit  # noqa: E402
 
-FALLBACK_THRESHOLD = {"gcr": 9.5, "ch8": 5.0}
 H = pd.Timedelta("1h")
 
 
@@ -55,17 +55,24 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--channel", default="gcr", choices=["gcr", "ch8"])
     ap.add_argument("--threshold", type=float, default=None, help="B2 score threshold (overrides --target-far)")
-    ap.add_argument("--target-far", type=float, default=0.5, help="false alarms per month (calibration table)")
+    ap.add_argument("--target-far", type=float, default=None,
+                    help="false alarms per month: threshold from the calibration table of scripts/11 "
+                         "(default: config detection.b2)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     cfg = load_config()
     tables = path(cfg, "tables_dir")
     c = args.channel
     thr, src = args.threshold, "--threshold"
+    if thr is None and args.target_far is not None:
+        thr = threshold_from_calibration(tables, c, args.target_far)
+        if thr is None:
+            raise SystemExit(f"no B2 {c} threshold at {args.target_far} per month in "
+                             f"{tables / 'threshold_calibration_thresholds.csv'}: run scripts/11 first")
+        src = f"calibration table at {args.target_far}/month"
     if thr is None:
-        thr, src = threshold_from_calibration(tables, c, args.target_far), f"calibration at {args.target_far}/month"
-    if thr is None:
-        thr, src = FALLBACK_THRESHOLD[c], "fallback (no calibration table)"
+        thr = float(cfg["detection"]["b2"][c])
+        src = f"config detection.b2, {cfg['detection'].get('target_far', '?')}/month"
     h = pd.read_parquet(path(cfg, "psa_hourly"))
     nv = h["n_valid_gcr"] if c == "gcr" else h["n_valid_ch"]
     mask = h["sep_gcr"].astype("boolean").fillna(False).astype(bool)

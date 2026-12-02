@@ -1,11 +1,16 @@
 """Step 2: baseline detector B1 (threshold on x_rel).
 
 Usage (from the repo root):
-    python scripts/02_baseline_detection.py [--channel ch8] [--threshold -0.03] [--min-duration-h 12]
-                                            [--smooth-h 24] [--sep-mask gcr|context|none]
+    python scripts/02_baseline_detection.py [--channel ch8] [--threshold X] [--min-duration-h 12]
+                                            [--smooth-h 24] [--sep-mask gcr|context|none] [--out FILE]
+--threshold: default = the calibrated one of config `detection.b1` for the channel (0.5 false alarms per
+month: gcr -3.5 %, ch8 -4.75 %, NOTES §7.4); other channels need --threshold.
 Input : data/interim/radem_psa_hourly.parquet (scripts/01_preprocess_psa.py). Only the main scope is
         used (column `in_scope`, NOTES §1.4).
-Output: results/tables/candidates_B1_<channel>.csv  (one row per candidate + the B1 parameters used)
+Output: results/tables/candidates_B1_<channel>.csv (or --out): one row per candidate + the B1 parameters
+        used. For the ignore labels of the dataset builder: --channel gcr --threshold -0.02
+        --out results/tables/candidates_B1_gcr_low.csv (same mirror false-alarm rate as the B2 catalogue
+        at T > 6, ~1.5 per month; config `dataset.exclude_catalogues`, NOTES §6.3).
 Figures of the candidates: scripts/04_plot_candidates.py. Comparison with the NASA predictions:
 scripts/05_nasa_comparison.py (the detector never sees NASA).
 
@@ -17,9 +22,8 @@ smoothing; `--sep-mask context` uses the old ch1/ch2 flag, which also covers who
 the January and October FDs. Candidates whose onset falls in an SEP tail (`sep_tail`) are marked
 `onset_in_sep_tail` = True: their onset is uncertain.
 
-Known limitations, to fix in PLAN phase 2 (NOTES §7): fixed threshold (not calibrated on a
-false-alarm rate), onset = first hour of the 24 h centred mean below the threshold (the centring moves
-it earlier, the threshold later than the start of the drop).
+Known limitation (NOTES §7): onset = first hour of the 24 h centred mean below the threshold (the
+centring moves it earlier, the threshold later than the start of the drop).
 """
 import argparse
 import sys
@@ -36,15 +40,23 @@ from radem_fd.detection import threshold_detector  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--channel", default="ch8", help="channel with an _xrel column (default ch8)")
-    ap.add_argument("--threshold", type=float, default=-0.03)
+    ap.add_argument("--threshold", type=float, default=None,
+                    help="x_rel threshold (default: config detection.b1 for the channel)")
     ap.add_argument("--min-duration-h", type=int, default=12)
     ap.add_argument("--smooth-h", type=int, default=24)
     ap.add_argument("--sep-mask", choices=["gcr", "context", "none"], default="gcr",
                     help="hours removed before smoothing: sep_gcr (default, contamination of the GCR "
                          "channel), sep_flag (old ch1/ch2 context flag) or none (NOTES §2.5)")
+    ap.add_argument("--out", default=None, help="output file (default results/tables/candidates_B1_<channel>.csv)")
     args = ap.parse_args()
 
     cfg = load_config()
+    if args.threshold is None:
+        calibrated = cfg.get("detection", {}).get("b1", {})
+        if args.channel not in calibrated:
+            raise SystemExit(f"no calibrated B1 threshold for {args.channel} in config detection.b1 "
+                             f"({', '.join(calibrated)}): pass --threshold")
+        args.threshold = float(calibrated[args.channel])
     per = cfg["period"]
     h = pd.read_parquet(path(cfg, "psa_hourly"))
     col = f"{args.channel}_xrel"
@@ -67,15 +79,14 @@ def main():
     cand["threshold"], cand["min_duration_h"] = args.threshold, args.min_duration_h
     cand["smooth_h"], cand["sep_mask"] = args.smooth_h, mask_col or "none"
 
-    tables = path(cfg, "tables_dir")
-    tables.mkdir(parents=True, exist_ok=True)
-    cand.to_csv(tables / f"candidates_B1_{args.channel}.csv", index=False)
+    dest = Path(args.out) if args.out else path(cfg, "tables_dir") / f"candidates_B1_{args.channel}.csv"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    cand.to_csv(dest, index=False)
     print(f"{len(cand)} candidate FDs on {args.channel} in {per['start']} -> {per['end']} "
-          f"(threshold {args.threshold:.0%}, >= {args.min_duration_h} h, {args.smooth_h} h smoothing, "
+          f"(threshold {args.threshold:.2%}, >= {args.min_duration_h} h, {args.smooth_h} h smoothing, "
           f"SEP mask: {mask_col or 'none'}, {masked.mean():.1%} of the hours)")
 
-    print(f"NASA comparison: python scripts/05_nasa_comparison.py "
-          f"--candidates results/tables/candidates_B1_{args.channel}.csv")
+    print(f"Saved {dest}. NASA comparison: python scripts/05_nasa_comparison.py --candidates {dest}")
 
 
 if __name__ == "__main__":

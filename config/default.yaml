@@ -1,6 +1,6 @@
 # Default configuration (committed). Paths are relative to the repo root.
 # To use your own data location, copy config/local.example.yaml to config/local.yaml
-# (git-ignored) and override only the keys you need.
+# (git-ignored) and override only the keys you need .
 
 paths:
   radem_csv: data/raw/radem/RADEM_data.csv          # minute-resolution raw counts
@@ -169,14 +169,17 @@ dataset:
   min_valid_frac: 0.8          # valid gcr hours in the visible span
   # Real events: catalogue files (columns onset, optional depth) + reference FDs. Every catalogue makes
   # the anchors near its events "ignore" (real_ignore_h); without labels_only its events are also kept out
-  # of the hosts (rules below) and mark null.near_real. B2 at a low threshold (T > 6:
-  # scripts/12_b2_catalogue.py --threshold 6 --out results/tables/candidates_B2_gcr_low.csv) only with
-  # labels_only: as a host exclusion it would cut the possible negative starts from 1,989 to 771 (5 months
-  # of 20 instead of 10), at T > 6 the mirror test finds as many false alarms as real candidates, and in
-  # near_real it would hide the false alarms of the detectors compared with it (NOTES §6.3, §7.4).
+  # of the hosts (rules below) and mark null.near_real. Hosts: B1 gcr at its operating point (config
+  # `detection`). Ignore labels also from low-threshold catalogues at the same mirror false-alarm rate,
+  # ~1.5 per month: B1 gcr -2 % (scripts/02_baseline_detection.py --channel gcr --threshold -0.02 --out
+  # results/tables/candidates_B1_gcr_low.csv) and B2 gcr T > 6 (scripts/12_b2_catalogue.py --threshold 6
+  # --out results/tables/candidates_B2_gcr_low.csv). Only labels_only: as host exclusions they would halve
+  # the negative windows, about half of their events are false alarms (mirror test), and in near_real they
+  # would hide the false alarms of the detectors compared with them (NOTES §6.3, §7.4).
   # Gold-set events once the quiz is done (check with dataset.gold_overlap), then regenerate.
   exclude_catalogues:
     - {file: results/tables/candidates_B1_gcr.csv}
+    - {file: results/tables/candidates_B1_gcr_low.csv, labels_only: true}
     - {file: results/tables/candidates_B2_gcr_low.csv, labels_only: true}
   strong_depth: -0.05          # real events at least this deep (or without depth) ...
   strong_exclude_d: 14         # ... are at least this far from an injected FD onset (as V5)
@@ -237,6 +240,15 @@ label_quiz:
   submit_token: ""            # written in the page: stops random POSTs, not a secret (config/local.yaml)
   export_token: ""            # read access for scripts/07_fetch_quiz_answers.py: only in config/local.yaml, never in the page
 
+# Detector thresholds at the operating point, 0.5 false alarms per month (calibrated 30/11 on all of
+# Config 2: mirror test of scripts/11_threshold_calibration.py; the null-data estimates of
+# scripts/14_null_thresholds.py bracket them; NOTES §7.4). Rerun 11 and 14 after any change of the
+# pipeline (channels, flags, detector settings) and update these values. B0: block `b0` below.
+detection:
+  target_far: 0.5                  # false alarms per month of these thresholds
+  b1: {gcr: -0.035, ch8: -0.0475}  # scripts/02: 24 h centred mean of x_rel, >= 12 h, sep_gcr hours removed
+  b2: {gcr: 9.5, ch8: 4.5}         # scripts/12: matched-filter score T, 9-template bank, sep_gcr masked
+
 # B0 = the tutors' method on daily sums (src/radem_fd/baseline_b0.py, NOTES §7). Definition reconstructed
 # from the data in Adel's html plots of 2025 (baseline and deviation reproduced in all 154 plots).
 b0:
@@ -245,7 +257,8 @@ b0:
   baseline_days: 13        # days D-13 .. D-1 (Adel: positions 1-13 of the window, the first day is partial)
   min_baseline_days: 7     # B0-gaps and detector: fewer valid days -> no baseline
   min_coverage: 0.8        # B0-gaps: days with fewer valid minutes are NaN
-  threshold: -0.05         # detector, PROVISIONAL: calibrate at a fixed false-alarm rate (as B1)
+  threshold: -0.02         # detector: B0-gaps on ch8 at 0.5 false alarms per month (see `detection`;
+                           # was -0.05, ~0.1 per month); B0-literal is not calibrated (a gap = a -100 % "FD")
   min_days: 2              # consecutive days below the threshold, relative to the baseline of the first one
   merge_gap_d: 2           # candidates with onsets closer than this are merged
 

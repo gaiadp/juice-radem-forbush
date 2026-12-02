@@ -9,9 +9,10 @@ Usage (from the repo root):
     python scripts/10_build_dataset.py --check          # + B1 recall vs depth on all FD windows, per fold
     python scripts/10_build_dataset.py --gold FILE.csv  # + windows close to gold-set events (column onset)
 Input : data/interim/radem_psa_hourly.parquet, the catalogues of config `dataset.exclude_catalogues`
-        (now results/tables/candidates_B1_gcr.csv: scripts/02_baseline_detection.py --channel gcr, and
-        results/tables/candidates_B2_gcr_low.csv: scripts/12_b2_catalogue.py --threshold 6 --out FILE, only
-        for the ignore labels), results/tables/injector_sep_episodes.csv (made if missing)
+        (now results/tables/candidates_B1_gcr.csv: scripts/02_baseline_detection.py --channel gcr; only for
+        the ignore labels candidates_B1_gcr_low.csv: scripts/02 --channel gcr --threshold -0.02 --out FILE, and
+        candidates_B2_gcr_low.csv: scripts/12_b2_catalogue.py --threshold 6 --out FILE),
+        results/tables/injector_sep_episodes.csv (made if missing)
 Output: <processed_dir>/<dataset.version>/ blocks, windows, events, null (.parquet),
         hours/fold-<k>-part-<i>.parquet, config_used.yaml; results/tables/dataset_<version>_summary.csv
 Load with `radem_fd.dataset.load(dir, folds=[...])` (adds the hourly labels and the electron part).
@@ -36,8 +37,9 @@ H = pd.Timedelta("1h")
 
 
 def b1_recall(hours: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
-    """B1 as in scripts/02 / 09 (24 h centred mean of gcr x_rel without sep_gcr hours, -3 %, >= 12 h) on
-    each FD window: detected if a B1 onset is within ±24 h of the true onset."""
+    """B1 as in the injector study scripts/09 (24 h centred mean of gcr x_rel without sep_gcr hours, -3 %,
+    >= 12 h; scripts/02 now uses the calibrated -3.5 %) on each FD window, for the comparison with that
+    study: detected if a B1 onset is within ±24 h of the true onset."""
     rows = []
     ev = events[events["kind"] == "fd"].set_index("window_id")
     for wid, g in hours.groupby("window_id"):
