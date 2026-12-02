@@ -16,6 +16,15 @@ Template (copy it):
 
 ---
 
+## 2026-12-02 — Claudia — review of B1 / B2 (Paolo) and M1 v2 / gold set (Gaia)
+**Done:**
+- Review of the calibrated thresholds (mirror test, null data), B2 phase 1 / 2, two detector heads, M1 v2 (mirror windows), gold-set aggregation and metrics.
+- PLAN: item "M1 v3" (`synthetic_v4` / `m1_v3`, run order of scripts 01 → 21 and quiz fetch).
+**Results:** none (no runs).
+**Problems / doubts:** M1 false-alarm estimate still open (mirror test vs null hours); B1 `gcr` gold recall still at −3 %.
+**Next:** run the M1 v3 chain and the gold comparison; decide the M1 threshold (mirror test) and the B2 score as an M1 feature for the call of 4 Dec.
+**AI usage:** Claude: explained the B0–M1 methods and the gold-set metrics, drew the method diagram, drafted the PLAN item and this entry.
+
 ## 2026-12-01 — Gaia — dataset regenerated with the new SEP flags and the B2 ignore labels
 **Done:**
 - Pipeline rerun for the dataset builder: `scripts/01_preprocess_psa.py` (new SEP flags, `fallback_reference`), `scripts/12_b2_catalogue.py --threshold 6 --out results/tables/candidates_B2_gcr_low.csv`, `scripts/10_build_dataset.py`.
