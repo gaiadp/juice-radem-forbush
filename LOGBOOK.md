@@ -16,6 +16,29 @@ Template (copy it):
 
 ---
 
+## 2026-12-03 (evening) — Claudia — NASA tolerances, gold sensitivity, M1 without SEP, false-alarm estimate
+**Done:**
+- Superposed epoch analysis written in parallel with Paolo's (branch `claudia/superposed-epoch`, not merged: same
+  scripts/25 name; Paolo's version on main is kept). Kept from that branch: NASA matching at 12 / 24 / 36 / 48 h
+  (`evaluation.nasa.tolerances_h`), rerun for B1, B2, `m1_v4`, logistic, M2 and `m1_v4_noSEP`; gold set with everyone
+  as a sensitivity check (Paolo's CSV in `answers/manual/`, Claudia took the quiz), `gold.exclude_annotators: [Gaia,
+  paolo, Claudia Berra]`. PLAN (M2 no-go, false-alarm estimate open with two proposals) and NOTES §6.3 / §6.4 / §7.4.
+**Results:**
+- Independent check of Paolo's superposed epoch result: same conclusion (Impact without a candidate within ±24 h
+  +0.20 %, p 0.33; 5 of the 7 dipping events have a detected FD 25–63 h away → selection effect of the ±24 h split).
+- NASA tolerance: ratio to chance 2.2–3.6 at every tolerance for B1 and `m1_v4`; 24 → 36 h adds 4 Impact groups for
+  `m1_v4` (FDs 25–30 h before the predicted arrival), 36 → 48 h mostly chance. ±24 h stays the main tolerance.
+- No SEP context (`m1_v4_noSEP`, 18 candidates): Impact groups 12/44 (= `m1_v4`), gold certain + probable 0.75
+  (`m1_v4` 0.67) → the SEP features are not needed.
+- Gold set with everyone: 31 events (2 / 10 / 19); recall certain + probable and precision unchanged for B1, B2,
+  `m1_v4` and the logistic baseline.
+**Problems / doubts:** duplicated work on the superposed epoch analysis (push to main without a PR): use branches and
+PRs for every task. False-alarm estimate of M1 / M2 still open (mirror test vs null hours, PLAN phase 2).
+**Next:** call of 4 Dec; then recall vs depth of B0–M1 on the same synthetic windows, B0 in the real-data table,
+script 17 on `m1_v4`, final pipeline and catalogue, report outline.
+**AI usage:** Claude: wrote the parallel superposed epoch analysis and its checks, interpreted the results, drafted
+the PLAN / NOTES / LOGBOOK updates.
+
 ## 2026-12-03 — Paolo — whitened B2 (matched filter with the measured noise covariance)
 **Done:**
 - `src/radem_fd/noise.py` (autocovariance, Matérn 3/2 fit, principal modes), option `red_modes` / `red_var` of `detection.matched_filter_scan`, `calibration.Detector(whiten=True)` and `combine_whitened` (B2 OR whitened), `scripts/26_b2_noise_model.py`, config `detection.b2_noise`, variants in `scripts/13_b2_variants.py` (`--only whitened --tag whitened`). Tests `tests/test_noise.py` (5) + 1 in `tests/test_calibration.py`. NOTES §7 (B2 row), PLAN, README.

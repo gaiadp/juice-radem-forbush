@@ -859,6 +859,17 @@ NASA predictions ─────────────────────
      near them (*none*); bootstrap 95 % intervals. Events to discuss together (adjudication): spread > 24 h or an
      annotator with two marks, listed by script 18. After the gold set: `scripts/10_build_dataset.py --gold
      results/label_quiz/gold/gold_events.csv` (gold events out of the training windows), then retrain.
+   - **Who is in the gold set (decision 02/12, updated 03/12; to confirm at the call of 4 Dec):** reference = the
+     tutors' answers only (Adel, Beatriz Sanchez-Cano, Olivier; config `gold.exclude_annotators: [Gaia, paolo,
+     Claudia Berra]`). The quiz hides the dates, but the team members answered (02–03/12) after days on the
+     candidate figures of B1 / B2 / M1, so they are not blind to the detectors; two of them also agree almost
+     perfectly (Claudia–Gaia panel kappa 0.89, tutors among themselves 0.04–0.30). Tutors only: 26 events (4
+     certain / 8 probable / 14 uncertain). **Sensitivity check with everyone** (`exclude_annotators: []`,
+     outputs kept in `results/label_quiz/gold_everyone/` and `results/tables/summary_comparison_everyone.csv`):
+     31 events (2 / 10 / 19), i.e. more events but fewer certain ones; at 18 candidates the recall on certain +
+     probable and the strict precision are unchanged for B1 (0.92, 0.65), B2 (0.75, 0.50), `m1_v4` (0.67, 0.44)
+     and the logistic baseline (0.75, 0.50); M2 0.58 → 0.67. The comparison does not depend on the team's answers.
+
 
 *Optional extensions (only if time):* self-training (add high-confidence real detections as pseudo-labels and retrain); PU-learning using NASA *Impact* as unlabeled-positive mix — **only as an ablation**, clearly declaring the circularity.
 
@@ -888,6 +899,13 @@ NASA predictions ─────────────────────
   (0.30), per FD 16 of 17 (0.94 against 0.53, p 0.001); B1 ch8 at −4.75 % (14 candidates): Impact 23 / 79
   (0.30); B2 `gcr` at T 9.5 (18 candidates): Impact 17 / 79 (0.22 against 0.07), per FD 15 of 18 (0.83). Fewer
   candidates confirm fewer predictions by construction (§8): compare the fractions with their null rates.
+- **Tolerance sensitivity (03/12, config `evaluation.nasa.tolerances_h: [24, 12, 36, 48]`):** ±24 h stays the main
+  tolerance (chosen before looking at the data, tutors' email); 12 / 36 / 48 h are sensitivity, each with its own
+  null rate. Impact groups confirmed at 12 / 24 / 36 / 48 h: B1 `gcr` 9 / 13 / 13 / 15 of 43, `m1_v4` at 18
+  candidates 8 / 12 / 16 / 17 of 44 (chance 0.06–0.18); ratio to chance 2.2–3.6 at every tolerance for both (B2
+  1.8–2.3, p 0.03–0.14). 24 → 36 h gains more than chance (FDs 25–30 h before the predicted arrival, see the
+  superposed epoch result below), 36 → 48 h mostly chance. Report: ±24 h in the text, ±36 h in one sentence, the
+  full table in the appendix.
 - **Graded validation (better than yes/no):** for each prediction take the max detector score in the window → probability-like confidence, with a null distribution from random windows without predictions.
 - **Superposed epoch analysis (cheap and robust, good for the report):** **median** x_rel with SEPs masked (the mean is dominated by SEP peaks, §3), aligned on `t_pred`, separately for *Impact* and *Minor+Glancing*, with a null from random times. Shows the mean FD profile and the mean lag even if single events are buried in noise.
   **Done 03/12** (`src/radem_fd/epoch.py`, `scripts/25_superposed_epoch.py`, config `evaluation.epoch`, `tests/test_epoch.py`;
@@ -916,6 +934,11 @@ NASA predictions ─────────────────────
     −0.04 %, p 0.16–0.18). Pointwise band: single excursions (Minor Impact +2 % at +5…+7 d, Glancing Blow −1.3 % at
     +6…+7 d) are expected over 240 lags and not interpreted. Power computed beforehand: per-event scatter of W 2.0 %
     (3,281 random times), i.e. 0.30 % for 44 events, 0.37 % for 30.
+  - Independent check (Claudia, 03/12, not merged): reference time = mean of the predictions of the strongest
+    type, level without `sep_gcr` hours only, chance from uniform times → same conclusions (Impact −0.48 %, p 0.01;
+    Impact without a candidate within ±24 h +0.20 %, p 0.33). Of the 7 / 32 events "without" that dip below −1.5 %
+    (6.2 expected by chance), 5 have a detected FD 25–63 h from the predicted arrival: the selection effect of the
+    ±24 h split noted above.
 - **Onset refinement (secondary goal):** around each candidate, fit the parametric profile (onset, depth, fall time, τ) to the **hourly counts** with a Poisson likelihood → onset ± uncertainty (profile likelihood or bootstrap). Lag = onset − t_pred.
   *Optional (later):* fit the local background (level + linear slope) together with the profile, instead of taking it from the rolling median of §5 step 8. Useful when the GCR level drifts (e.g. Jul → Nov 2024) or a previous FD is still recovering.
 - Detections without any prediction: CIR (27-day recurrence, no SEP) or CMEs not modelled by NASA → interesting for the report.
@@ -1155,6 +1178,15 @@ All levels are relative to the **pre-anchor level** (median of [−72 h, 0), mas
     the operating point of every detector, M1 / M2 included (run unchanged on the mirrored counts, SEP
     hours removed as for B0–B2); null *reference* as the second estimate, *others* only as the lower end of
     the range.
+  - **Counter-proposal (03/12, open, to decide with the team):** B1 / B2 keep the mirror thresholds; M1 / M2 keep
+    the null hours outside `near_real`
+    (`scripts/20`, 0.5 and 1 per month). The mirror test is not neutral for M1 / M2: since `synthetic_v3` their
+    training set contains mirror windows (real counts reflected as in the mirror test) as hard negatives
+    (§6.3), so they learned to reject exactly the shapes of the mirrored series, and the mirror test would
+    underestimate their false alarms more than the null hours do. The null-hour estimate is probably optimistic
+    as well (the hard dips near B1 ∪ B2 events are not in the null hours). → The main comparison between
+    detectors is at the **same number of candidates** (17 as B1, 18 as B2), which needs no false-alarm
+    estimate; the catalogues at 0.5 / 1 per month are operating points, with this caveat in the report.
   - Outputs: `results/tables/null_{far,thresholds,recall}.csv`.
 - Hyper-parameters and thresholds are chosen only by cross-validation on the synthetic data; the gold set
   and the NASA predictions are never used for tuning.
