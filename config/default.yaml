@@ -280,7 +280,7 @@ gold:
 evaluation:
   # Comparison of an FD catalogue with the NASA predictions (scripts/05_nasa_comparison.py, NOTES §6.4)
   nasa:
-    tolerances_h: [24, 12]     # +-24 h main, +-12 h sensitivity (tutors' email, NOTES §1.2)
+    tolerances_h: [24, 12, 36, 48]   # +-24 h main (tutors' email, NOTES §1.2); 12, 36, 48 h sensitivity
     group_span_h: 48           # predictions within 48 h of the first one of a group = one group ...
     group_rule: "span"         # ... ("chain": within 48 h of the previous one; chains last days)
     max_bad_frac: 0.5          # undeterminable: > 50% of the window is gap / no baseline / sep_gcr
