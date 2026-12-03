@@ -98,3 +98,31 @@ def test_depth_matched_sample_follows_the_real_distribution():
     assert abs(np.mean(v < -0.10) - 0.5) < 0.15              # about half in each half of the real range
     few = depth_matched_sample(real, np.array([-0.10, -0.12]), n_per_real=5, n_bins=2, rng=1)
     assert len(few) > 0 and set(few) <= {0, 1}             # drawn with replacement when the pool is small
+
+
+def test_epoch_curves_relative_to_the_pre_level_and_gaps():
+    from radem_fd.evaluation import epoch_curves, epoch_median, window_means
+    idx = pd.date_range("2025-01-01", periods=24 * 40, freq="1h", tz="UTC")
+    rate = pd.Series(50.0, index=idx)
+    t0 = idx[24 * 20]
+    rate.loc[t0:t0 + pd.Timedelta("71h")] = 47.5              # -5 % for 3 days after t0
+    rate.loc[t0 + pd.Timedelta("100h"):t0 + pd.Timedelta("110h")] = np.nan   # a gap
+    c = epoch_curves(rate, [t0, t0 + pd.Timedelta("30min"), idx[10]], before_h=72, after_h=168)
+    assert c.shape == (3, 240)
+    assert np.allclose(c[0, :72], 0) and np.allclose(c[0, 72:144], -0.05)
+    assert np.isnan(c[0, 72 + 100]) and np.allclose(c[1], c[0], equal_nan=True)   # times floored to the hour
+    assert np.isnan(c[2]).all()                                            # no pre-level at the series start
+    hours = np.arange(-72, 168)
+    assert np.allclose(window_means(c[:2], hours, 12, 48), -0.05)
+    m = epoch_median(np.vstack([c[:2], c[:2]]), min_events=3)
+    assert np.isclose(m[72 + 24], -0.05) and np.isnan(m[72 + 100])
+
+
+def test_prediction_groups_strongest_type_and_its_time():
+    from radem_fd.evaluation import prediction_groups
+    nasa = pd.DataFrame({"predicted_impact_time": [T("2025-03-01 00:00", tz="UTC"), T("2025-03-01 10:00", tz="UTC"),
+                                                   T("2025-03-10 00:00", tz="UTC")],
+                         "impact_type": ["Glancing Blow", "Impact", "Minor Impact"]})
+    g = prediction_groups(nasa, span_h=48)
+    assert list(g["impact_type"]) == ["Impact", "Minor Impact"]
+    assert g["time"].iloc[0] == T("2025-03-01 10:00", tz="UTC") and list(g["n_predictions"]) == [2, 1]

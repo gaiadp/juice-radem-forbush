@@ -229,3 +229,63 @@ def depth_matched_sample(real, synthetic, n_per_real: int, n_bins: int = 5, rng=
             continue
         out.append(rng.choice(pool, size=k, replace=len(pool) < k))
     return np.sort(np.concatenate(out)) if out else np.empty(0, dtype=int)
+
+
+# ------------------------------------------------------------------------------------------------
+# Superposed epoch analysis around the NASA predicted arrivals (NOTES §6.4, §8)
+# ------------------------------------------------------------------------------------------------
+def prediction_groups(nasa: pd.DataFrame, span_h: float = 48, rule: str = "span") -> pd.DataFrame:
+    """One row per group of predictions (`group_predictions`): impact_type = the strongest type of the group,
+    time = mean of the predicted times of that type, n_predictions."""
+    p = nasa.sort_values("predicted_impact_time").reset_index(drop=True)
+    p["group"] = group_predictions(p["predicted_impact_time"], span_h, rule)
+    rows = []
+    for g, d in p.groupby("group"):
+        ty = min(d["impact_type"], key=lambda x: IMPACT_RANK.get(x, 99))
+        t = d.loc[d["impact_type"] == ty, "predicted_impact_time"]
+        rows.append({"group": g, "impact_type": ty, "time": _times([int(_seconds(t).mean())])[0],
+                     "n_predictions": len(d)})
+    return pd.DataFrame(rows)
+
+
+def epoch_curves(rate: pd.Series, times, before_h: int = 72, after_h: int = 168, ref_h: int = 72,
+                 min_ref_h: int = 24) -> np.ndarray:
+    """Relative rate around every time t (rows) on the hours [t - before_h, t + after_h) (columns):
+    rate / pre-level - 1, pre-level = median of the valid hours in [t - ref_h, t) (at least min_ref_h, else the
+    row is NaN). `rate` = hourly series on a regular hourly index, NaN on the hours to leave out (gaps, SEP)."""
+    x = rate.to_numpy(dtype=float)
+    pos = rate.index.get_indexer(pd.DatetimeIndex(times).floor("h"))
+    out = np.full((len(pos), before_h + after_h), np.nan)
+    for i, p in enumerate(pos):
+        if p < 0:
+            continue
+        lo, hi = p - before_h, p + after_h
+        seg = np.full(before_h + after_h, np.nan)
+        a, b = max(lo, 0), min(hi, len(x))
+        seg[a - lo:b - lo] = x[a:b]
+        ref = x[max(p - ref_h, 0):p]
+        ref = ref[np.isfinite(ref)]
+        if len(ref) >= min_ref_h and np.median(ref) > 0:
+            out[i] = seg / np.median(ref) - 1
+    return out
+
+
+def epoch_median(curves: np.ndarray, min_events: int = 3) -> np.ndarray:
+    """Median across events, hour by hour; NaN where fewer than min_events have a value."""
+    n = np.isfinite(curves).sum(axis=0)
+    with np.errstate(all="ignore"):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            m = np.nanmedian(curves, axis=0)
+    return np.where(n >= min_events, m, np.nan)
+
+
+def window_means(curves: np.ndarray, hours: np.ndarray, a: float, b: float) -> np.ndarray:
+    """Mean relative rate of every event over the hours a <= h < b after the predicted arrival (NaN if none valid)."""
+    sel = (hours >= a) & (hours < b)
+    with np.errstate(all="ignore"):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            return np.nanmean(curves[:, sel], axis=1)
