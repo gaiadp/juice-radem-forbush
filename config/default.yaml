@@ -233,6 +233,7 @@ m1:
   gbm: {learning_rate: 0.05, max_iter: 300, max_leaf_nodes: 31, min_samples_leaf: 100, l2_regularization: 1.0,
         class_weight: balanced}
   seed: 42
+  logreg: {C: 1.0, max_iter: 2000}           # scripts/16 --model logreg: linear baseline on the same features
   importance: {n_rows: 30000, n_repeats: 3}  # permutation importance on a sample of the held-out anchors
   sweep:                                     # scripts/17_m1_hyperparams.py: changes to m1.gbm, same folds
     max_iter: 600                            # learning curves up to this many iterations ...

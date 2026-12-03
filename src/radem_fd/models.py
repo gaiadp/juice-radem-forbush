@@ -33,6 +33,27 @@ def build_gbm(cfg: dict):
                                           random_state=cfg["m1"]["seed"])
 
 
+def build_logreg(cfg: dict):
+    """Linear baseline of M1 on the same features: NaN -> median of the training rows plus a missing-value indicator
+    per feature with NaN, standardisation, logistic regression with balanced classes (config `m1.logreg`)."""
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    lc = cfg["m1"].get("logreg") or {}
+    return make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler(),
+                         LogisticRegression(C=lc.get("C", 1.0), class_weight="balanced", max_iter=lc.get("max_iter", 2000)))
+
+
+def build_model(cfg: dict, kind: str = "gbm"):
+    """M1 model: "gbm" (HistGradientBoosting, the M1 of the report) or "logreg" (linear baseline)."""
+    if kind == "logreg":
+        return build_logreg(cfg)
+    if kind != "gbm":
+        raise ValueError(f"unknown model {kind!r}")
+    return build_gbm(cfg)
+
+
 def average_precision(y: np.ndarray, s: np.ndarray) -> float:
     from sklearn.metrics import average_precision_score
     return float(average_precision_score(y, s)) if 0 < y.sum() < len(y) else np.nan

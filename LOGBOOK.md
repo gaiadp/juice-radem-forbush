@@ -16,6 +16,39 @@ Template (copy it):
 
 ---
 
+## 2026-12-03 — Claudia — M2 (1D CNN), M2 diagnostics, logistic baseline of M1
+**Done:**
+- Branch `claudia/m2-cnn`: M2 (`src/radem_fd/m2.py`, `scripts/23_train_m2.py`, config `m2`, `m2_v1`): 10 input channels per
+  hour (gcr / ch8 / electrons as log(rate / crop median), ch1 / hi2, valid masks, SEP flags), residual dilated 1D CNN
+  (29,505 parameters, receptive field 255 h), same labels, folds and anchor hours as M1, 15 epochs (~45 min on CPU);
+  scores in the M1 format, so scripts 20 (`--detector M2`), 05, 19, 21 work unchanged; `--score-only` rescoring.
+- `scripts/24_m2_diagnostics.py`: (1) same real hours scored as plain windows vs on the real series, (2) maximum score
+  near real (gold) vs depth-matched synthetic FDs, (3) every gold event with both scores and its masked hours.
+- Real-series inference fixed: crops every 24 h, each hour averaged only over the crops where it lies 72 h ... 144 h from
+  the crop ends (positions of the training onsets); was crops every 7 d with triangular weights.
+- Logistic-regression baseline of M1: `scripts/16_train_m1.py --model logreg` (`models.build_logreg`), `m1_v4_logreg`.
+- `torch` in requirements.txt. 7 new tests (`tests/test_m2.py`, `tests/test_models.py`). PLAN updated.
+**Results:**
+- M2 AP held-out 0.83 / 0.84 / 0.93 / 0.89 / 0.85 (mean 0.867; m1_v4 0.863).
+- Before the inference fix: gold certain 2/4, certain + probable 6/12, onset MAE 10.5 h, AUC real vs synthetic 0.23
+  (looked like a domain shift); window maxima of the same real hours ~0.06 (crops every 7 d) to 0.12 (every day, all
+  positions) off the window scores. After: correlation of the two paths 0.988 (M1 0.998), window-maximum difference
+  median 0.012 (M1 0.000), AUC real vs synthetic 0.39 (M1 0.51): most of the gap was the inference, not the injector.
+- At 18 candidates (gold tutors only; synthetic 2–3 / 3–5 / 5–8 / > 5 %): M2 3/4 certain, 7/12 certain + probable,
+  precision 0.39, onset MAE 10.6 h, NASA Impact 15/77, synthetic 0.21 / 0.44 / 0.76 / 0.88; m1_v4 3/4, 8/12, 0.44,
+  4.8 h, 16/77, 0.19 / 0.39 / 0.71 / 0.85; logistic 4/4, 9/12, 0.50, 12.1 h, 16/77, 0.28 / 0.42 / 0.78 / 0.91 (AP
+  held-out mean 0.785, lower than M1 in every fold, train ≈ held-out). → M2 ≈ M1; the logistic regression finds the
+  FDs as well but dates them worse; gradient boosting is the best compromise.
+- NASA by prediction type (B1, ±24 h): Impact 22/77 (0.29 vs 0.06 by chance), Minor Impact and Glancing Blow groups
+  at chance level → FDs go with the Impact predictions (tutor's comment). Arrival-time errors (MAE ~13 h, SD 15–20 h,
+  tutors' reference) explain at most 10–25 % of the Impact predictions without an FD.
+**Problems / doubts:** M2 scores saturated near 1 (threshold 0.992): the ranking of the top peaks is fragile. Small
+residual gap of M2 between real and synthetic FDs (AUC 0.39, 12 real events). False-alarm estimate of M1 / M2 still open.
+**Next:** call of 4 Dec (M2 no-go proposal, logistic baseline, NASA by type); superposed epoch analysis around the NASA
+predictions; final pipeline (M1 m1_v4) and catalogue; report outline.
+**AI usage:** Claude: explained and wrote M2, its diagnostics and the logistic baseline with tests, found the inference
+issue, summarised the results, updated PLAN and LOGBOOK.
+
 ## 2026-12-02/03 — Claudia — M1 v3 run, B2 features in M1 (m1_v4), M1 figures, gold set tutors only, injector realism
 **Done:**
 - Ran the M1 v3 chain locally (01 → 02 → 12 → 10 → 15 → 16 → 20 → 05; quiz 07 → 18; 11 → 19 → 21).
