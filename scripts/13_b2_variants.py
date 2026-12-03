@@ -26,7 +26,9 @@ real candidates) and on every injected window:
 Detectors: B1 gcr and B2 gcr with every flag variant; with the current flags, B2 gcr variants: bank with
 the 100 h main phase as well (default until 29/11), shape filter (best template falls longer than it
 recovers), sep_flag masked as well as sep_gcr, quadratic local background, coherence veto (candidates whose ch8 and
-electron depths disagree, |coherence_z| > 3 or > 4, calibration.b2_parts).
+electron depths disagree, |coherence_z| > 3 or > 4, calibration.b2_parts), whitened (noise model of the slow
+GCR variations in the fit, config detection.b2_noise, scripts/26_b2_noise_model.py; finer threshold grid,
+its T being ~N(0, 1) on quiet hours).
 Run of 29/11 (with the previous defaults as reference, NOTES §7 B2): fallback = no change on the
 injections, one real candidate less (19/01/2026); no 100 h = better or equal at every rate; ch1
 extension, sep_flag mask, shape filter, quadratic background = more FDs lost than gained.
@@ -56,6 +58,9 @@ FLAG_VARIANTS = {
     "ch1x3": {"decay_x": 3.0},
     "ch1x2": {"decay_x": 2.0},
 }
+# T of the whitened B2 is ~N(0, 1) on quiet hours (robust std 0.92 instead of 3.8): a finer grid at low values
+WHITENED_THRESHOLDS = tuple(np.round(np.arange(2.0, 15.01, 0.25), 2))
+COMBINED_THRESHOLDS = tuple(np.round(np.arange(1.5, 12.01, 0.1), 2))   # in units of the robust std of each score
 B1 = cal.Detector("B1 gcr", "B1", "gcr", cal.B1_THRESHOLDS, mask=("sep_gcr",))
 B2 = cal.Detector("B2 gcr", "B2", "gcr", cal.B2_THRESHOLDS, mask=("sep_gcr",))
 CONFIGS = ([(B1, v) for v in FLAG_VARIANTS] + [(B2, v) for v in FLAG_VARIANTS] + [
@@ -70,6 +75,11 @@ CONFIGS = ([(B1, v) for v in FLAG_VARIANTS] + [(B2, v) for v in FLAG_VARIANTS] +
     (cal.Detector("B2 gcr coherence 3", "B2", "gcr", cal.B2_THRESHOLDS, mask=("sep_gcr",), coherence_max=3.0),
      "current"),
     (cal.Detector("B2 gcr coherence 4", "B2", "gcr", cal.B2_THRESHOLDS, mask=("sep_gcr",), coherence_max=4.0),
+     "current"),
+    # whitened: noise model of the slow GCR variations in the fit (config detection.b2_noise, NOTES §7 B2)
+    (cal.Detector("B2 gcr whitened", "B2", "gcr", WHITENED_THRESHOLDS, mask=("sep_gcr",), whiten=True), "current"),
+    # B2 OR whitened B2: max of the two scores in units of their robust std on quiet hours
+    (cal.Detector("B2 gcr or whitened", "B2", "gcr", COMBINED_THRESHOLDS, mask=("sep_gcr",), combine_whitened=True),
      "current"),
 ])
 DEPTH_BINS = [0.01, 0.02, 0.03, 0.05, 0.08, 0.14, 0.30]

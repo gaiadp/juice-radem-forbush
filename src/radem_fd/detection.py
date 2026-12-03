@@ -82,7 +82,8 @@ def _window_sums(a: np.ndarray, kernel: np.ndarray, pre: int) -> np.ndarray:
 def matched_filter_scan(counts: pd.Series, n_valid: pd.Series, mask: pd.Series | None = None,
                         fall_h: float = 12.0, tau_h: float = 72.0, pre_h: int = 72,
                         post_h: int = 168, phi: float = 1.25, level_h: int = 168,
-                        min_pre_h: int = 24, min_energy: float = 0.5, quadratic: bool = False) -> pd.DataFrame:
+                        min_pre_h: int = 24, min_energy: float = 0.5, quadratic: bool = False,
+                        red_modes: np.ndarray | None = None, red_var: np.ndarray | None = None) -> pd.DataFrame:
     """B2 phase 1 with ONE template shape (NOTES §7). For every hour t0 taken as the onset, weighted
     least-squares fit of the rate y_i = N_i / n_i (counts per valid minute) in the window
     [t0 - pre_h, t0 + post_h), the same for every template shape (so that the scores of different
@@ -118,6 +119,12 @@ def matched_filter_scan(counts: pd.Series, n_valid: pd.Series, mask: pd.Series |
     quadratic: background b0 + b1 u + b2 u^2 (u = days after t0) instead of linear: follows the
     curvature of slow variations, at the cost of part of the signal of slow FDs (T still N(0, 1) under
     the null with Poisson noise).
+    red_modes, red_var: "whitened" B2 (NOTES §7 B2). Principal modes U (window hours x r) and variances
+    lambda (relative units, noise.red_modes) of the slow GCR variations: they are added to the background with
+    a Gaussian prior of variance lambda_j * level(t0)^2, which is the generalised least-squares fit with noise
+    covariance diag(phi r / n) + level^2 U diag(lambda) U^T (mixed-model equations / Woodbury identity). T is
+    then N(0, 1) under the null if the noise model is right, and the depth is relative to the fitted
+    background at t0 (linear part + modes).
     Rows with fewer than min_pre_h valid hours in [t0 - pre_h, t0) or less than min_energy of the
     template energy (sum of s^2) on valid hours are NaN.
     Returns T, depth, depth_err, b0 (counts per minute), n_pre, energy on the index of `counts`.
@@ -145,6 +152,12 @@ def matched_filter_scan(counts: pd.Series, n_valid: pd.Series, mask: pd.Series |
         return _window_sums(a, k, pre_h)
 
     basis = [one, u] + ([u * u] if quadratic else [])        # background columns, then -template
+    n_lin = len(basis)
+    if red_modes is not None:
+        U = np.asarray(red_modes, dtype=float)
+        if U.shape[0] != len(u) or red_var is None or len(red_var) != U.shape[1]:
+            raise ValueError("red_modes must be (pre_h + post_h) x r with r variances in red_var")
+        basis += [U[:, j] for j in range(U.shape[1])]
     k = len(basis)
     M = np.empty((len(full), k + 1, k + 1))
     rhs = np.empty((len(full), k + 1))
@@ -156,6 +169,9 @@ def matched_filter_scan(counts: pd.Series, n_valid: pd.Series, mask: pd.Series |
         rhs[:, i] = S(wy, a)
     M[:, k, k] = S(w, sk * sk)
     rhs[:, k] = -S(wy, sk)
+    if red_modes is not None:                                  # Gaussian prior of the red-noise modes
+        for j, lam in enumerate(np.asarray(red_var, dtype=float)):
+            M[:, n_lin + j, n_lin + j] += 1.0 / (lam * level ** 2)
     n_pre = np.rint(S(ok.astype(float), np.r_[np.ones(pre_h), np.zeros(len(s))]))
     energy = S(ok.astype(float), sk * sk) / np.sum(s * s)
 
@@ -167,6 +183,8 @@ def matched_filter_scan(counts: pd.Series, n_valid: pd.Series, mask: pd.Series |
         var_c = inv[:, k, k]
         sd = np.sqrt(np.where(var_c > 0, var_c, np.nan))
         c, b0 = p[:, k], p[:, 0]
+        if red_modes is not None:                              # background at t0 = linear part + modes
+            b0 = b0 + p[:, n_lin:k] @ U[pre_h, :]
         out.loc[good, "T"] = c / sd
         out.loc[good, "depth"] = c / b0
         out.loc[good, "depth_err"] = sd / b0

@@ -137,3 +137,15 @@ def test_null_far_table_never_uses_the_own_catalogue():
     assert ref["n_others"] == ref["n_reference"] == ref["n_raw"] - 1
     # exposure: the 3 days around the event are left out (±3 d = 6 days of the 120)
     assert np.isclose(other["months_raw"] - other["months_others"], 6 / 30.44, rtol=0.02)
+
+
+def test_whitened_b2_detector_finds_the_fd_with_a_calibrated_score():
+    onset = 60 * 24
+    h = table(fd_depth=0.08, fd_onset_h=onset)
+    cfg = {**CFG, "detection": {"b2_noise": {"amp": 4e-4, "ell_h": 54.0, "n_modes": 20}}}
+    det = cal.Detector("B2 gcr whitened", "B2", "gcr", (4.0,), mask=("sep_gcr",), whiten=True)
+    scan = cal.detector_score(det, h, cal.normal_mask(det, h), cfg)
+    on = cal.detector_onsets(det, scan, 4.0, cfg)
+    assert len(on) >= 1 and (abs((on - h.index[onset]) / pd.Timedelta("1h")) <= 24).any()
+    quiet = scan["T"].iloc[5 * 24:40 * 24]                     # far from the FD: no large scores
+    assert quiet.abs().max() < 4.0

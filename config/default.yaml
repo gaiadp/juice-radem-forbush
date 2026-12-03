@@ -353,6 +353,11 @@ detection:
   target_far: 0.5                  # false alarms per month of these thresholds
   b1: {gcr: -0.035, ch8: -0.0475}  # scripts/02: 24 h centred mean of x_rel, >= 12 h, sep_gcr hours removed
   b2: {gcr: 9.5, ch8: 4.5}         # scripts/12: matched-filter score T, 9-template bank, sep_gcr masked
+  # Noise model of the slow GCR variations for B2 "whitened" (calibration.Detector(whiten=True), NOTES §7 B2):
+  # Matern 3/2 kernel of the relative deviations of gcr on quiet hours, fitted by scripts/26_b2_noise_model.py
+  # (03/12: amp 4.0e-4 = slow variations of 2.0 %, ell 54 h; white part 1.40 x Poisson); n_modes principal modes
+  # of the 240 h window. With it the robust std of T on quiet hours is 0.92 instead of 3.79.
+  b2_noise: {amp: 4.011e-4, ell_h: 54.2, n_modes: 20, T_scale_white: 3.79, T_scale_whitened: 0.92}   # T_scale = robust std of T on quiet hours
 
 # B0 = the tutors' method on daily sums (src/radem_fd/baseline_b0.py, NOTES §7). Definition reconstructed
 # from the data in Adel's html plots of 2025 (baseline and deviation reproduced in all 154 plots).

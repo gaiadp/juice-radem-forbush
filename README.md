@@ -137,6 +137,9 @@ python scripts/20_m1_catalogue.py          # M1 catalogue on the real series fro
 python scripts/21_summary_table.py         # one table per catalogue: gold set (as script 19), NASA (needs script 05
                                            #   for every catalogue), synthetic recall by depth (B0-B2: script 11;
                                            #   M1: held-out windows of script 16) -> results/tables/summary_comparison.csv
+python scripts/26_b2_noise_model.py       # noise model of gcr for the whitened B2 (red-noise kernel of the slow GCR
+                                           #   variations, calibration of T) -> results/tables/b2_noise_{acov,model}.csv,
+                                           #   results/figures/b2_noise_acov.png; values copied into config detection.b2_noise
 python scripts/25_superposed_epoch.py      # superposed epoch analysis of the gcr rate around the NASA predicted
                                            #   arrivals (per impact type; Impact with / without a detected FD), chance
                                            #   band from shifted prediction lists, bootstrap (~1.5 min; --strict-sep)

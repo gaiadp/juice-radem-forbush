@@ -16,6 +16,16 @@ Template (copy it):
 
 ---
 
+## 2026-12-03 — Paolo — whitened B2 (matched filter with the measured noise covariance)
+**Done:**
+- `src/radem_fd/noise.py` (autocovariance, Matérn 3/2 fit, principal modes), option `red_modes` / `red_var` of `detection.matched_filter_scan`, `calibration.Detector(whiten=True)` and `combine_whitened` (B2 OR whitened), `scripts/26_b2_noise_model.py`, config `detection.b2_noise`, variants in `scripts/13_b2_variants.py` (`--only whitened --tag whitened`). Tests `tests/test_noise.py` (5) + 1 in `tests/test_calibration.py`. NOTES §7 (B2 row), PLAN, README.
+**Results:**
+- Noise of gcr on quiet hours: white 1.40 × Poisson + slow variations of 2.0 % with a correlation time ℓ = 54 h (Matérn 3/2). With it the B2 score is calibrated (robust std 0.92 instead of 3.79).
+- Same injections, same mirror false-alarm rate (0.5 per month): whitened T > 3.5 gains 27 FDs above 3 % and loses 43 against B2; better at 2–5 % and onset (3 h vs 7 h), worse at 5–8 % (0.63 vs 0.76), on slow main phases and on SEPs (15 % vs 9 %). It misses deep gradual FDs (June 2025: T 2.9 vs 21). B2 OR whitened: +28 / −23, not significant, SEP-only 15 %. → B2 kept.
+**Problems / doubts:** the optimal filter for a stationary Gaussian noise is not the best detector here: real FDs are large slow excursions, outliers of the noise model.
+**Next:** unified evaluation (same injections for B0–M1, mirror test for every detector); whitened score as an M1 feature to try.
+**AI usage:** Claude: noise model, implementation, tests, evaluation, docs.
+
 ## 2026-12-03 — Paolo — superposed epoch analysis around the NASA predictions
 **Done:**
 - `src/radem_fd/epoch.py` (events per group of predictions, matrix x(τ) = rate / level − 1, median / mean curves, W over +12…+48 h, bootstrap, null from shifted prediction lists and uniform times, split by a catalogue), `scripts/25_superposed_epoch.py` (`--strict-sep`), config `evaluation.epoch`, `tests/test_epoch.py` (7 tests, full suite 147 passed). Figure `report/figures/superposed_epoch.{png,pdf}` (and `_strict_sep`), tables `results/tables/superposed_epoch_{summary,curves}.csv`. NOTES §6.4, PLAN, README.

@@ -34,7 +34,11 @@ class Detector:
     B2 options: bank_fall_h = main phases of the bank (None = detection.BANK_FALL_H); quadratic =
     quadratic local background; shape_filter = drop the candidates whose best template falls for
     longer than its recovery e-folding time (fall_h > 24 tau_d); coherence_max (gcr only) = drop the
-    candidates whose ch8 and electron depths disagree, |coherence_z| > coherence_max (b2_parts)."""
+    candidates whose ch8 and electron depths disagree, |coherence_z| > coherence_max (b2_parts);
+    whiten = B2 "whitened": the noise model of the slow GCR variations (config detection.b2_noise,
+    noise.b2_modes) in the fit, so that T is ~N(0, 1) on quiet hours; combine_whitened = B2 OR whitened B2:
+    score = max(T / s_white, T_whitened / s_whitened), the two scores divided by their robust std on quiet
+    hours (detection.b2_noise.T_scale_white / T_scale_whitened); the other columns come from the larger one."""
     name: str
     kind: str  # "B0" (gaps version), "B1" or "B2"
     channel: str
@@ -44,6 +48,8 @@ class Detector:
     quadratic: bool = False
     shape_filter: bool = False
     coherence_max: float | None = None
+    whiten: bool = False
+    combine_whitened: bool = False
 
 
 B1_THRESHOLDS = tuple(np.round(np.arange(-0.015, -0.1001, -0.0025), 4))
@@ -147,8 +153,23 @@ def detector_score(det: Detector, h: pd.DataFrame, mask: pd.Series | None, cfg: 
     if det.kind == "B2":
         nv = h[f"n_valid_{group_of(det.channel)}"]
         bank = None if det.bank_fall_h is None else template_bank(fall_h=det.bank_fall_h, tau_d=BANK_TAU_D)
+        red = {}
+        if det.whiten or det.combine_whitened:
+            from .noise import b2_modes
+            U, lam = b2_modes(cfg["detection"]["b2_noise"])
+            red = {"red_modes": U, "red_var": lam}
         scan = matched_filter_bank(h[f"{det.channel}_counts"], nv, mask=mask, bank=bank,
-                                   phi=PHI.get(det.channel, 1.0), quadratic=det.quadratic)
+                                   phi=PHI.get(det.channel, 1.0), quadratic=det.quadratic,
+                                   **(red if det.whiten else {}))
+        if det.combine_whitened:
+            nc = cfg["detection"]["b2_noise"]
+            scan_w = matched_filter_bank(h[f"{det.channel}_counts"], nv, mask=mask, bank=bank,
+                                         phi=PHI.get(det.channel, 1.0), quadratic=det.quadratic, **red)
+            z1, z2 = scan["T"] / nc["T_scale_white"], scan_w["T"] / nc["T_scale_whitened"]
+            use_w = (z2 > z1) | (z1.isna() & z2.notna())
+            scan = scan.where(~use_w, scan_w)
+            scan["T"] = np.fmax(z1, z2)
+            scan["whitened"] = use_w
         if det.coherence_max is not None:
             scan = scan.join(b2_parts(h, scan, mask, bank=bank, quadratic=det.quadratic))
         return scan
