@@ -52,13 +52,22 @@ def main():
     ap.add_argument("--n-match", type=Path, nargs="*", default=None)
     ap.add_argument("--nms-h", type=float, default=48)
     ap.add_argument("--m1-version", default=None, help="M1 run to read instead of config m1.version")
+    ap.add_argument("--detector", default="M1", choices=["M1", "M2"],
+                    help="M2: score series of scripts/23_train_m2.py (config m2.version, --m2-version)")
+    ap.add_argument("--m2-version", default=None, help="M2 run to read instead of config m2.version")
     args = ap.parse_args()
     if args.m1_version:
         cfg["m1"]["version"] = args.m1_version
-    f_dir = (path(cfg, "processed_dir") / cfg["dataset"]["version"] / cfg["features"]["version"] / cfg["m1"]["version"])
+    if args.m2_version:
+        cfg["m2"]["version"] = args.m2_version
+    ds = path(cfg, "processed_dir") / cfg["dataset"]["version"]
+    if args.detector == "M2":
+        f_dir, mv, step = ds / "m2" / cfg["m2"]["version"], cfg["m2"]["version"], "23_train_m2.py"
+    else:
+        f_dir, mv, step = ds / cfg["features"]["version"] / cfg["m1"]["version"], cfg["m1"]["version"], "16_train_m1.py"
     f = f_dir / "null_scores.parquet"
     if not f.exists():
-        sys.exit(f"{f} missing: run scripts/16_train_m1.py on all folds first")
+        sys.exit(f"{f} missing: run scripts/{step} on all folds first")
     s = pd.read_parquet(f)
     s["time"] = pd.to_datetime(s["time"], utc=True)
     if s["fold"].nunique() < s["fold"].max() + 1:
@@ -69,7 +78,7 @@ def main():
           f"{len(peaks)} score peaks (NMS {args.nms_h:.0f} h)")
 
     tab = path(cfg, "tables_dir")
-    m1v = cfg["m1"]["version"]
+    m1v = mv
     points = []
     far_peaks = np.sort(peaks.loc[~peaks["near_real"].astype(bool), "score"].to_numpy())[::-1]
     for x in args.far:
@@ -88,7 +97,7 @@ def main():
         c = peaks[peaks["score"] > thr].rename(columns={"time": "onset"})
         c = c[["onset", "score", "fold", "near_real"]].assign(threshold=thr,
                                                                source=f_dir.relative_to(REPO_ROOT).as_posix())
-        out = tab / f"candidates_M1_{tag}.csv"
+        out = tab / f"candidates_{args.detector}_{tag}.csv"
         c.to_csv(out, index=False)
         print(f"{tag:28s} threshold {thr:.3f}: {len(c):3d} candidates ({int(c['near_real'].sum())} near known events) "
               f"[{what}] -> {out.name}")

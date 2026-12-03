@@ -245,6 +245,26 @@ m1:
       learning_rate 0.1: {learning_rate: 0.1}
       no class weight: {class_weight: null}
 
+m2:
+  # M2 = 1D CNN on 14-day crops of hourly channels (src/radem_fd/m2.py, scripts/23_train_m2.py, NOTES §7, §7.1).
+  # Output: <processed_dir>/<dataset.version>/m2/<m2.version>/ and <models_dir>/<m2.version>/
+  version: m2_v1
+  width: 32                    # channels of the hidden layers
+  dilations: [1, 2, 4, 8, 16, 32, 64]   # receptive field 1 + (kernel - 1) * sum = 255 h (> 7 days, NOTES §7)
+  kernel: 3
+  dropout: 0.1
+  clip: 1.0                    # GCR inputs log(rate / crop median) clipped to +-clip
+  epochs: 15                   # fixed (no early stopping on the held-out fold)
+  batch: 64
+  lr: 0.002                    # AdamW, cosine schedule
+  weight_decay: 0.0001
+  max_pos_weight: 100.0        # positives weighted n_neg / n_pos (balanced, as M1), at most this
+  edge_h: 24                   # hours at both ends of a crop left out of the loss (less context)
+  stride_h: 24                 # real series: 14-day crops every 24 h; each hour = average of the crops where it lies
+                               # 72 h ... 144 h from the crop ends (positions of the training onsets, m2.score_series);
+                               # every 7 d with triangular weights: peaks ~0.06-0.12 off the window scores (03/12)
+  seed: 42
+
 gold:
   # Gold set from the labelling quiz (src/radem_fd/gold_set.py, scripts/18_gold_set.py and 19, NOTES §6.3)
   versions: ["v1.3"]           # only v1.3 answers count (decision 01/12); answer files results/label_quiz/answers/label_quiz_<version>_answers.csv (script 07)
