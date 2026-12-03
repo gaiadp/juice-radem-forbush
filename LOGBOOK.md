@@ -16,6 +16,37 @@ Template (copy it):
 
 ---
 
+## 2026-12-03 (evening) — Claudia — superposed epoch analysis, NASA tolerances, gold sensitivity, false-alarm estimate
+**Done:**
+- Branch `claudia/superposed-epoch`: `evaluation.prediction_groups`, `epoch_curves`, `epoch_median`, `window_means`;
+  `scripts/25_superposed_epoch.py` (median `gcr` rate around the NASA predicted arrivals per type and for the Impact
+  predictions with / without a detected FD, chance band from random times, minority check of the dipping events with
+  the nearest candidate); figure `report/figures/superposed_epoch.png`; 2 tests.
+- NASA matching at 12 / 24 / 36 / 48 h (`evaluation.nasa.tolerances_h`), rerun for B1, B2, `m1_v4`, logistic, M2 and
+  `m1_v4_noSEP`.
+- Gold set with everyone as a sensitivity check (Paolo's CSV in `answers/manual/`, Claudia took the quiz);
+  `gold.exclude_annotators: [Gaia, paolo, Claudia Berra]`.
+- Counter-proposal on the false-alarm estimate of M1 / M2 (still open). PLAN and NOTES §6.3 / §6.4 / §7.4 updated.
+**Results:**
+- Superposed epoch ([+12, +48) h after the predicted arrival, median across groups): Impact (44) −0.48 % (p 0.01),
+  Minor Impact +0.21 %, Glancing Blow +0.44 % (chance); Impact with a detected FD (12) −5.7 %; Impact without (32)
+  +0.20 % (p 0.33), 7 / 32 dips below −1.5 % vs 6.2 by chance, 5 of them with a detected FD 25–63 h away → no hidden
+  population of small FDs after the Impact predictions without a detected FD.
+- NASA tolerance: ratio to chance 2.2–3.6 at every tolerance for B1 and `m1_v4`; 24 → 36 h adds 4 Impact groups for
+  `m1_v4` (FDs 25–30 h before the predicted arrival), 36 → 48 h mostly chance. ±24 h stays the main tolerance.
+- No SEP context (`m1_v4_noSEP`, 18 candidates): Impact groups 12/44 (= `m1_v4`), gold certain + probable 0.75
+  (`m1_v4` 0.67) → the SEP features are not needed.
+- Gold set with everyone: 31 events (2 / 10 / 19); recall certain + probable and precision unchanged for B1, B2,
+  `m1_v4` and the logistic baseline.
+- False alarms (proposal, open): M1 / M2 keep the null hours (the mirror test would favour them, mirror windows are
+  hard negatives in training); main comparison at the same number of candidates.
+**Problems / doubts:** RADEM alone cannot tell a wrong prediction from a CME that gave no FD (question for the tutors:
+J-MAG / solar wind at JUICE). The null-hour false-alarm estimate of M1 / M2 is probably optimistic.
+**Next:** call of 4 Dec; then recall vs depth of B0–M1 on the same synthetic windows, B0 in the real-data table,
+script 17 on `m1_v4`, final pipeline and catalogue, report outline.
+**AI usage:** Claude: wrote the superposed epoch analysis and its tests, interpreted the results, proposed an option
+for the false-alarm estimate, drafted the PLAN / NOTES / LOGBOOK updates.
+
 ## 2026-12-03 — Claudia — M2 (1D CNN), M2 diagnostics, logistic baseline of M1
 **Done:**
 - Branch `claudia/m2-cnn`: M2 (`src/radem_fd/m2.py`, `scripts/23_train_m2.py`, config `m2`, `m2_v1`): 10 input channels per
