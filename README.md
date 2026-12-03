@@ -137,6 +137,11 @@ python scripts/20_m1_catalogue.py          # M1 catalogue on the real series fro
 python scripts/21_summary_table.py         # one table per catalogue: gold set (as script 19), NASA (needs script 05
                                            #   for every catalogue), synthetic recall by depth (B0-B2: script 11;
                                            #   M1: held-out windows of script 16) -> results/tables/summary_comparison.csv
+python scripts/25_superposed_epoch.py      # superposed epoch analysis of the gcr rate around the NASA predicted
+                                           #   arrivals (per impact type; Impact with / without a detected FD), chance
+                                           #   band from shifted prediction lists, bootstrap (~1.5 min; --strict-sep)
+                                           #   -> results/tables/superposed_epoch_{summary,curves}.csv,
+                                           #   report/figures/superposed_epoch.{png,pdf}
 
 # older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl

@@ -890,6 +890,32 @@ NASA predictions ─────────────────────
   candidates confirm fewer predictions by construction (§8): compare the fractions with their null rates.
 - **Graded validation (better than yes/no):** for each prediction take the max detector score in the window → probability-like confidence, with a null distribution from random windows without predictions.
 - **Superposed epoch analysis (cheap and robust, good for the report):** **median** x_rel with SEPs masked (the mean is dominated by SEP peaks, §3), aligned on `t_pred`, separately for *Impact* and *Minor+Glancing*, with a null from random times. Shows the mean FD profile and the mean lag even if single events are buried in noise.
+  **Done 03/12** (`src/radem_fd/epoch.py`, `scripts/25_superposed_epoch.py`, config `evaluation.epoch`, `tests/test_epoch.py`;
+  figure `report/figures/superposed_epoch.{png,pdf}`). Events = groups of predictions (48 h, as script 05), reference
+  time = earliest prediction of the strongest type; x(τ) = rate(t + τ) / level − 1 from −3 d to +7 d, level = median of
+  the 72 h before t without SEP-flag hours (≥ 36 valid hours, otherwise the event is dropped: 5 of 44 Impact events,
+  all with a long SEP before the arrival, 4 of them with a B1 FD); gaps and `sep_gcr` hours left out after t
+  (`--strict-sep`: every SEP flag). W = mean of the median curve over +12…+48 h (wider than the arrival-time errors,
+  which smear the average profile but keep its area); 95 % interval by bootstrap over the events; chance level = the
+  same construction on the event list shifted by ±7–60 d (1000 draws, keeps the clustering) and on uniform times.
+  The chance band is not centred on 0 (median W +0.3 %, rising to ~+1 % at +7 d: after a random time the rate tends
+  to rise, recoveries of earlier decreases) → compare with the band, not with 0. Results (W, 95 % interval; chance
+  5–95 %; one-sided p, shifted lists):
+  - Impact (39 events): W −0.88 % [−1.64, −0.18], chance [−0.21, +0.76], p 0.001; median curve minimum ~−1.2 % at
+    +1.6 d, back inside the band at +3 d. Minor Impact (22): +0.52 %, p 0.75; Glancing Blow (37): +0.20 %, p 0.41 →
+    on average only the Impact predictions are followed by a GCR decrease (as the per-type NASA comparison).
+  - Impact split by a catalogue (onset within ±72 h): with a B1 `gcr` FD (12) −3.58 %, without (27) −0.04 %
+    [−0.71, +0.51], chance [−0.45, +0.89], p 0.20; with an M1 (`m1_v4_n18_as_B2_gcr`) FD (16) −2.75 %, without (23)
+    +0.03 % [−0.54, +0.61], p 0.22. The whole average decrease comes from the events with a detected FD; relative to
+    the chance median the events without one are at −0.3…−0.4 % (not significant), with a 95 % bound of about −1 %.
+    → mostly (B): most Impact predictions without a detected FD give no FD above ~1–2 % at JUICE; hidden FDs, if any,
+    are rare or shallow (their average contribution in the window is below ~1 %; e.g. below ~2 % if half of these
+    events had one). With a ±24 h split the events "without" dip slightly (−0.2 %, p 0.05–0.09): FDs detected 24–72 h
+    from the predicted time stay in that group (expected selection effect), hence the ±72 h split as reference.
+  - Same conclusions with every SEP-flag hour left out after t (Impact −0.68 %, p 0.001; without B1 −0.08 %, without M1
+    −0.04 %, p 0.16–0.18). Pointwise band: single excursions (Minor Impact +2 % at +5…+7 d, Glancing Blow −1.3 % at
+    +6…+7 d) are expected over 240 lags and not interpreted. Power computed beforehand: per-event scatter of W 2.0 %
+    (3,281 random times), i.e. 0.30 % for 44 events, 0.37 % for 30.
 - **Onset refinement (secondary goal):** around each candidate, fit the parametric profile (onset, depth, fall time, τ) to the **hourly counts** with a Poisson likelihood → onset ± uncertainty (profile likelihood or bootstrap). Lag = onset − t_pred.
   *Optional (later):* fit the local background (level + linear slope) together with the profile, instead of taking it from the rolling median of §5 step 8. Useful when the GCR level drifts (e.g. Jul → Nov 2024) or a previous FD is still recovering.
 - Detections without any prediction: CIR (27-day recurrence, no SEP) or CMEs not modelled by NASA → interesting for the report.

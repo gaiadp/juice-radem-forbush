@@ -16,6 +16,18 @@ Template (copy it):
 
 ---
 
+## 2026-12-03 — Paolo — superposed epoch analysis around the NASA predictions
+**Done:**
+- `src/radem_fd/epoch.py` (events per group of predictions, matrix x(τ) = rate / level − 1, median / mean curves, W over +12…+48 h, bootstrap, null from shifted prediction lists and uniform times, split by a catalogue), `scripts/25_superposed_epoch.py` (`--strict-sep`), config `evaluation.epoch`, `tests/test_epoch.py` (7 tests, full suite 147 passed). Figure `report/figures/superposed_epoch.{png,pdf}` (and `_strict_sep`), tables `results/tables/superposed_epoch_{summary,curves}.csv`. NOTES §6.4, PLAN, README.
+**Results:**
+- After the Impact predictions the gcr rate falls on average: W −0.88 % [−1.64, −0.18] at +12…+48 h (chance 5–95 % [−0.21, +0.76], p 0.001), minimum ~−1.2 % at +1.6 d. No decrease after Minor Impact (+0.52 %, p 0.75) or Glancing Blow (+0.20 %, p 0.41).
+- Impact with / without an onset within ±72 h: B1 `gcr` 12 / 27 events, W −3.58 % / −0.04 % (p of "without" 0.20); M1 16 / 23, −2.75 % / +0.03 % (p 0.22). The average decrease comes only from the events with a detected FD; the others are compatible with chance (95 % bound ~1 % below the chance median) → mostly (B): most Impact predictions without a detected FD give no FD above ~1–2 % at JUICE. Same with all SEP-flag hours left out.
+**Problems / doubts:**
+- 5 of the 44 Impact events have too few hours without SEP flags before the arrival (long SEPs) and are left out; 4 of them have a B1 FD.
+- The chance band is not centred on 0 (median +0.3 %, rising after t): the rate tends to rise after a random time (recoveries); the comparison is with the band.
+**Next:** B2 with the measured noise covariance (prewhitened matched filter), then the unified evaluation.
+**AI usage:** Claude: power estimate, tests, figure, docs.
+
 ## 2026-12-03 — Claudia — M2 (1D CNN), M2 diagnostics, logistic baseline of M1
 **Done:**
 - Branch `claudia/m2-cnn`: M2 (`src/radem_fd/m2.py`, `scripts/23_train_m2.py`, config `m2`, `m2_v1`): 10 input channels per

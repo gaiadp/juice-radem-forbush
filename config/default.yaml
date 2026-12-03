@@ -289,6 +289,22 @@ evaluation:
     null_shifts: 1000          # null 2: the whole prediction list shifted in time (keeps the groups) ...
     null_shift_d: [7, 60]      # ... by +-7 to 60 days, wrapped around inside the period
     seed: 0
+  # Superposed epoch analysis of the gcr rate around the predicted arrivals (scripts/25_superposed_epoch.py,
+  # src/radem_fd/epoch.py, NOTES §6.4). Events = groups of predictions (group_span_h above), reference time =
+  # earliest prediction of the strongest type; null = the event list shifted as null_shift_d above, or uniform times.
+  epoch:
+    pre_h: 72                  # window [t - pre_h, t + post_h); level = median of the pre_h hours before t
+    post_h: 168
+    min_level_h: 36            # valid hours (no gap, no SEP flag) needed for the level, else the event is dropped
+    window_h: [12, 48]         # W = mean of the curve in [t + 12 h, t + 48 h) (wider than the arrival-time errors)
+    min_frac: 0.5              # a lag enters the curve if at least half of the events have a value there
+    split_catalogues:          # Impact events "with" / "without" an onset of these catalogues within +-T
+      - results/tables/candidates_B1_gcr.csv
+      - results/tables/candidates_M1_m1_v4_n18_as_B2_gcr.csv
+    split_tol_h: [72, 48, 24]  # T; the first is the main one (wide: an FD with a large arrival-time error
+                               # must not end up among the events "without")
+    n_boot: 2000               # bootstrap resamples of the events (95 % interval of W)
+    n_uniform: 1000            # draws of uniform random times (second null)
 
 # Channel selection (scripts/03_channel_selection.py, NOTES §2.4).
 channel_selection:
