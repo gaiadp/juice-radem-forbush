@@ -158,10 +158,11 @@ def main():
         if not nasa:
             missing_nasa.append(f)
         row.update(nasa)
-        if name.startswith("M1") and "source" in c and "threshold" in c and len(c):
+        if name.startswith(("M1", "M2")) and "source" in c and "threshold" in c and len(c):
             data = m1_data(str(c["source"].iloc[0]))
             if data is not None:
                 row.update(m1_synthetic(*data, float(c["threshold"].iloc[0]), gc["seed"]))
+                row["synthetic_source"] = f"{name[:2]} held-out windows"
         elif rec11 is not None:
             row.update(synthetic_from_script11(rec11, name, args.synthetic_far))
         rows.append(row)

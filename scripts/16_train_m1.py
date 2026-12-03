@@ -94,6 +94,8 @@ def main():
     ap.add_argument("--folds", type=int, nargs="*", default=None, help="held-out folds (default: all)")
     ap.add_argument("--no-importance", action="store_true")
     ap.add_argument("--m1-version", default=None, help="output name instead of config m1.version (ablations)")
+    ap.add_argument("--model", default="gbm", choices=["gbm", "logreg"],
+                    help="logreg: linear baseline on the same features (default output <m1.version>_logreg)")
     ap.add_argument("--only-families", nargs="*", default=None,
                     help="train on these feature families only (e.g. b2), instead of config m1.only_families")
     args = ap.parse_args()
@@ -101,6 +103,9 @@ def main():
     mc = cfg["m1"]
     if args.m1_version:
         mc["version"] = args.m1_version
+    elif args.model != "gbm":
+        mc["version"] = f"{mc['version']}_{args.model}"
+    mc["model"] = args.model
     if args.only_families:
         mc["only_families"] = args.only_families
     f_dir = path(cfg, "processed_dir") / cfg["dataset"]["version"] / cfg["features"]["version"]
@@ -126,7 +131,7 @@ def main():
     metrics, imps, null_scores = [], [], []
     for k in folds:
         tr = a[(a["fold"] != k) & a["train"] & (a["label"] >= 0)]
-        model = mdl.build_gbm(cfg)
+        model = mdl.build_model(cfg, args.model)
         model.fit(tr[cols], (tr["label"] == 1).to_numpy())
         joblib.dump({"model": model, "columns": cols, "fold": k}, m_dir / f"fold-{k}.joblib")
 

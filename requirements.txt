@@ -10,7 +10,7 @@ pyarrow>=15            # Parquet files in data/interim/
 
 # ML
 scikit-learn>=1.4
-# torch>=2.2           # uncomment when we start the 1D-CNN (see NOTES.md §7)
+torch>=2.2             # M2, 1D CNN (src/radem_fd/m2.py, NOTES.md §7)
 
 # Optional / exploratory
 # ruptures             # change-point detection

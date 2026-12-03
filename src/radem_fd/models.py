@@ -2,7 +2,7 @@
 
 - M1: HistGradientBoosting on the window features of `features.py` (NOTES §7.2), group k-fold on the month
   folds of the dataset, out-of-fold scores at every hour (NOTES §7.1).
-- M2: 1D CNN (PyTorch), not started.
+- M2: 1D CNN (PyTorch): src/radem_fd/m2.py, scripts/23_train_m2.py.
 """
 from __future__ import annotations
 
@@ -31,6 +31,27 @@ def build_gbm(cfg: dict):
     from sklearn.ensemble import HistGradientBoostingClassifier
     return HistGradientBoostingClassifier(**cfg["m1"]["gbm"], early_stopping=False,
                                           random_state=cfg["m1"]["seed"])
+
+
+def build_logreg(cfg: dict):
+    """Linear baseline of M1 on the same features: NaN -> median of the training rows plus a missing-value indicator
+    per feature with NaN, standardisation, logistic regression with balanced classes (config `m1.logreg`)."""
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    lc = cfg["m1"].get("logreg") or {}
+    return make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler(),
+                         LogisticRegression(C=lc.get("C", 1.0), class_weight="balanced", max_iter=lc.get("max_iter", 2000)))
+
+
+def build_model(cfg: dict, kind: str = "gbm"):
+    """M1 model: "gbm" (HistGradientBoosting, the M1 of the report) or "logreg" (linear baseline)."""
+    if kind == "logreg":
+        return build_logreg(cfg)
+    if kind != "gbm":
+        raise ValueError(f"unknown model {kind!r}")
+    return build_gbm(cfg)
 
 
 def average_precision(y: np.ndarray, s: np.ndarray) -> float:
@@ -66,5 +87,3 @@ def importance_groups(cols: list[str]) -> dict[str, list[str]]:
     g.update({f"family:{f}": cs for f, cs in families(cols).items() if cs})
     return g
 
-
-# TODO (M2): class CNN1D(torch.nn.Module) ...

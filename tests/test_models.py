@@ -50,3 +50,16 @@ def test_m1_columns_only_families_for_the_ablation():
     assert cols == ["b2_depth", "b2_score_max"]
     cfg["m1"]["only_families"] = None
     assert mdl.m1_columns(["gcr_drop24", "b2_depth", "b2_score_max"], cfg) == ["gcr_drop24", "b2_depth", "b2_score_max"]
+
+
+def test_logreg_baseline_handles_nan_and_learns_a_linear_signal():
+    rng = np.random.default_rng(1)
+    n = 3000
+    y = rng.random(n) < 0.2
+    X = pd.DataFrame({"signal": y * 1.0 + rng.normal(0, 0.5, n), "noise": rng.normal(0, 1, n)})
+    X.loc[rng.random(n) < 0.1, "signal"] = np.nan
+    cfg = copy.deepcopy(load_config())
+    model = mdl.build_model(cfg, "logreg").fit(X, y)
+    p = model.predict_proba(X)[:, 1]
+    assert np.isfinite(p).all()
+    assert mdl.average_precision(y, p) > 0.5
