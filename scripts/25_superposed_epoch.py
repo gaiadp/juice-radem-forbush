@@ -9,6 +9,10 @@ bootstrap 95 % band (events resampled), per type and for the Impact groups with 
 the --catalogues within +-`--tol-h`). Chance: the same median for `--n-random` sets of random in-scope times of the
 same size. Window statistic: per event the mean relative rate in [+12, +48) h, then the median across events;
 p = share of the random sets with a median as low or lower (one-sided: a decrease).
+Minority check (the median can hide a few small FDs): number of events with a window mean below -`--dip-pct` %,
+against the share of random times that do the same (p_dip = share of the random sets with as many or more). The
+dipping events without a detected FD are listed with the nearest candidate: one beyond +-`--tol-h` is an FD seen
+late or early (a timing error), none is a possible FD below the detection threshold.
 The arrival times are uncertain by 15-20 h (tutors' reference): the average smears the decrease (Cane 2000), so the
 mean dip is shallower and wider than a single FD: read it as "a decrease or not", not as an FD depth.
 
@@ -55,6 +59,7 @@ def main():
     ap.add_argument("--before-h", type=int, default=72)
     ap.add_argument("--after-h", type=int, default=168)
     ap.add_argument("--window", type=float, nargs=2, default=[12, 48], help="hours after t for the statistic")
+    ap.add_argument("--dip-pct", type=float, default=1.5, help="window mean below -dip-pct %% = a dipping event")
     ap.add_argument("--n-random", type=int, default=500)
     ap.add_argument("--n-boot", type=int, default=500)
     ap.add_argument("--seed", type=int, default=0)
@@ -83,9 +88,12 @@ def main():
         else:
             print(f"missing {f}: left out of the split with / without a detected FD")
     g["with_fd"] = False
+    g["nearest_lag_h"] = np.nan
     for on in det:
-        n, _, _ = candidates_near(on.sort_values(), g["time"], args.tol_h)
+        n, _, lag = candidates_near(on.sort_values(), g["time"], args.tol_h)
         g["with_fd"] |= n > 0
+        closer = ~(np.abs(g["nearest_lag_h"]) <= np.abs(lag))
+        g.loc[closer, "nearest_lag_h"] = lag[closer.to_numpy()]
 
     sets = {ty: g["impact_type"].eq(ty) & g["usable"] for ty in TYPES}
     sets["Impact, with a detected FD"] = sets["Impact"] & g["with_fd"]
@@ -97,6 +105,10 @@ def main():
     rc = epoch_curves(rate, rand_t, args.before_h, args.after_h)
     rc = rc[np.isfinite(rc).any(axis=1)]
     rw = window_means(rc, hours, *args.window)
+    rw = rw[np.isfinite(rw)]
+    thr = -args.dip_pct / 100
+    chance_dip = float(np.mean(rw < thr))
+    g["window_mean"] = window_means(curves, hours, *args.window)
 
     rows, plot = [], {}
     for name, m in sets.items():
@@ -108,6 +120,9 @@ def main():
         stat = float(np.nanmedian(w)) if np.isfinite(w).any() else np.nan
         draws = np.array([np.nanmedian(rw[rng.integers(0, len(rw), k)]) for _ in range(args.n_random)]) if k else np.array([np.nan])
         bmed = [np.nanmedian(w[rng.integers(0, k, k)]) for _ in range(args.n_boot)] if k else [np.nan]
+        wf = w[np.isfinite(w)]
+        n_dip = int(np.sum(wf < thr))
+        dip_draws = np.array([np.sum(rw[rng.integers(0, len(rw), len(wf))] < thr) for _ in range(args.n_random)])
         cmeds = np.array([epoch_median(rc[rng.integers(0, len(rc), k)]) for _ in range(min(args.n_random, 200))]) if k >= 3 else None
         plot[name] = (med, lo, hi, cmeds)
         rows.append({"events": name, "n_groups": k, "window_h": f"{args.window[0]:g}-{args.window[1]:g}",
@@ -115,7 +130,9 @@ def main():
                      "ci95_lo_pct": 100 * float(np.nanpercentile(bmed, 2.5)), "ci95_hi_pct": 100 * float(np.nanpercentile(bmed, 97.5)),
                      "chance_median_pct": 100 * float(np.nanmedian(draws)),
                      "chance_p05_pct": 100 * float(np.nanpercentile(draws, 5)), "chance_p95_pct": 100 * float(np.nanpercentile(draws, 95)),
-                     "p_decrease": float((1 + np.sum(draws <= stat)) / (1 + len(draws))) if np.isfinite(stat) else np.nan})
+                     "p_decrease": float((1 + np.sum(draws <= stat)) / (1 + len(draws))) if np.isfinite(stat) else np.nan,
+                     "n_dip": n_dip, "n_valid": len(wf), "chance_n_dip": chance_dip * len(wf),
+                     "p_dip": float((1 + np.sum(dip_draws >= n_dip)) / (1 + len(dip_draws))) if len(wf) else np.nan})
     out = pd.DataFrame(rows)
     out.to_csv(tab / "superposed_epoch.csv", index=False, float_format="%.3f")
     print(f"{len(g)} groups of predictions in scope ({int(g['usable'].sum())} with a pre-level), "
@@ -123,6 +140,14 @@ def main():
           f"within +-{args.tol_h:g} h ({', '.join(Path(f).stem.replace('candidates_', '') for f in args.catalogues)})")
     pd.set_option("display.width", 200)
     print(out.to_string(index=False, float_format=lambda v: f"{v:.2f}"))
+    print(f"\ndip = window mean below -{args.dip_pct:g} % ({100 * chance_dip:.1f} % of the random times)")
+    d = g[sets["Impact, without a detected FD"] & (g["window_mean"] < thr)].sort_values("time")
+    if len(d):
+        d = d.assign(window_mean_pct=100 * d["window_mean"],
+                     candidate=np.where(np.abs(d["nearest_lag_h"]) <= 72, "within +-72 h (timing)", "none (below threshold?)"))
+        print("Impact without a detected FD, dipping events (nearest candidate lag = onset - predicted time):")
+        print(d[["time", "n_predictions", "window_mean_pct", "nearest_lag_h", "candidate"]]
+              .to_string(index=False, float_format=lambda v: f"{v:.1f}"))
 
     import matplotlib
     matplotlib.use("Agg")
