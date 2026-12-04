@@ -146,10 +146,18 @@ python scripts/25_superposed_epoch.py      # superposed epoch analysis of the gc
                                            #   -> results/tables/superposed_epoch_{summary,curves}.csv,
                                            #   report/figures/superposed_epoch.{png,pdf}
 python scripts/27_nasa_lag_distribution.py  # good matches + lag histograms per detector (needs script 05 on each
-                                           #   catalogue; --names B1_gcr B2_gcr M1_<tag>): one lag per group of predictions,
-                                           #   all / Impact / Minor+Glancing, misses of the Impact groups, chance from shifted
-                                           #   prediction lists -> results/figures/nasa_lags/,
+                                           #   catalogue; --names B1_gcr B2_gcr M1_<tag>; gold set added as reference):
+                                           #   one lag per group of predictions, all / Impact / Minor+Glancing, misses of
+                                           #   the Impact groups, median lag per catalogue with bootstrap interval, chance
+                                           #   from shifted prediction lists -> results/figures/nasa_lags/,
                                            #   results/tables/nasa_good_matches_Impact_tol24h.csv, nasa_lags_tol24h_stats.csv
+python scripts/28_fd_details.py            # relevant FDs in detail for the tutors (events of config
+                                           #   evaluation.fd_details: gold-set onsets with a NASA forecast): SEP channels,
+                                           #   gcr vs baseline, onsets of annotators / B1 / B2 / M1, NASA forecasts, depth,
+                                           #   main phase, recovery -> results/figures/fd_details/, results/tables/fd_details.csv
+python scripts/29_tutor_package.py         # folder for the tutors (after 21, 27, 28): selected figures, two summary
+                                           #   tables (detectors_summary.csv, nasa_impact_matches.csv), README with
+                                           #   captions -> results/for_tutors/ (not versioned)
 
 # older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl

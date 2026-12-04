@@ -23,27 +23,72 @@ Template (copy it):
 **Next:** lag histogram + table of good matches (email to the tutors Mon–Tue); plots of 2–3 FDs; Solar Mach by hand on a few dates; ask the tutors about the error-rate data.
 **AI usage:** Claude: drafted the PLAN/LOGBOOK update and summarised the Project 1 feedback into a checklist.
 
+## 2026-12-04 — Gaia — package for the tutors, clean-up of the tables
+**Done:** `scripts/29_tutor_package.py` → `results/for_tutors/` (not versioned, in `.gitignore`): 10 figures (median
+NASA lags, M1 lag histograms all / Impact / Minor + Glancing, gold-set Impact lags, M1 Impact misses, 4 FD details),
+`detectors_summary.csv` (B1, B2, M1 + gold set as NASA reference: candidates, gold recall / precision / onset error,
+Impact groups matched vs chance, median NASA lag with interval, synthetic recall), `nasa_impact_matches.csv` (Impact
+groups matched by a detector or the gold set, onsets and lags), README with the captions. Script 27: gold columns of
+the good-matches table renamed `Gold_*` and no longer counted in `n_detectors`. Tables of the superseded models
+(`m1_v1`, `m1_v2`: 55 files) moved to `results/tables/_to_delete/`; script 21 rerun (summary table without them).
+FD captions rewritten for the tutors (`results/figures/fd_details/captions.md`, copied in the package README): why the
+four events were chosen (marked by all three annotators + NASA Impact within a day; four different situations) and a
+less technical description of each.
+Package reorganised in subfolders: `figures/summary/`, `figures/B1|B2|M1/` (same four figures per detector: lags
+all / Impact / Minor + Glancing, Impact misses), `figures/fd_details/` (18 figures); old flat copies moved to
+`results/figures/_to_delete/for_tutors_flat/`.
+**Next:** write the email (all 4 FDs). Figure notes of script 27 now say "groups"; README of the package explains
+329 predictions → 117 groups → 113 usable (44 Impact) vs the per-prediction counts (Impact 77 = 79 − 2 undeterminable).
+**AI usage:** Claude: wrote script 29, fixed script 27, moved the obsolete tables, updated README / PLAN / LOGBOOK.
+
+## 2026-12-04 — Gaia — relevant FDs in detail for the tutors (PLAN phase 3)
+**Done:** `evaluation.fd_profile` (depth below the pre-event level, main phase, half recovery, SEP peaks),
+`plotting.plot_fd_detail` (SEP channels; gcr vs baseline with 6 h and 24 h means; onsets of annotators, B1, B2, M1;
+NASA forecasts of the matched group), `scripts/28_fd_details.py`, config `evaluation.fd_details`. Candidates = gold
+events certain / probable with a NASA Impact forecast within ±24 h; figures `results/figures/fd_details/`, table
+`results/tables/fd_details.csv`. README, NOTES §6.4, PLAN.
+**Results:** chosen 05/01/2025 (SEP ×1600 before, −8.0 %, sharp main phase 24 h, half recovery 17 h, NASA +8 h),
+23/10/2025 (SEP ×580 before, −13.9 %, main phase 28 h, partial recovery then plateau, NASA +10 h), 27/04/2026 (no SEP,
+−9.1 %, main phase 27 h, slow recovery, 8 forecasts, NASA +3 h) and 25/02/2025 (deepest, −17.4 %, onset in the
+SEP peak, recovery hidden by the SEP of 28/02, NASA +16 h).
+- Check against Cane 2000 and Hajdas et al. 2025: captions written in `results/figures/fd_details/captions.md`;
+  fixes: ch1 label ~6–9 → ~4–10 MeV (PSD bin 1 with the cruise matrix, Tables 3 and 11; also in `plot_psa_event`),
+  GCR panel now x_rel vs the 14-day baseline with the pre-event level drawn (was shifted with a wrong label),
+  `recovery_masked_frac` added (25/02: 59 % of the recovery masked by the SEP of 28/02 → half recovery not usable).
+**Problems / doubts:** 05/01: the event sits on the recovery of the December decrease (rate rises above the baseline
+afterwards), own recovery not separable; 23/10: possible residual SEP in gcr on 25/10; no solar-wind data at JUICE to
+confirm shock / ejecta readings (written as "consistent with" in the captions).
+**Next:** the email (the 4 FD figures + captions, lag figures of script 27).
+**AI usage:** Claude: wrote `fd_profile`, `plot_fd_detail` and script 28, chose the events with Gaia's criteria
+(SEP before, large depth, NASA match), drafted the descriptions.
+
 ## 2026-12-04 — Gaia — good matches and lag histograms vs NASA (PLAN phase 3)
 **Done:**
-- `evaluation.group_lags` (one lag per group of predictions, reuses `candidates_near`; matched = script 05 group
-  status `confirmed`, checked equal on the three catalogues), `plotting.plot_lag_histogram` / `plot_miss_histogram`,
-  `scripts/27_nasa_lag_distribution.py` (reads only the catalogues and the output of script 05; chance from the shifted
-  prediction lists, as script 05), test in `tests/test_evaluation.py`. README, NOTES §6.4, PLAN.
-- Run on B1 `gcr` (23 candidates, −3 %), B2 `gcr` (18), M1 `m1_v2_far1` (33; `m1_v4` catalogues not in my local copy).
-  All figures in `results/figures/nasa_lags/`: per detector `lags_<name>_{all,Impact,MinorImpact_GlancingBlow}.png`
-  (same y scale) and `misses_<name>_Impact.png`; tables `nasa_good_matches_Impact_tol24h.csv`, `nasa_lags_tol24h_stats.csv`.
-  Earlier per-prediction versions moved to `results/{figures,tables}/_to_delete/`.
-**Results:** (±24 h, groups)
-- Impact matched (chance): B1 14 / 43 (4.9), B2 9 / 44 (4.2), M1 16 / 44 (7.2); MAE 9.4 / 8.7 / 7.8 h; M1 median −1.3 h,
-  8 / 16 within ±6 h; no significant bias. 22 / 44 Impact groups matched by at least one detector.
-- Minor Impact + Glancing Blow: at chance level for all three.
-- Impact misses with an FD within ±48 h: B1 3 / 29, B2 5 / 35, M1 7 / 28 (chance 2–4): a few FDs just outside ±24 h.
-**Problems / doubts:** the group lag is taken to the closest prediction of the group, so the chance curve is peaked at
-0 too → read the histograms against the dashed line. Small numbers. NASA lists contain many identical forecasts
-(same arrival for several CMEs): the per-prediction counts of script 05 are inflated by them, the group counts are not.
-**Next:** rerun with `m1_v4` and B1 −3.5 % (`--names B1_gcr B2_gcr M1_m1_v4_far1`), then the email to the tutors.
-**AI usage:** Claude: wrote `group_lags`, the plotting functions, script 27 and the test, ran them, interpreted the
-results, updated README / NOTES / PLAN / LOGBOOK.
+- Full rerun of the pipeline on main (02 → 12 → 10 → 15 → 16 → 20 → 05 → 07 → 18 → 19 → 11 → 21 → 25 → 27): B1 `gcr` at
+  −3.5 % (17 candidates), B2 `gcr` (18), `m1_v4` catalogues.
+- `evaluation.group_lags` (one lag per group of predictions, reuses `candidates_near`; group statuses checked equal to
+  script 05), `evaluation.median_ci` (bootstrap) and `sign_test_p`, `plotting.plot_lag_histogram` / `plot_miss_histogram`
+  / `plot_median_lags`, `scripts/27_nasa_lag_distribution.py` (reads only the catalogues and the output of script 05;
+  chance from the shifted prediction lists, as script 05; gold set added as reference catalogue), tests in
+  `tests/test_evaluation.py`. Script 21: median lag of the matched Impact groups with its interval
+  (`nasa_impact_lag_median_h`, `_lo`, `_hi`, `nasa_impact_groups_matched`). README, NOTES §6.4, PLAN.
+- All figures in `results/figures/nasa_lags/`: per catalogue `lags_<name>_{all,Impact,MinorImpact_GlancingBlow}.png`
+  (same y scale), `misses_<name>_Impact.png`, and `median_lag_Impact.png`; tables `nasa_good_matches_Impact_tol24h.csv`,
+  `nasa_lags_tol24h_stats.csv`. Older versions of the figures in `results/{figures,tables}/_to_delete/`.
+**Results:** (±24 h, groups; lag = FD onset − predicted arrival)
+- Impact matched (chance), median lag [95 %]: B1 13 / 43 (3.6) +2.0 h [−4, +12]; B2 9 / 44 (4.2) +4.0 h [−15, +13];
+  M1 `m1_v4_far1` 14 / 44 (6.2) +1.9 h [−8, +8]; gold set 13 / 43 (5.8) +3.2 h [−11, +10]; MAE 8–10 h (chance 12 h).
+- **NASA early or late?** No detectable systematic error: medians +2…+4 h, all intervals contain 0, sign tests p ≥ 0.18,
+  same with the gold onsets (no detector onset bias). Median preferred to the mean (few lags, chance matches spread
+  over the window).
+- Minor Impact + Glancing Blow at chance level for every catalogue; Impact misses with an FD within ±48 h: 2–6 per
+  detector (chance 1.6–3.2).
+**Problems / doubts:** ±24 h truncates the lags (FDs 24–36 h before the predicted arrival stay out, see the tolerance
+sensitivity); only 9–14 matched Impact groups per detector. NASA lists contain many identical forecasts (same arrival
+for several CMEs): the per-prediction counts of script 05 are inflated by them, the group counts are not.
+**Next:** email to the tutors with `median_lag_Impact.png`, `lags_<detector>_Impact.png` and the good-matches table.
+**AI usage:** Claude: wrote `group_lags`, `median_ci`, `sign_test_p`, the plotting functions, script 27, the script-21
+columns and the tests, ran them, interpreted the results, updated README / NOTES / PLAN / LOGBOOK.
 
 ## 2026-12-03 (evening) — Claudia — NASA tolerances, gold sensitivity, M1 without SEP, false-alarm estimate
 **Done:**

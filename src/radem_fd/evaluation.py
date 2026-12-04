@@ -211,6 +211,85 @@ def group_lags(times, types, groups, onsets, tol_h: float) -> pd.DataFrame:
     return first[["group", "impact_type", "matched", "ref_time", "ref_type", "fd_onset", "lag_h"]].reset_index(drop=True)
 
 
+def median_ci(x, n_boot: int = 5000, seed: int = 0, level: float = 0.95) -> tuple:
+    """Median of x and its bootstrap percentile interval.
+
+    Args:
+        x: values (NaN ignored).
+        n_boot: bootstrap resamples.
+        seed: random seed.
+        level: coverage of the interval.
+    Returns:
+        (median, low, high); NaNs if x is empty.
+    """
+    x = np.asarray(x, dtype=float)
+    x = x[~np.isnan(x)]
+    if not len(x):
+        return np.nan, np.nan, np.nan
+    rng = np.random.default_rng(seed)
+    b = np.median(rng.choice(x, (n_boot, len(x))), axis=1)
+    a = (1 - level) / 2
+    return float(np.median(x)), float(np.quantile(b, a)), float(np.quantile(b, 1 - a))
+
+
+def sign_test_p(x) -> float:
+    """Two-sided exact sign test of "median = 0" (zeros dropped): binomial(n, 1/2) on the number of x > 0."""
+    from math import comb
+    x = np.asarray(x, dtype=float)
+    x = x[~np.isnan(x) & (x != 0)]
+    n, k = len(x), int((x > 0).sum())
+    if n == 0:
+        return np.nan
+    pk = np.array([comb(n, i) for i in range(n + 1)], dtype=float) / 2.0**n
+    return float(min(1.0, pk[pk <= pk[k] * (1 + 1e-9)].sum()))
+
+
+def fd_profile(h: pd.DataFrame, onset, channel: str = "gcr", smooth_h: int = 24, after_d: float = 8,
+               pre_h: int = 72, mask: str = "sep_gcr") -> dict:
+    """Shape of an FD from the hourly table, for the detailed event figures and table.
+
+    Args:
+        h: hourly PSA table (columns <channel>_xrel, ch1_rate, hi2_rate, sep_flag, `mask`).
+        onset: FD onset.
+        channel: GCR channel.
+        smooth_h: centred running mean (hours) of x_rel, `mask` hours left out (at least 75 % valid).
+        after_d: search window for the minimum (days after the onset).
+        pre_h: hours before the onset for the pre-event level and the SEP peaks.
+        mask: hourly flag of the hours where the GCR channel is SEP-contaminated.
+    Returns:
+        pre_level (median x_rel of the pre_h hours before the onset, mask hours left out), depth (minimum of the
+        smoothed x_rel minus pre_level, < 0), t_min, main_phase_h (t_min - onset), recovery_half_h (hours from
+        t_min until half of the depth is recovered; NaN if not within the window), recovery_masked_frac (share
+        of `mask` hours between t_min and that time: close to 1 = the recovery is not observed), ch1_peak / hi2_peak (maximum
+        rate in [onset - pre_h, onset + 24 h] over the median of the quiet hours of the table: SEP strength),
+        sep_flag_h_before (hours with sep_flag in the pre_h hours before the onset).
+    """
+    t0 = pd.Timestamp(onset)
+    x = h[f"{channel}_xrel"].where(~h[mask].astype(bool)) if mask in h else h[f"{channel}_xrel"]
+    sm = x.rolling(smooth_h, center=True, min_periods=int(0.75 * smooth_h)).mean()
+    pre = x.loc[t0 - pd.Timedelta(hours=pre_h):t0 - pd.Timedelta("1h")]
+    level = float(pre.median()) if pre.notna().any() else 0.0
+    w = sm.loc[t0:t0 + pd.Timedelta(days=after_d)] - level
+    out = {"pre_level": level, "depth": np.nan, "t_min": pd.NaT, "main_phase_h": np.nan, "recovery_half_h": np.nan}
+    if w.notna().any():
+        tm = w.idxmin()
+        d = float(w.min())
+        after = w.loc[tm:]
+        rec = after[after >= d / 2]
+        t_rec = rec.index[0] if len(rec) else None
+        span = h[mask].loc[tm:t_rec].astype(bool) if (mask in h and t_rec is not None) else pd.Series(dtype=bool)
+        out.update({"depth": d, "t_min": tm, "main_phase_h": (tm - t0) / pd.Timedelta("1h"),
+                    "recovery_half_h": (t_rec - tm) / pd.Timedelta("1h") if t_rec is not None else np.nan,
+                    "recovery_masked_frac": float(span.mean()) if len(span) else np.nan})
+    quiet = h["in_scope"].astype(bool) & ~h["sep_flag"].astype(bool) if "in_scope" in h else ~h["sep_flag"].astype(bool)
+    win = h.loc[t0 - pd.Timedelta(hours=pre_h):t0 + pd.Timedelta("24h")]
+    for c in ("ch1", "hi2"):
+        if f"{c}_rate" in h:
+            out[f"{c}_peak"] = float(win[f"{c}_rate"].max() / h.loc[quiet, f"{c}_rate"].median())
+    out["sep_flag_h_before"] = int(h["sep_flag"].loc[t0 - pd.Timedelta(hours=pre_h):t0].astype(bool).sum())
+    return out
+
+
 def shift_circular(times, offset_h: float, start, end) -> pd.DatetimeIndex:
     """Times shifted by offset_h, wrapped around inside [start, end) (null model that keeps the
     groups and the mix of impact types of the prediction list)."""

@@ -305,6 +305,16 @@ evaluation:
                                # must not end up among the events "without")
     n_boot: 2000               # bootstrap resamples of the events (95 % interval of W)
     n_uniform: 1000            # draws of uniform random times (second null)
+  # FDs shown in detail to the tutors (scripts/28_fd_details.py, PLAN phase 3, NOTES §6.4): gold-set onsets
+  # (annotator consensus) of certain / probable events with a NASA forecast within +-24 h
+  fd_details:
+    events: ["2025-01-05 23:00", "2025-10-23 15:00", "2026-04-27 05:00", "2025-02-25 23:00"]
+    before_d: 4                # plot window [onset - before_d, onset + after_d]
+    after_d: 8
+    catalogues:                # detector onsets marked in the figures (label: file)
+      B1: results/tables/candidates_B1_gcr.csv
+      B2: results/tables/candidates_B2_gcr.csv
+      M1: results/tables/candidates_M1_m1_v4_far1.csv
 
 # Channel selection (scripts/03_channel_selection.py, NOTES §2.4).
 channel_selection:

@@ -9,7 +9,8 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from radem_fd.evaluation import (candidates_near, confirmed_fraction, group_lags,  # noqa: E402
-                                 group_predictions, group_table, nasa_comparison, shift_circular,
+                                 group_predictions, group_table, median_ci, nasa_comparison,
+                                 shift_circular, sign_test_p,
                                  window_bad_fraction)
 from radem_fd.io import load_nasa_predictions  # noqa: E402
 
@@ -113,3 +114,12 @@ def test_group_lags_one_lag_per_group_strongest_type_and_nearest_miss():
     assert bool(g.loc[0, "matched"]) and g.loc[0, "lag_h"] == 5 and g.loc[0, "ref_type"] == "Impact"
     # group 1: no onset within 24 h -> nearest onset at any distance (+96 h)
     assert not bool(g.loc[1, "matched"]) and g.loc[1, "lag_h"] == 96
+
+
+def test_median_ci_is_robust_and_sign_test_exact():
+    med, lo, hi = median_ci([1, 2, 3, 4, 100], seed=0)
+    assert med == 3 and lo <= med <= hi
+    assert np.isnan(median_ci([])[0])
+    assert sign_test_p([1] * 10) == 2 / 2**10            # all positive: two-sided 2 * 0.5^10
+    assert sign_test_p([1, 2, 3, -1]) == 0.625            # 3 of 4 positive
+    assert np.isnan(sign_test_p([0, 0]))

@@ -6,6 +6,8 @@ One row per catalogue (results/tables/candidates_*.csv, the low-threshold B2 one
   (strict, lenient), onset lag and MAE vs the gold onsets (same code as scripts/19_gold_comparison.py);
 - NASA predictions (scripts/05_nasa_comparison.py, tolerance `--nasa-tol` h): Impact predictions confirmed, the
   same fraction for the shifted prediction list (chance), p-value; share of the candidates near a prediction;
+  median lag (onset - predicted arrival, hours) of the matched Impact groups, one lag per group as in
+  scripts/27_nasa_lag_distribution.py, with its 95 % bootstrap interval (> 0: FD after the predicted arrival);
 - synthetic V5 injections, recall corrected for chance by depth bin:
   B0 / B1 / B2 from scripts/11_threshold_calibration.py (results/tables/threshold_calibration_recall.csv) at the
   false-alarm rate `--synthetic-far` (it may differ from the threshold of the catalogue: see `synthetic_threshold`);
@@ -31,6 +33,7 @@ import pandas as pd  # noqa: E402
 from radem_fd import gold_set as gs  # noqa: E402
 from radem_fd.calibration import corrected_recall  # noqa: E402
 from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
+from radem_fd.evaluation import group_lags, median_ci  # noqa: E402
 
 BINS = [(0.02, 0.03), (0.03, 0.05), (0.05, 0.08), (0.05, 1.0)]
 H = pd.Timedelta("1h")
@@ -38,6 +41,20 @@ H = pd.Timedelta("1h")
 
 def bin_name(lo, hi):
     return f"syn_recall_{lo * 100:g}-{hi * 100:g}%" if hi < 1 else f"syn_recall_>{lo * 100:g}%"
+
+
+def nasa_lag_columns(tab: Path, name: str, tol: int, onsets) -> dict:
+    """Median lag of the Impact groups matched within ±tol h (scripts/27_nasa_lag_distribution.py)."""
+    f, fg = tab / f"nasa_vs_{name}_tol{tol}h.csv", tab / f"nasa_vs_{name}_groups_tol{tol}h.csv"
+    if not (f.exists() and fg.exists()):
+        return {}
+    pp = pd.read_csv(f, parse_dates=["predicted_impact_time"])
+    gl = group_lags(pp["predicted_impact_time"], pp["impact_type"], pp["group"],
+                    pd.to_datetime(onsets, utc=True), tol)
+    x = gl.loc[gl["matched"] & (gl["impact_type"] == "Impact"), "lag_h"]
+    med, lo, hi = median_ci(x)
+    return {"nasa_impact_groups_matched": len(x), "nasa_impact_lag_median_h": med,
+            "nasa_impact_lag_median_lo": lo, "nasa_impact_lag_median_hi": hi}
 
 
 def nasa_columns(tab: Path, name: str, tol: int) -> dict:
@@ -158,6 +175,7 @@ def main():
         if not nasa:
             missing_nasa.append(f)
         row.update(nasa)
+        row.update(nasa_lag_columns(tab, name, args.nasa_tol, c["onset"]))
         if name.startswith(("M1", "M2")) and "source" in c and "threshold" in c and len(c):
             data = m1_data(str(c["source"].iloc[0]))
             if data is not None:
@@ -173,7 +191,7 @@ def main():
     pd.set_option("display.max_columns", 40)
     show = ["detector", "n_candidates", "per_month", "gold_recall_certain", "gold_recall_probable+", "gold_recall_all",
             "gold_precision_strict", "gold_onset_mae_h", "nasa_impact_confirmed", "nasa_impact_frac",
-            "nasa_impact_chance", "nasa_candidates_near_pred"] + [bin_name(*b) for b in BINS] + ["synthetic_source"]
+            "nasa_impact_chance", "nasa_candidates_near_pred", "nasa_impact_lag_median_h"] + [bin_name(*b) for b in BINS] + ["synthetic_source"]
     print(out[[c for c in show if c in out]].to_string(index=False, float_format=lambda v: f"{v:.2f}"))
     if gold is not None:
         print(f"\ngold: {gold['level'].value_counts().to_dict()} events, match within +-{gc['match_tol_h']} h")

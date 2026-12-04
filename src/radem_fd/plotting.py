@@ -7,8 +7,10 @@ plot_b2_event: same layout for a B2 candidate (phase-2 fit, phase-1 score), used
 scripts/04_plot_candidates.py --detector B2.
 plot_m1_event: same layout for an M1 candidate (cross-fitted M1 score, B1 / B2 onsets nearby), used by
 scripts/04_plot_candidates.py --detector M1.
-plot_lag_histogram, plot_miss_histogram: FD onset - NASA predicted arrival of the matched / missed groups of
-predictions, used by scripts/27_nasa_lag_distribution.py.
+plot_lag_histogram, plot_miss_histogram, plot_median_lags: FD onset - NASA predicted arrival of the matched /
+missed groups of predictions and the median per catalogue, used by scripts/27_nasa_lag_distribution.py.
+plot_fd_detail: one FD in detail for the tutors (SEP channels, gcr relative to its baseline, onsets of the
+annotators and of the detectors, NASA forecasts), used by scripts/28_fd_details.py.
 """
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -104,7 +106,7 @@ def _panel_sep_context(x, h: pd.DataFrame, w: pd.DataFrame):
     from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
     quiet = (h["in_scope"].astype(bool) & ~h["sep_flag"].astype(bool)) if "sep_flag" in h else \
         pd.Series(True, index=h.index)
-    for c, col, lab in [("ch1", _VIOLET, "ch1 (protons ~6–9 MeV)"), ("hi2", _RED, "hi2 (heavy ions)")]:
+    for c, col, lab in [("ch1", _VIOLET, "ch1 (protons ~4–10 MeV)"), ("hi2", _RED, "hi2 (heavy ions)")]:
         if f"{c}_rate" in w:
             ref = h[f"{c}_rate"][quiet].median()
             r = (w[f"{c}_rate"] / ref).rolling(3, center=True, min_periods=1).mean()
@@ -493,4 +495,153 @@ def plot_miss_histogram(lags, edges, tol_h: float, chance=None, title: str = "",
     ax.set_xlim(edges[0] - 1, edges[-1] + 1)
     ax.set_ylabel("number of groups of predictions", color=_INK)
     _finish_lag(ax, title, note, ymax)
+    return fig
+
+
+def plot_median_lags(labels, median, lo, hi, onset_bias=None, title: str = ""):
+    """Median lag per catalogue with its interval (one row each), to read a systematic NASA timing error.
+
+    Args:
+        labels: row labels, top to bottom.
+        median, lo, hi: median lag and interval bounds (hours), same order.
+        onset_bias: median onset lag of each catalogue vs the gold set (hours, NaN = none), written at the
+            right of each row: a detector whose onsets are late shifts its NASA lags by the same amount.
+        title: figure title.
+    Returns:
+        The matplotlib figure.
+    """
+    n = len(labels)
+    fig, ax = _lag_axes((7.6, 0.75 * n + 1.6))
+    y = np.arange(n)[::-1]
+    med, lo, hi = (np.asarray(v, dtype=float) for v in (median, lo, hi))
+    ax.hlines(y, lo, hi, color=TYPE_COLORS["Impact"], lw=2.5, zorder=2)
+    ax.plot(med, y, "o", ms=9, color=TYPE_COLORS["Impact"], mec="white", mew=1.5, zorder=3,
+            label="median, 95 % bootstrap interval")
+    ax.set_yticks(y, labels)
+    ax.tick_params(axis="y", length=0)
+    ax.grid(axis="y", visible=False)
+    ax.grid(axis="x", color=_GRID, lw=0.8)
+    ax.set_ylim(-0.7, n - 0.3)
+    lim = np.nanmax(np.abs(np.r_[lo, hi])) * 1.15
+    ax.set_xlim(-lim, lim)
+    ax.set_xlabel("FD onset − NASA predicted arrival [h]\n"
+                  "← FD before the predicted arrival (NASA late)        FD after it (NASA early) →", color=_INK)
+    if onset_bias is not None:
+        for yy, b in zip(y, onset_bias):
+            txt = "reference" if not np.isfinite(b) else f"onset vs gold {b:+.0f} h"
+            ax.text(1.01, yy, txt, transform=ax.get_yaxis_transform(), va="center", ha="left",
+                    color=_MUTED, fontsize=8.5)
+    ax.set_title(title, loc="left", fontsize=11, color=_INK)
+    ax.legend(frameon=False, loc="upper left", fontsize=9, bbox_to_anchor=(0, 1.02))
+    return fig
+
+
+# ------------------------------------------------------------------------------------------------
+# One FD in detail (scripts/28_fd_details.py)
+# ------------------------------------------------------------------------------------------------
+DETECTOR_STYLE = {"B1": ("#eb6834", (0, (1, 1.5))), "B2": ("#6250d6", (0, (5, 2))), "M1": ("#008300", (0, (3, 1, 1, 1)))}
+
+
+def plot_fd_detail(h: pd.DataFrame, onset: pd.Timestamp, profile: dict, forecasts: pd.DataFrame,
+                   detector_onsets: dict, channel: str = "gcr", before_d: float = 4, after_d: float = 8,
+                   title: str = ""):
+    """One FD in detail: (1) SEP channels ch1 and hi2 relative to their typical level, log scale; (2) the GCR
+    channel relative to its baseline (hourly, 6 h mean, 24 h running mean without SEP-contaminated hours), with
+    the pre-event level (dotted) and the minimum. Vertical lines: onset of the annotators (gold set, solid), onsets of the detectors (coloured,
+    dashed), NASA forecasts (black dashed for the group matched within ±24 h, grey for the others).
+
+    Args:
+        h: whole hourly PSA table.
+        onset: gold-set onset.
+        profile: output of `evaluation.fd_profile` (pre_level, depth below it, t_min).
+        forecasts: NASA predictions in the window: predicted_impact_time, impact_type, matched (bool).
+        detector_onsets: {"B1": onset or None, ...} (styles from DETECTOR_STYLE).
+        channel: GCR channel.
+        before_d, after_d: plot window around the onset (days).
+        title: figure title.
+    Returns:
+        The matplotlib figure.
+    """
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    t0 = pd.Timestamp(onset)
+    _, a, b, w = _event_window(h, t0, before_d, after_d)
+    fig, ax = plt.subplots(2, 1, figsize=(10, 6.4), sharex=True,
+                           gridspec_kw={"height_ratios": [1, 1.6], "hspace": 0.07})
+    fig.patch.set_facecolor(_SURFACE)
+    for x in ax:
+        x.set_facecolor(_SURFACE)
+        x.grid(axis="y", color=_GRID, lw=0.6)
+        x.tick_params(colors=_MUTED, labelsize=9)
+        for sp in ("top", "right"):
+            x.spines[sp].set_visible(False)
+        for sp in ("left", "bottom"):
+            x.spines[sp].set_color(_MUTED)
+    for s0, s1 in _spans(w["sep_flag"]):
+        ax[0].axvspan(s0, s1, color=_SHADE_CONTEXT, lw=0, zorder=0)
+    _panel_sep_context(ax[0], h, w)
+    ax[0].set_ylabel("SEP channels\nrate / typical level", color=_INK, fontsize=9)
+
+    # (2) GCR channel relative to its 14-day baseline (x_rel), in %; dotted = pre-event level
+    lev = 100 * profile.get("pre_level", 0.0)
+    xr = 100 * w[f"{channel}_xrel"]
+    bad = w["sep_gcr"].astype(bool) if "sep_gcr" in w else pd.Series(False, index=w.index)
+    for s0, s1 in _spans(bad):
+        ax[1].axvspan(s0, s1, color=_SHADE_GCR, lw=0, zorder=0)
+    for s0, s1 in _spans(w[f"{channel}_rate"].isna()):
+        ax[1].axvspan(s0, s1, facecolor="none", edgecolor=_SHADE_GAP, hatch="xx", lw=0, zorder=0)
+    ax[1].plot(xr.index, xr, color=_BLUE_LIGHT, lw=0.7, zorder=2)
+    x6 = xr.where(~bad).resample("6h").mean()
+    ax[1].step(x6.index, x6, where="post", color=_BLUE, lw=1.6, zorder=3)
+    sm = xr.where(~bad).rolling(24, center=True, min_periods=18).mean()
+    ax[1].plot(sm.index, sm, color=_INK, lw=1.4, zorder=4)
+    ax[1].axhline(0, color=_MUTED, lw=0.8, zorder=1)
+    ax[1].plot([t0 - pd.Timedelta("72h"), t0], [lev, lev], color=_INK, lw=1.2, ls=":", zorder=4)
+    core = x6.loc[a:b].dropna()
+    dmin = lev + 100 * profile.get("depth", -0.05)
+    lo = min(float(core.min()) if len(core) else -5, dmin) - 3
+    hi = max(float(core.max()) if len(core) else 5, 5) + 4
+    ax[1].set_ylim(lo, hi)
+    ax[1].set_ylabel(f"{channel} relative to 14-day baseline [%]", color=_INK, fontsize=9)
+    if pd.notna(profile.get("t_min")):
+        ax[1].plot([profile["t_min"]], [dmin], "o", ms=7, color=_INK, mec=_SURFACE, zorder=6)
+        ax[1].annotate(f"{100 * profile['depth']:+.1f} % below the pre-event level",
+                       (profile["t_min"], dmin), xytext=(7, -4), textcoords="offset points", fontsize=9,
+                       color=_INK, va="top")
+
+    # onsets and forecasts
+    for x in ax:
+        x.axvline(t0, color=_INK, lw=2, zorder=5)
+        for d, t in detector_onsets.items():
+            if t is not None and a <= pd.Timestamp(t) <= b:
+                c, ls = DETECTOR_STYLE.get(d, (_MUTED, "--"))
+                x.axvline(pd.Timestamp(t), color=c, lw=1.6, ls=ls, zorder=5)
+    ymax0 = ax[0].get_ylim()[1]
+    f = forecasts[(forecasts["predicted_impact_time"] >= a) & (forecasts["predicted_impact_time"] <= b)]
+    for (t, m), g in f.groupby(["predicted_impact_time", "matched"]):
+        for x in ax:
+            x.axvline(t, color=_INK if m else "#b5b3ad", lw=1 if m else 0.8, ls=(0, (4, 3)), zorder=4)
+        if m:
+            types = "+".join(sorted({_TYPE_SHORT.get(v, v) for v in g["impact_type"]}))
+            ax[0].annotate(f"NASA {types}", (t, ymax0), xytext=(2, -4), textcoords="offset points",
+                           fontsize=8, color=_INK, rotation=90, va="top")
+    ax[1].set_xlim(a, b)
+    ax[1].xaxis.set_major_locator(mdates.DayLocator(interval=1))
+    ax[1].xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    ax[1].set_xlabel("UTC", color=_MUTED, fontsize=8.5)
+    handles = ax[0].get_legend_handles_labels()[0] + [
+        Line2D([], [], color=_BLUE, lw=1.6, label="gcr, 6 h mean"),
+        Line2D([], [], color=_INK, lw=1.4, label="gcr, 24 h running mean"),
+        Line2D([], [], color=_INK, lw=1.2, ls=":", label="pre-event level (median of 72 h)"),
+        Line2D([], [], color=_INK, lw=2, label="onset (annotators, gold set)")]
+    handles += [Line2D([], [], color=DETECTOR_STYLE[d][0], ls=DETECTOR_STYLE[d][1], lw=1.6, label=f"{d} onset")
+                for d, t in detector_onsets.items() if t is not None and d in DETECTOR_STYLE]
+    handles += [Line2D([], [], color=_INK, lw=1, ls=(0, (4, 3)), label="NASA forecasts of the matched group"),
+                Line2D([], [], color="#b5b3ad", lw=0.8, ls=(0, (4, 3)), label="other NASA forecasts"),
+                Patch(color=_SHADE_CONTEXT, label="SEP flag (ch1 or ch2)"),
+                Patch(color=_SHADE_GCR, label="gcr contaminated by SEP")]
+    fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, fontsize=8.5,
+               bbox_to_anchor=(0.5, -0.01))
+    fig.suptitle(title, x=0.08, ha="left", fontsize=11.5, color=_INK)
+    fig.subplots_adjust(left=0.09, right=0.98, top=0.93, bottom=0.2)
     return fig

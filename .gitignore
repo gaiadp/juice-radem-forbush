@@ -12,6 +12,7 @@ models/**
 !models/.gitkeep
 results/**/*.parquet
 results/**/*.csv
+results/for_tutors/
 !results/tables/final_*.csv
 # Figures ARE committed only if they go in the report (put them in report/figures/)
 results/figures/*

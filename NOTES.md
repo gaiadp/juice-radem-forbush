@@ -379,7 +379,7 @@ only a nuisance.
 **How they look in the data.** The SEP spectrum is steep: the low-energy channels rise enormously, the
 high-energy ones less, but still a lot. In the two strongest events of 2025 (PSA hourly table):
 
-| | ch1 (~6–9 MeV), peak | hi2, peak | main SEP day, daily mean x_rel | FD days, daily mean x_rel |
+| | ch1 (protons ~4–10 MeV: PSD bin 1, cruise coincidence matrix, Hajdas et al. 2025 Tables 3 and 11), peak | hi2, peak | main SEP day, daily mean x_rel | FD days, daily mean x_rel |
 |---|---|---|---|---|
 | January (SEP 04–05/01, FD 06–07/01) | ×1525 | ×31 | ch8 +58%, e2–e8 +17…+44%, DD +74…+132% (mean of the 20 sensors +97%), hi2 +248% (+2099% on 05/01) | ch8 −8…−9%, e2–e8 −5…−10%, cu5 −8…−9%; DD mean −3…−7% |
 | October (SEP 22–23/10, FD 24–28/10) | ×561 | ×12 | ch8 +49%, e2–e8 +23…+50%, DD +78…+126% (mean +96%), hi2 +410% | ch8 −8…−12%, e2–e8 −6…−15%, cu5 −8…−15%; DD mean −2…−11% |
@@ -909,23 +909,55 @@ NASA predictions ─────────────────────
 - **Good matches and lag histograms (04/12, `scripts/27_nasa_lag_distribution.py`, PLAN phase 3):** one lag per
   **group** of predictions (48 h groups of script 05; bursts of forecasts of one event, often several CMEs with the very
   same predicted arrival, count once): lag = nearest FD onset − the prediction of the group closest to it
-  (`evaluation.group_lags`, matched = the group status `confirmed` of script 05, checked equal); group type = strongest
+  (`evaluation.group_lags`; matched = group status `confirmed` of script 05, checked equal); group type = strongest
   type; undeterminable groups left out. Chance level = same rules on the prediction list shifted by ±7–60 d. Because the
   lag is taken to the closest prediction of a group, the chance curve is peaked at 0 too (groups span up to 48 h):
-  compare with the dashed line, not with a flat level. Figures in `results/figures/nasa_lags/` (per detector:
-  all / Impact / Minor Impact + Glancing Blow, same y scale; misses of the Impact groups = nearest FD onset at any
-  distance); tables `results/tables/nasa_good_matches_Impact_tol24h.csv` (Impact groups × detectors: NASA arrival,
-  onset, lag, or nearest onset if missed) and `nasa_lags_tol24h_stats.csv`. Local catalogues: B1 `gcr` (23
-  candidates, −3 %), B2 `gcr` T 9.5 (18), M1 `m1_v2_far1` (33; `m1_v4` not available locally). ±24 h:
-  - Impact groups matched (chance): B1 14 / 43 (4.9), B2 9 / 44 (4.2), M1 16 / 44 (7.2); MAE B1 9.4 h, B2 8.7 h,
-    M1 7.8 h (chance-only lags ~9–10 h at group level); M1 median −1.3 h, 8 / 16 within ±6 h; no detector shows a
-    significant bias. 22 of the 44 Impact groups are matched by at least one detector.
-  - Minor Impact + Glancing Blow groups: B1 6 / 69 (7.5 by chance), B2 8 / 69 (5.9), M1 9 / 69 (10.8) → at chance level.
-  - Impact misses: nearest FD onset within ±48 h for B1 3 / 29 (2.2 by chance), B2 5 / 35 (2.5), M1 7 / 28 (3.7) →
-    a few FDs just outside the tolerance (24–48 h, as in the tolerance sensitivity above), most misses have no FD
-    within days.
-  - The spread mixes the NASA arrival error and the detector onset error (M1 6–7 h on the gold set). To rerun with
-    `m1_v4` and the calibrated B1 (−3.5 %).
+  compare with the dashed line, not with a flat level. Catalogues: B1 `gcr` (−3.5 %, 17 candidates), B2 `gcr` (T 9.5,
+  18), M1 `m1_v4_far1` (26) and, as reference, the **gold set** (26 events, all levels): its onsets are marked by the
+  annotators, so they carry no detector onset bias (onset vs gold, median: B1 +13 h, B2 −8.5 h, M1 −3.5 h, script 21).
+  Figures in `results/figures/nasa_lags/` (per catalogue: all / Impact / Minor Impact + Glancing Blow with the same y
+  scale; misses of the Impact groups; `median_lag_Impact.png` = median per catalogue with its 95 % interval); tables
+  `results/tables/nasa_good_matches_Impact_tol24h.csv` (Impact groups × detectors: NASA arrival, onset, lag, or nearest
+  onset if missed), `nasa_lags_tol24h_stats.csv`; median lag also in `summary_comparison.csv` (script 21). ±24 h:
+  - Impact groups matched (chance) — median lag [95 % bootstrap] — FD after the prediction — MAE: B1 13 / 43 (3.6),
+    +2.0 h [−4, +12], 8 / 13, 8.3 h; B2 9 / 44 (4.2), +4.0 h [−15, +13], 7 / 9, 8.7 h; M1 14 / 44 (6.2), +1.9 h
+    [−8, +8], 8 / 14, 9.5 h; gold 13 / 43 (5.8), +3.2 h [−11, +10], 8 / 13, 10.3 h (MAE of chance-only lags 12 h).
+    19 of the 44 Impact groups are matched by at least one detector.
+  - **Does NASA predict too early or too late?** No detectable systematic error: all medians are +2…+4 h (FD slightly
+    after the predicted arrival), every interval contains 0, sign tests p 0.18–0.79; with the gold onsets (no detector
+    bias) +3 h [−11, +10]. A bias, if any, is below ~10 h, smaller than the scatter of the single forecasts (MAE
+    8–10 h). The median is the statistic to quote (robust to the chance matches spread over the window and to single
+    ±20 h lags, with 9–14 lags per detector); mean and median agree within 2–4 h here. Caveat: the ±24 h window
+    truncates the lags, and the tolerance sensitivity (FDs 24–36 h *before* the predicted arrival, above) hints at a
+    few late forecasts outside it.
+  - Minor Impact + Glancing Blow groups: at chance level (B1 5 / 69 vs 5.7, B2 8 / 69 vs 5.9, M1 7 / 69 vs 8.4,
+    gold 13 / 71 vs 8.7).
+  - Impact misses with an FD within ±48 h: B1 2 / 30 (1.6 by chance), B2 5 / 35 (2.5), M1 6 / 30 (3.2): a few FDs just
+    outside the tolerance, most misses have no FD within days.
+- **Relevant FDs in detail (04/12, `scripts/28_fd_details.py`, config `evaluation.fd_details`, PLAN phase 3):**
+  gold-set events (annotator onsets) with a NASA Impact forecast within ±24 h; shape from `evaluation.fd_profile`
+  (depth below the median x_rel of the 72 h before the onset, 24 h running mean without `sep_gcr` hours; main phase =
+  onset → minimum; half recovery = minimum → half of the depth recovered, with the share of SEP-masked hours in
+  between); figures `results/figures/fd_details/` with captions in `captions.md` (physics only from Cane 2000 and
+  Hajdas et al. 2025, checked 04/12), table `results/tables/fd_details.csv`. Four events (the first three certain for 3 / 3 annotators, the fourth probable):
+  - **05/01/2025** — SEP before (ch1 ×1600), onset in the SEP decay, −8.0 % in 24 h (Cane 2000: maximum depression
+    within about a day); SEP + decrease → CME-driven shock, not a corotating stream (Cane 2000, §3.1). Back at the
+    pre-event level in ~2 d (faster than the 3–10 d of isolated FDs), then the rate keeps rising: superposed on the
+    recovery of the late-December decrease (Cane 2000, Fig. 7), own recovery not separable. NASA Impact +8 h; B1 +5 h,
+    B2 −3.5 h, M1 −4 h.
+  - **23/10/2025** — SEP before (ch1 ×580); the decrease starts with an abrupt drop of the SEP channels (Cane 2000,
+    Fig. 5: low-energy particle drop on entry into the ejecta; not confirmable without solar-wind data); −13.9 % in
+    28 h, incomplete recovery (plateau at −9…−10 % until the gap of 28/10; the rise of 25/10 coincides with a small ch1
+    bump, possible residual SEP). Not a clear two-step profile. NASA Impact +10 h; B1 +2 h, M1 −14 h, B2 none.
+  - **27/04/2026** — no SEP (ch1 ×2); −9.1 % in 27 h, half recovery 75 h (e-folding ~4.5 d, within 3–10 d); FDs
+    without accelerated particles ↔ less energetic CMEs, or observer geometry (Cane 2000, §3.1, §2.2). 8 forecasts,
+    NASA Impact +3 h; B1 +14 h, B2 +2.5 h, M1 −2 h.
+  - **25/02/2025** — the deepest (−17.4 %, main phase 42 h; spacecraft see larger FDs than neutron
+    monitors, ~×2, Cane 2000 §3.2), onset at the SEP peak (ch1 ×1400; gold onset spread 63 h, probable), recovery
+    hidden by the SEP of 28/02 (59 % of the hours to half recovery masked: half recovery not usable). NASA Impact +16 h.
+  - Figure fixes after the check on the articles: ch1 = protons ~4–10 MeV (PSD bin 1 with the cruise matrix, Hajdas et
+    al. 2025, Tables 3 and 11; the label said ~6–9 MeV, also in `plot_psa_event`); the GCR panel is x_rel vs the 14-day
+    baseline with the pre-event level drawn (it was shifted to the pre-event level with a "baseline" label).
 - **Graded validation (better than yes/no):** for each prediction take the max detector score in the window → probability-like confidence, with a null distribution from random windows without predictions.
 - **Superposed epoch analysis (cheap and robust, good for the report):** **median** x_rel with SEPs masked (the mean is dominated by SEP peaks, §3), aligned on `t_pred`, separately for *Impact* and *Minor+Glancing*, with a null from random times. Shows the mean FD profile and the mean lag even if single events are buried in noise.
   **Done 03/12** (`src/radem_fd/epoch.py`, `scripts/25_superposed_epoch.py`, config `evaluation.epoch`, `tests/test_epoch.py`;
