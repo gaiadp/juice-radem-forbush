@@ -16,6 +16,13 @@ Template (copy it):
 
 ---
 
+## 2026-12-04 — Claudia — plan update after the call with the tutors
+**Done:** noted the feedback of the call and the tutor's email (NMDB, Solar Mach); updated PLAN (next call Fri 11 Dec 17:00 after the freeze, lag histogram, detailed FDs, Solar Mach check, error-rate idea, repository review); read the Project 1 feedback and extracted a checklist for the final review.
+**Results:** Project 1 corrections: compressed sentences, incomplete preprocessing description (only 1 of 4 selection rules), missing search ranges and train/val scores, `_plain` duplicated in 3 files, long functions, uneven docstrings. Goal: bring everything to the call of Fri 11 Dec; tutors contacted by email during the week.
+**Problems / doubts:** is an EDAC-like counter in the PSA data? Does the Solar Mach check give usable alignments? Will the data of other spacecraft arrive before 17 Dec?
+**Next:** lag histogram + table of good matches (email to the tutors Mon–Tue); plots of 2–3 FDs; Solar Mach by hand on a few dates; ask the tutors about the error-rate data.
+**AI usage:** Claude: drafted the PLAN/LOGBOOK update and summarised the Project 1 feedback into a checklist.
+
 ## 2026-12-03 (evening) — Claudia — NASA tolerances, gold sensitivity, M1 without SEP, false-alarm estimate
 **Done:**
 - Superposed epoch analysis written in parallel with Paolo's (branch `claudia/superposed-epoch`, not merged: same
