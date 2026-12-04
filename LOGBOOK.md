@@ -23,6 +23,28 @@ Template (copy it):
 **Next:** lag histogram + table of good matches (email to the tutors Mon–Tue); plots of 2–3 FDs; Solar Mach by hand on a few dates; ask the tutors about the error-rate data.
 **AI usage:** Claude: drafted the PLAN/LOGBOOK update and summarised the Project 1 feedback into a checklist.
 
+## 2026-12-04 — Gaia — good matches and lag histograms vs NASA (PLAN phase 3)
+**Done:**
+- `evaluation.group_lags` (one lag per group of predictions, reuses `candidates_near`; matched = script 05 group
+  status `confirmed`, checked equal on the three catalogues), `plotting.plot_lag_histogram` / `plot_miss_histogram`,
+  `scripts/27_nasa_lag_distribution.py` (reads only the catalogues and the output of script 05; chance from the shifted
+  prediction lists, as script 05), test in `tests/test_evaluation.py`. README, NOTES §6.4, PLAN.
+- Run on B1 `gcr` (23 candidates, −3 %), B2 `gcr` (18), M1 `m1_v2_far1` (33; `m1_v4` catalogues not in my local copy).
+  All figures in `results/figures/nasa_lags/`: per detector `lags_<name>_{all,Impact,MinorImpact_GlancingBlow}.png`
+  (same y scale) and `misses_<name>_Impact.png`; tables `nasa_good_matches_Impact_tol24h.csv`, `nasa_lags_tol24h_stats.csv`.
+  Earlier per-prediction versions moved to `results/{figures,tables}/_to_delete/`.
+**Results:** (±24 h, groups)
+- Impact matched (chance): B1 14 / 43 (4.9), B2 9 / 44 (4.2), M1 16 / 44 (7.2); MAE 9.4 / 8.7 / 7.8 h; M1 median −1.3 h,
+  8 / 16 within ±6 h; no significant bias. 22 / 44 Impact groups matched by at least one detector.
+- Minor Impact + Glancing Blow: at chance level for all three.
+- Impact misses with an FD within ±48 h: B1 3 / 29, B2 5 / 35, M1 7 / 28 (chance 2–4): a few FDs just outside ±24 h.
+**Problems / doubts:** the group lag is taken to the closest prediction of the group, so the chance curve is peaked at
+0 too → read the histograms against the dashed line. Small numbers. NASA lists contain many identical forecasts
+(same arrival for several CMEs): the per-prediction counts of script 05 are inflated by them, the group counts are not.
+**Next:** rerun with `m1_v4` and B1 −3.5 % (`--names B1_gcr B2_gcr M1_m1_v4_far1`), then the email to the tutors.
+**AI usage:** Claude: wrote `group_lags`, the plotting functions, script 27 and the test, ran them, interpreted the
+results, updated README / NOTES / PLAN / LOGBOOK.
+
 ## 2026-12-03 (evening) — Claudia — NASA tolerances, gold sensitivity, M1 without SEP, false-alarm estimate
 **Done:**
 - Superposed epoch analysis written in parallel with Paolo's (branch `claudia/superposed-epoch`, not merged: same

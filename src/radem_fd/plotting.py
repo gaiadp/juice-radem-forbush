@@ -7,6 +7,8 @@ plot_b2_event: same layout for a B2 candidate (phase-2 fit, phase-1 score), used
 scripts/04_plot_candidates.py --detector B2.
 plot_m1_event: same layout for an M1 candidate (cross-fitted M1 score, B1 / B2 onsets nearby), used by
 scripts/04_plot_candidates.py --detector M1.
+plot_lag_histogram, plot_miss_histogram: FD onset - NASA predicted arrival of the matched / missed groups of
+predictions, used by scripts/27_nasa_lag_distribution.py.
 """
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -391,4 +393,104 @@ def plot_m1_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befor
     _mark_predictions(ax, predictions, a, b)
     _finish(fig, ax, a, b, first, "sep_gcr (left out of the M1 features)",
             title or f"{channel} around {t0:%d/%m/%Y %H:%M} UTC")
+    return fig
+
+
+# ------------------------------------------------------------------------------------------------
+# Lags between FD onsets and NASA predicted arrivals (scripts/27_nasa_lag_distribution.py)
+# ------------------------------------------------------------------------------------------------
+TYPE_COLORS = {"Impact": "#2a6fdb", "Minor Impact": "#e3872d", "Glancing Blow": "#9aa5b1"}
+_CHANCE = "#c0392b"
+
+
+def _lag_axes(figsize):
+    fig, ax = plt.subplots(figsize=figsize, layout="constrained")
+    fig.patch.set_facecolor(_SURFACE)
+    ax.set_facecolor(_SURFACE)
+    ax.grid(axis="y", color=_GRID, lw=0.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(colors=_MUTED, labelsize=9.5)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_color(_MUTED)
+    ax.axvline(0, color=_MUTED, lw=1, ls=":", zorder=1)
+    ax.set_xlabel("FD onset − NASA predicted arrival [h]", color=_INK)
+    return fig, ax
+
+
+def _chance_step(ax, edges, chance, label):
+    c = np.asarray(chance, dtype=float)
+    ax.step(edges, np.r_[c, c[-1]], where="post", color=_CHANCE, lw=2, ls="--", zorder=3, label=label)
+
+
+def _finish_lag(ax, title, note, ymax):
+    ax.set_title(title, loc="left", fontsize=11, color=_INK)
+    ax.legend(frameon=False, loc="upper left", fontsize=9)
+    if note:
+        ax.text(0.98, 0.97, note, transform=ax.transAxes, ha="right", va="top", color=_INK, fontsize=9)
+    if ymax:
+        ax.set_ylim(0, ymax)
+    ax.yaxis.get_major_locator().set_params(integer=True)
+
+
+def plot_lag_histogram(lags: dict, edges, chance=None, title: str = "", note: str = "", ymax=None,
+                       ylabel: str = "number of groups of predictions"):
+    """Histogram of the lags of the matched groups, stacked by impact type.
+
+    Args:
+        lags: {impact type: array of lags in hours}, stacked in this order (colors from TYPE_COLORS).
+        edges: bin edges (hours).
+        chance: expected count per bin under the null model (dashed line), or None.
+        title, note: title (top left) and short text (top right, e.g. median / MAE).
+        ymax: upper y limit (same value in figures meant to be compared), or None.
+        ylabel: y axis label.
+    Returns:
+        The matplotlib figure.
+    """
+    fig, ax = _lag_axes((6.4, 4.2))
+    edges = np.asarray(edges, dtype=float)
+    bottom = np.zeros(len(edges) - 1)
+    for ty, x in lags.items():
+        h = np.histogram(np.asarray(x, dtype=float), edges)[0]
+        ax.bar(edges[:-1], h, width=np.diff(edges), bottom=bottom, align="edge", zorder=2, edgecolor="white",
+               lw=1.5, color=TYPE_COLORS.get(ty, _MUTED), label=f"{ty} ({int(h.sum())})")
+        bottom += h
+    if chance is not None:
+        _chance_step(ax, edges, chance, f"expected by chance ({np.sum(chance):.0f})")
+    ax.set_xticks(edges)
+    ax.set_xlim(edges[0] - 1, edges[-1] + 1)
+    ax.set_ylabel(ylabel, color=_INK)
+    _finish_lag(ax, title, note, ymax)
+    return fig
+
+
+def plot_miss_histogram(lags, edges, tol_h: float, chance=None, title: str = "", note: str = "", ymax=None,
+                        color: str = TYPE_COLORS["Impact"]):
+    """Nearest FD onset of the groups without a match within ±tol_h (how far the detector was).
+
+    Args:
+        lags: nearest-onset lags of the missed groups (hours); values beyond the edges go in the outer bins.
+        edges: bin edges (hours), symmetric, e.g. -168…168 by 12.
+        tol_h: match tolerance, shaded (no miss can fall inside it).
+        chance: expected count per bin for the same number of misses under the null model, or None.
+        title, note, ymax: as in `plot_lag_histogram`.
+        color: bar color.
+    Returns:
+        The matplotlib figure.
+    """
+    fig, ax = _lag_axes((8, 4.2))
+    edges = np.asarray(edges, dtype=float)
+    x = np.clip(np.asarray(lags, dtype=float), edges[0] + 1e-6, edges[-1] - 1e-6)
+    ax.axvspan(-tol_h, tol_h, color=_GRID, alpha=0.6, lw=0, zorder=0, label=f"match window ±{tol_h:.0f} h")
+    ax.bar(edges[:-1], np.histogram(x, edges)[0], width=np.diff(edges), align="edge", zorder=2,
+           edgecolor="white", lw=1.5, color=color, label=f"missed groups ({len(x)}): nearest FD onset")
+    if chance is not None:
+        _chance_step(ax, edges, chance, "expected by chance (same number of misses)")
+    ticks = np.arange(edges[0], edges[-1] + 1, 24)
+    ax.set_xticks(ticks, [f"≤{t:.0f}" if t == edges[0] else f"≥{t:.0f}" if t == edges[-1] else f"{t:.0f}"
+                          for t in ticks])
+    ax.set_xlim(edges[0] - 1, edges[-1] + 1)
+    ax.set_ylabel("number of groups of predictions", color=_INK)
+    _finish_lag(ax, title, note, ymax)
     return fig

@@ -8,8 +8,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from radem_fd.evaluation import (candidates_near, confirmed_fraction, group_predictions,  # noqa: E402
-                                 group_table, nasa_comparison, shift_circular,
+from radem_fd.evaluation import (candidates_near, confirmed_fraction, group_lags,  # noqa: E402
+                                 group_predictions, group_table, nasa_comparison, shift_circular,
                                  window_bad_fraction)
 from radem_fd.io import load_nasa_predictions  # noqa: E402
 
@@ -98,3 +98,18 @@ def test_depth_matched_sample_follows_the_real_distribution():
     assert abs(np.mean(v < -0.10) - 0.5) < 0.15              # about half in each half of the real range
     few = depth_matched_sample(real, np.array([-0.10, -0.12]), n_per_real=5, n_bins=2, rng=1)
     assert len(few) > 0 and set(few) <= {0, 1}             # drawn with replacement when the pool is small
+
+
+def test_group_lags_one_lag_per_group_strongest_type_and_nearest_miss():
+    T = lambda x: pd.Timestamp(x, tz="UTC")  # noqa: E731
+    times = [T("2025-01-01 00:00"), T("2025-01-01 00:00"), T("2025-01-02 00:00"), T("2025-02-01 00:00")]
+    types = ["Glancing Blow", "Glancing Blow", "Impact", "Impact"]
+    groups = [0, 0, 0, 1]
+    onsets = [T("2025-01-02 05:00"), T("2025-02-05 00:00")]
+    g = group_lags(times, types, groups, onsets, tol_h=24)
+    assert list(g["group"]) == [0, 1]
+    assert list(g["impact_type"]) == ["Impact", "Impact"]
+    # group 0: matched, duplicates count once, lag to the closest prediction (the Impact one, +5 h)
+    assert bool(g.loc[0, "matched"]) and g.loc[0, "lag_h"] == 5 and g.loc[0, "ref_type"] == "Impact"
+    # group 1: no onset within 24 h -> nearest onset at any distance (+96 h)
+    assert not bool(g.loc[1, "matched"]) and g.loc[1, "lag_h"] == 96

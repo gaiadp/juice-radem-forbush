@@ -906,6 +906,26 @@ NASA predictions ─────────────────────
   1.8–2.3, p 0.03–0.14). 24 → 36 h gains more than chance (FDs 25–30 h before the predicted arrival, see the
   superposed epoch result below), 36 → 48 h mostly chance. Report: ±24 h in the text, ±36 h in one sentence, the
   full table in the appendix.
+- **Good matches and lag histograms (04/12, `scripts/27_nasa_lag_distribution.py`, PLAN phase 3):** one lag per
+  **group** of predictions (48 h groups of script 05; bursts of forecasts of one event, often several CMEs with the very
+  same predicted arrival, count once): lag = nearest FD onset − the prediction of the group closest to it
+  (`evaluation.group_lags`, matched = the group status `confirmed` of script 05, checked equal); group type = strongest
+  type; undeterminable groups left out. Chance level = same rules on the prediction list shifted by ±7–60 d. Because the
+  lag is taken to the closest prediction of a group, the chance curve is peaked at 0 too (groups span up to 48 h):
+  compare with the dashed line, not with a flat level. Figures in `results/figures/nasa_lags/` (per detector:
+  all / Impact / Minor Impact + Glancing Blow, same y scale; misses of the Impact groups = nearest FD onset at any
+  distance); tables `results/tables/nasa_good_matches_Impact_tol24h.csv` (Impact groups × detectors: NASA arrival,
+  onset, lag, or nearest onset if missed) and `nasa_lags_tol24h_stats.csv`. Local catalogues: B1 `gcr` (23
+  candidates, −3 %), B2 `gcr` T 9.5 (18), M1 `m1_v2_far1` (33; `m1_v4` not available locally). ±24 h:
+  - Impact groups matched (chance): B1 14 / 43 (4.9), B2 9 / 44 (4.2), M1 16 / 44 (7.2); MAE B1 9.4 h, B2 8.7 h,
+    M1 7.8 h (chance-only lags ~9–10 h at group level); M1 median −1.3 h, 8 / 16 within ±6 h; no detector shows a
+    significant bias. 22 of the 44 Impact groups are matched by at least one detector.
+  - Minor Impact + Glancing Blow groups: B1 6 / 69 (7.5 by chance), B2 8 / 69 (5.9), M1 9 / 69 (10.8) → at chance level.
+  - Impact misses: nearest FD onset within ±48 h for B1 3 / 29 (2.2 by chance), B2 5 / 35 (2.5), M1 7 / 28 (3.7) →
+    a few FDs just outside the tolerance (24–48 h, as in the tolerance sensitivity above), most misses have no FD
+    within days.
+  - The spread mixes the NASA arrival error and the detector onset error (M1 6–7 h on the gold set). To rerun with
+    `m1_v4` and the calibrated B1 (−3.5 %).
 - **Graded validation (better than yes/no):** for each prediction take the max detector score in the window → probability-like confidence, with a null distribution from random windows without predictions.
 - **Superposed epoch analysis (cheap and robust, good for the report):** **median** x_rel with SEPs masked (the mean is dominated by SEP peaks, §3), aligned on `t_pred`, separately for *Impact* and *Minor+Glancing*, with a null from random times. Shows the mean FD profile and the mean lag even if single events are buried in noise.
   **Done 03/12** (`src/radem_fd/epoch.py`, `scripts/25_superposed_epoch.py`, config `evaluation.epoch`, `tests/test_epoch.py`;

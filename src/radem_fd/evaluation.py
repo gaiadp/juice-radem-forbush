@@ -183,6 +183,34 @@ def candidate_prediction_pairs(detections: pd.DataFrame, nasa: pd.DataFrame,
     return pd.DataFrame(rows)
 
 
+def group_lags(times, types, groups, onsets, tol_h: float) -> pd.DataFrame:
+    """One lag per group of NASA predictions (groups as in `nasa_comparison`), for the lag histograms.
+
+    Args:
+        times: predicted arrival times (one per prediction).
+        types: impact type of each prediction.
+        groups: group id of each prediction (column `group` of `nasa_comparison`; kept when the times are
+            shifted for a null model).
+        onsets: FD onsets of a catalogue.
+        tol_h: match tolerance (hours).
+    Returns:
+        One row per group, sorted by group: impact_type (strongest of the group), matched (an onset within
+        ±tol_h of at least one prediction of the group: the `confirmed` rule of `group_table`), ref_time and
+        ref_type (the prediction of the group closest to its nearest onset; among the matched ones if the group
+        is matched), fd_onset and lag_h = fd_onset - ref_time in hours (for an unmatched group: the nearest
+        onset at any distance; NaN if there are no onsets).
+    """
+    t = pd.DatetimeIndex(pd.to_datetime(pd.Series(list(times)), utc=True))
+    n, near, lag = candidates_near(onsets, t, tol_h)
+    d = pd.DataFrame({"group": np.asarray(groups), "ref_type": np.asarray(types), "ref_time": t,
+                      "fd_onset": near, "lag_h": lag, "matched": n > 0})
+    d["_rank"] = d["ref_type"].map(IMPACT_RANK).fillna(99)
+    d["_abs"] = d["lag_h"].abs().fillna(np.inf)
+    d["impact_type"] = d.groupby("group")["_rank"].transform("min").map({v: k for k, v in IMPACT_RANK.items()})
+    first = d.sort_values(["group", "matched", "_abs"], ascending=[True, False, True]).drop_duplicates("group")
+    return first[["group", "impact_type", "matched", "ref_time", "ref_type", "fd_onset", "lag_h"]].reset_index(drop=True)
+
+
 def shift_circular(times, offset_h: float, start, end) -> pd.DatetimeIndex:
     """Times shifted by offset_h, wrapped around inside [start, end) (null model that keeps the
     groups and the mix of impact types of the prediction list)."""
