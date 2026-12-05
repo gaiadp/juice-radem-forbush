@@ -43,12 +43,80 @@ H = pd.Timedelta("1h")
 
 
 def threshold_from_calibration(tables: Path, channel: str, target: float) -> float | None:
+    """B2 threshold of the calibration table of scripts/11 at a target false-alarm rate.
+
+    Args:
+        tables: results/tables; channel: gcr or ch8; target: false alarms per month.
+    Returns:
+        The threshold, None if the table, the row or a finite value is missing.
+    """
     f = tables / "threshold_calibration_thresholds.csv"
     if not f.exists():
         return None
     t = pd.read_csv(f)
     r = t[(t["detector"] == f"B2 {channel}") & np.isclose(t["target_far"], target)]
     return float(r["threshold"].iloc[0]) if len(r) and np.isfinite(r["threshold"].iloc[0]) else None
+
+
+def resolve_threshold(args, cfg: dict, tables: Path, c: str) -> tuple[float, str]:
+    """B2 score threshold and where it comes from: --threshold, else the calibration table at --target-far,
+    else config detection.b2."""
+    thr, src = args.threshold, "--threshold"
+    if thr is None and args.target_far is not None:
+        thr = threshold_from_calibration(tables, c, args.target_far)
+        if thr is None:
+            raise SystemExit(f"no B2 {c} threshold at {args.target_far} per month in "
+                             f"{tables / 'threshold_calibration_thresholds.csv'}: run scripts/11 first")
+        src = f"calibration table at {args.target_far}/month"
+    if thr is None:
+        thr = float(cfg["detection"]["b2"][c])
+        src = f"config detection.b2, {cfg['detection'].get('target_far', '?')}/month"
+    return thr, src
+
+
+def candidate_row(p1: pd.Series, fit: dict, c: str, thr: float, h: pd.DataFrame) -> dict:
+    """One row of the catalogue: phase-1 values, phase-2 fit (if it converged) and the onset kept: phase 2 when
+    its fit is reliable, phase 1 otherwise (`poisson_fd_fit`). Depths are reported positive (decrease)."""
+    row = {"channel": c, "method": "B2", "threshold": thr, "sep_mask": "sep_gcr", "scan_phi": PHI.get(c, 1.0),
+           "onset_p1": p1["onset"], "score": p1["score"],
+           "p1_depth": -p1["depth"], "p1_fall_h": p1["fall_h"], "p1_tau_d": p1["tau_d"], "fit_ok": fit["ok"]}
+    if "coherence_z" in p1:
+        row.update({"p1_depth_ch8": -p1["depth_ch8"], "p1_depth_err_ch8": p1["depth_err_ch8"],
+                    "p1_depth_electrons": -p1["depth_electrons"],
+                    "p1_depth_err_electrons": p1["depth_err_electrons"], "coherence_z": p1["coherence_z"]})
+    if fit["ok"]:
+        row.update({k: fit[k] for k in ("onset_lo68", "onset_hi68", "onset_lo95", "onset_hi95",
+                                        "depth_err", "fall_h", "tau_d", "lr", "phi", "masked_frac_ci68",
+                                        "ci_at_edge", "ci68_contiguous", "fall_at_bound", "reliable",
+                                        "bg_rate", "bg_slope_d", "fit_start", "fit_end")})
+        row["onset_p2"] = fit["onset"]
+        row["depth"] = -fit["depth"]
+    else:
+        row.update({"depth": -p1["depth"], "reliable": False})
+    row["onset_source"] = "p2" if row["reliable"] else "p1"
+    row["onset"] = row["onset_p2"] if row["reliable"] else p1["onset"]
+    on = pd.Timestamp(row["onset"]).floor("h")
+    row["onset_in_sep_tail"] = bool(h["sep_tail"].loc[on - 6 * H:on + 6 * H].astype(bool).any()) \
+        if "sep_tail" in h else False
+    return row
+
+
+def print_phase2_summary(out: pd.DataFrame):
+    """Console summary of phase 2: onset shift vs phase 1, interval widths, onset source, depths, coherence."""
+    ok = out[out["fit_ok"]]
+    w68 = (ok["onset_hi68"] - ok["onset_lo68"]) / H
+    shift = (ok["onset_p2"] - ok["onset_p1"]) / H
+    print(f"  onset phase 2 - phase 1: median {shift.median():+.0f} h (10-90 %: {shift.quantile(0.1):+.0f} / "
+          f"{shift.quantile(0.9):+.0f} h); 68 % interval width: median {w68.median():.0f} h")
+    print(f"  onset from phase 2 (reliable fit): {int((out['onset_source'] == 'p2').sum())}, "
+          f"from phase 1: {int((out['onset_source'] == 'p1').sum())}")
+    print(f"  depth: {(-out['depth']).min():.3f} - {(-out['depth']).max():.3f}; onset in an SEP tail: "
+          f"{int(out['onset_in_sep_tail'].sum())}; interval at the edge of the search: "
+          f"{int(ok['ci_at_edge'].sum())}")
+    if "coherence_z" in out:
+        zc = out["coherence_z"]
+        print(f"  coherence ch8 / electrons: |z| > 3 for {int((zc.abs() > 3).sum())} candidates "
+              f"(range {zc.min():+.1f} / {zc.max():+.1f})")
 
 
 def main():
@@ -63,16 +131,7 @@ def main():
     cfg = load_config()
     tables = path(cfg, "tables_dir")
     c = args.channel
-    thr, src = args.threshold, "--threshold"
-    if thr is None and args.target_far is not None:
-        thr = threshold_from_calibration(tables, c, args.target_far)
-        if thr is None:
-            raise SystemExit(f"no B2 {c} threshold at {args.target_far} per month in "
-                             f"{tables / 'threshold_calibration_thresholds.csv'}: run scripts/11 first")
-        src = f"calibration table at {args.target_far}/month"
-    if thr is None:
-        thr = float(cfg["detection"]["b2"][c])
-        src = f"config detection.b2, {cfg['detection'].get('target_far', '?')}/month"
+    thr, src = resolve_threshold(args, cfg, tables, c)
     h = pd.read_parquet(path(cfg, "psa_hourly"))
     nv = h["n_valid_gcr"] if c == "gcr" else h["n_valid_ch"]
     mask = h["sep_gcr"].astype("boolean").fillna(False).astype(bool)
@@ -88,28 +147,7 @@ def main():
     for _, p1 in cand.iterrows():
         fit = poisson_fd_fit(h[f"{c}_counts"], nv, p1["onset"], mask=mask,
                              start={"depth": p1["depth"], "fall_h": p1["fall_h"], "tau_h": 24 * p1["tau_d"]})
-        row = {"channel": c, "method": "B2", "threshold": thr, "sep_mask": "sep_gcr", "scan_phi": PHI.get(c, 1.0),
-               "onset_p1": p1["onset"], "score": p1["score"],
-               "p1_depth": -p1["depth"], "p1_fall_h": p1["fall_h"], "p1_tau_d": p1["tau_d"], "fit_ok": fit["ok"]}
-        if "coherence_z" in p1:
-            row.update({"p1_depth_ch8": -p1["depth_ch8"], "p1_depth_err_ch8": p1["depth_err_ch8"],
-                        "p1_depth_electrons": -p1["depth_electrons"],
-                        "p1_depth_err_electrons": p1["depth_err_electrons"], "coherence_z": p1["coherence_z"]})
-        if fit["ok"]:
-            row.update({k: fit[k] for k in ("onset_lo68", "onset_hi68", "onset_lo95", "onset_hi95",
-                                            "depth_err", "fall_h", "tau_d", "lr", "phi", "masked_frac_ci68",
-                                            "ci_at_edge", "ci68_contiguous", "fall_at_bound", "reliable",
-                                            "bg_rate", "bg_slope_d", "fit_start", "fit_end")})
-            row["onset_p2"] = fit["onset"]
-            row["depth"] = -fit["depth"]
-        else:
-            row.update({"depth": -p1["depth"], "reliable": False})
-        row["onset_source"] = "p2" if row["reliable"] else "p1"
-        row["onset"] = row["onset_p2"] if row["reliable"] else p1["onset"]
-        on = pd.Timestamp(row["onset"]).floor("h")
-        row["onset_in_sep_tail"] = bool(h["sep_tail"].loc[on - 6 * H:on + 6 * H].astype(bool).any()) \
-            if "sep_tail" in h else False
-        rows.append(row)
+        rows.append(candidate_row(p1, fit, c, thr, h))
     out = pd.DataFrame(rows)
     if len(out):
         out = out[scope.reindex(pd.DatetimeIndex(out["onset"]).floor("h"), fill_value=False).to_numpy()]
@@ -119,20 +157,7 @@ def main():
     out.to_csv(dest, index=False)
     print(f"Phase 2: {int(out['fit_ok'].sum()) if len(out) else 0} fits ok in {time.time() - t_start:.0f} s")
     if len(out):
-        ok = out[out["fit_ok"]]
-        w68 = (ok["onset_hi68"] - ok["onset_lo68"]) / H
-        shift = (ok["onset_p2"] - ok["onset_p1"]) / H
-        print(f"  onset phase 2 - phase 1: median {shift.median():+.0f} h (10-90 %: {shift.quantile(0.1):+.0f} / "
-              f"{shift.quantile(0.9):+.0f} h); 68 % interval width: median {w68.median():.0f} h")
-        print(f"  onset from phase 2 (reliable fit): {int((out['onset_source'] == 'p2').sum())}, "
-              f"from phase 1: {int((out['onset_source'] == 'p1').sum())}")
-        print(f"  depth: {(-out['depth']).min():.3f} - {(-out['depth']).max():.3f}; onset in an SEP tail: "
-              f"{int(out['onset_in_sep_tail'].sum())}; interval at the edge of the search: "
-              f"{int(ok['ci_at_edge'].sum())}")
-        if "coherence_z" in out:
-            zc = out["coherence_z"]
-            print(f"  coherence ch8 / electrons: |z| > 3 for {int((zc.abs() > 3).sum())} candidates "
-                  f"(range {zc.min():+.1f} / {zc.max():+.1f})")
+        print_phase2_summary(out)
     print(f"Saved {dest} ({len(out)} candidates). NASA comparison: "
           f"python scripts/05_nasa_comparison.py --candidates {dest}")
 

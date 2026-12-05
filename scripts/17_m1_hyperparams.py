@@ -27,9 +27,17 @@ import pandas as pd  # noqa: E402
 
 from radem_fd import models as mdl  # noqa: E402
 from radem_fd.config import load_config, path  # noqa: E402
+from radem_fd.features import load_anchors  # noqa: E402
 
 
 def figure(curves: pd.DataFrame, chosen_iter: int, f_out: Path):
+    """Learning curves of the configurations of m1.sweep (mean over the folds): held-out and training AP vs boosting
+    iterations (a growing gap = overfitting), and held-out AP on the FDs shallower than 4 %.
+
+    Args:
+        curves: one row per config, fold and iteration; chosen_iter: iterations of the chosen config (dashed line).
+        f_out: PNG file.
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -63,10 +71,7 @@ def main():
     cfg = load_config()
     mc, sw = cfg["m1"], cfg["m1"]["sweep"]
     f_dir = path(cfg, "processed_dir") / cfg["dataset"]["version"] / cfg["features"]["version"]
-    files = sorted(f_dir.glob("anchors-fold-*.parquet"))
-    if not files:
-        sys.exit(f"no feature files in {f_dir}: run scripts/15_m1_features.py first")
-    a = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    a = load_anchors(f_dir)
     a = a[a["train"] & (a["label"] >= 0)]
     cols = mdl.m1_columns(a.columns, cfg)
     folds = args.folds if args.folds else sorted(int(k) for k in a["fold"].unique())

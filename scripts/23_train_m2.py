@@ -67,6 +67,14 @@ def fold_arrays(ds_dir: Path, k: int, refs: dict, clip: float) -> dict:
 
 
 def metrics(y: np.ndarray, s: np.ndarray, depth: np.ndarray) -> dict:
+    """Held-out metrics on the anchor hours: average precision (all, and with only the FDs deeper than 5 %),
+    ROC AUC and share of positives.
+
+    Args:
+        y: labels (1 = positive, 0 = negative); s: scores; depth: gcr depth of the FD of the positive hours.
+    Returns:
+        Dict ap, ap_depth_ge_5pct, roc_auc, pos_frac.
+    """
     from sklearn.metrics import roc_auc_score
     pos = y == 1
     deep = ~pos | (np.nan_to_num(depth) >= 0.05)
@@ -74,7 +82,7 @@ def metrics(y: np.ndarray, s: np.ndarray, depth: np.ndarray) -> dict:
             "roc_auc": float(roc_auc_score(pos, s)), "pos_frac": float(pos.mean())}
 
 
-def main():
+def parse_args():
     ap = argparse.ArgumentParser()
     ap.add_argument("--folds", type=int, nargs="*", default=None, help="held-out folds (default: all)")
     ap.add_argument("--epochs", type=int, default=None, help="instead of config m2.epochs")
@@ -83,8 +91,11 @@ def main():
     ap.add_argument("--score-only", action="store_true",
                     help="no training: score the real series with the saved models of every fold")
     ap.add_argument("--stride-h", type=int, default=None, help="instead of config m2.stride_h (real series)")
-    args = ap.parse_args()
-    cfg = load_config()
+    return ap.parse_args()
+
+
+def m2_config(cfg: dict, args) -> dict:
+    """Config `m2` with the command-line overrides (epochs, output version, stride of the real crops)."""
     mc = cfg["m2"]
     if args.epochs:
         mc["epochs"] = args.epochs
@@ -92,6 +103,111 @@ def main():
         mc["version"] = args.m2_version
     if args.stride_h:
         mc["stride_h"] = args.stride_h
+    return mc
+
+
+def anchor_masks(span: int, fc: dict):
+    """Positions in a window: `zone` = anchor hours (pre_h after the start ... post_h before the end, as M1) and
+    `sub` = the anchors of the M1 `train` subsample (one negative every neg_stride_h hours), so that the average
+    precision of M2 is computed on the same hours as M1's. Returns rel (0 ... span - 1), zone, sub."""
+    rel = np.arange(span)
+    zone = (rel >= fc["pre_h"]) & (rel <= span - fc["post_h"])
+    sub = zone & ((rel - fc["pre_h"]) % fc["neg_stride_h"] == 0)
+    return rel, zone, sub
+
+
+def held_out_scores(d: dict, p: np.ndarray, k: int, rel, zone, sub) -> pd.DataFrame:
+    """Scores of the held-out windows of fold k on their anchor hours, in the format of the M1 scores.
+
+    Args:
+        d: arrays of fold k (`fold_arrays`); p: network scores (windows x hours); k: fold.
+        rel, zone, sub: `anchor_masks`.
+    Returns:
+        One row per window and anchor hour: window_id, fold, type, time, label, train, ev_depth_gcr, score.
+    """
+    lab = d["Y"][:, zone]
+    keep = (lab == 1) | ((lab == 0) & sub[zone][None, :])
+    sc = pd.DataFrame({
+        "window_id": np.repeat(d["window_id"], zone.sum()), "fold": k, "type": np.repeat(d["type"], zone.sum()),
+        "time": (d["vis_start"].tz_convert(None).to_numpy()[:, None]
+                 + pd.to_timedelta(rel[zone], unit="h").to_numpy()[None, :]).ravel(),
+        "label": lab.ravel(), "train": keep.ravel(), "ev_depth_gcr": d["D"][:, zone].ravel(),
+        "score": p[:, zone].ravel().astype("float32")})
+    sc["time"] = pd.to_datetime(sc["time"], utc=True)
+    return sc
+
+
+def train_fold(k: int, data: dict, n_folds: int, cfg: dict, masks, out: Path, m_dir: Path):
+    """Train on the windows of the other folds, save the model, score the held-out windows
+    (scores-fold-<k>.parquet) and compute the train vs held-out metrics (a gap = overfitting).
+
+    Returns:
+        The trained model and its row of m2_cv_metrics.csv.
+    """
+    mc = cfg["m2"]
+    rel, zone, sub = masks
+    tr = [j for j in range(n_folds) if j != k]
+    X = np.concatenate([data[j]["X"] for j in tr])
+    Y = np.concatenate([data[j]["Y"] for j in tr])
+    W = m2.loss_weights(Y, mc["edge_h"])
+    print(f"fold {k}: training on {len(X)} windows of folds {tr}")
+    model = m2.train(X, Y, W, cfg, seed=mc["seed"] + k)
+    torch.save(model.state_dict(), m_dir / f"fold-{k}.pt")
+
+    d = data[k]
+    sc = held_out_scores(d, m2.predict(model, d["X"]), k, rel, zone, sub)
+    sc.to_parquet(out / f"scores-fold-{k}.parquet", index=False)
+    v = sc[sc["train"] & (sc["label"] >= 0)]
+    m_va = metrics(v["label"].to_numpy(), v["score"].to_numpy(), v["ev_depth_gcr"].to_numpy())
+    # training AP on the same kind of anchors (labelled hours of the zone, M1 subsample of the negatives)
+    ptr = m2.predict(model, X)
+    ltr = Y[:, zone]
+    ktr = ((ltr == 1) | ((ltr == 0) & sub[zone][None, :])).ravel()
+    ap_tr = mdl.average_precision(ltr.ravel()[ktr] == 1, ptr[:, zone].ravel()[ktr])
+    row = {"fold": k, "n_val_windows": len(d["X"]), "pos_frac_val": m_va["pos_frac"], "ap_train": ap_tr,
+           "ap_val": m_va["ap"], "ap_val_depth_ge_5pct": m_va["ap_depth_ge_5pct"], "roc_auc_val": m_va["roc_auc"]}
+    return model, row
+
+
+def load_missing_models(models: dict, n_folds: int, cfg: dict, m_dir: Path):
+    """Add to `models` the saved model of every fold not trained in this run (fold-<k>.pt, if it exists)."""
+    for k in range(n_folds):
+        f = m_dir / f"fold-{k}.pt"
+        if k not in models and f.exists():
+            mdl_k = m2.build(cfg)
+            mdl_k.load_state_dict(torch.load(f, weights_only=True))
+            models[k] = mdl_k
+
+
+def score_real(models: dict, n_folds: int, h: pd.DataFrame, refs: dict, span: int, cfg: dict,
+               ds_dir: Path) -> pd.DataFrame:
+    """Cross-fitted scores of the real series on the null hours: each hour is scored by the model of the fold of
+    its month (that model never saw the month), from 14-day crops every m2.stride_h hours (`m2.score_series`).
+
+    Returns:
+        The null hours (time, block, fold, near_real) with their score.
+    """
+    mc, fc = cfg["m2"], cfg["features"]
+    idx = pd.date_range(h.index.min(), h.index.max(), freq="1h")
+    hh = h.reindex(idx)
+    hh["elec_counts"] = dsm.electron_counts(hh)
+    s = m2.score_series(models, hh, refs, span, mc["stride_h"], mc["clip"],
+                        zone=(fc["pre_h"], span - fc["post_h"]))
+    null = pd.read_parquet(ds_dir / "null.parquet", columns=["time", "block", "fold", "near_real"])
+    null["time"] = pd.to_datetime(null["time"], utc=True)
+    pos = idx.get_indexer(null["time"])
+    score = np.full(len(null), np.nan, dtype=np.float32)
+    for k in range(n_folds):
+        m = (null["fold"].to_numpy() == k) & (pos >= 0)
+        score[m] = s[k][pos[m]]
+    null["score"] = score
+    return null
+
+
+def main():
+    args = parse_args()
+    cfg = load_config()
+    mc = m2_config(cfg, args)
     ds_dir = path(cfg, "processed_dir") / cfg["dataset"]["version"]
     out = ds_dir / "m2" / mc["version"]
     out.mkdir(parents=True, exist_ok=True)
@@ -108,9 +224,7 @@ def main():
         print(f"fold {k}: {len(data[k]['X'])} windows of {data[k]['span']} h  [{time.time() - t0:.0f} s]")
     span = data[0]["span"] if data else int(round(cfg["dataset"]["visible_d"] * 24))
     fc = cfg["features"]
-    rel = np.arange(span)
-    zone = (rel >= fc["pre_h"]) & (rel <= span - fc["post_h"])
-    sub = zone & ((rel - fc["pre_h"]) % fc["neg_stride_h"] == 0)
+    masks = anchor_masks(span, fc)
     n_par = sum(p.numel() for p in m2.build(cfg).parameters())
     print(f"M2 {mc['version']}: {n_par} parameters, receptive field {m2.receptive_field(mc['kernel'], mc['dilations'])} h, "
           f"{mc['epochs']} epochs, {len(m2.CHANNELS)} input channels")
@@ -118,36 +232,7 @@ def main():
     folds = [] if args.score_only else (args.folds if args.folds is not None else list(range(n_folds)))
     models, rows = {}, []
     for k in folds:
-        tr = [j for j in range(n_folds) if j != k]
-        X = np.concatenate([data[j]["X"] for j in tr])
-        Y = np.concatenate([data[j]["Y"] for j in tr])
-        W = m2.loss_weights(Y, mc["edge_h"])
-        print(f"fold {k}: training on {len(X)} windows of folds {tr}")
-        model = m2.train(X, Y, W, cfg, seed=mc["seed"] + k)
-        torch.save(model.state_dict(), m_dir / f"fold-{k}.pt")
-        models[k] = model
-
-        d = data[k]
-        p = m2.predict(model, d["X"])
-        n = len(d["X"])
-        lab = d["Y"][:, zone]
-        keep = (lab == 1) | ((lab == 0) & sub[zone][None, :])
-        sc = pd.DataFrame({
-            "window_id": np.repeat(d["window_id"], zone.sum()), "fold": k, "type": np.repeat(d["type"], zone.sum()),
-            "time": (d["vis_start"].tz_convert(None).to_numpy()[:, None]
-                     + pd.to_timedelta(rel[zone], unit="h").to_numpy()[None, :]).ravel(),
-            "label": lab.ravel(), "train": keep.ravel(), "ev_depth_gcr": d["D"][:, zone].ravel(),
-            "score": p[:, zone].ravel().astype("float32")})
-        sc["time"] = pd.to_datetime(sc["time"], utc=True)
-        sc.to_parquet(out / f"scores-fold-{k}.parquet", index=False)
-        v = sc[sc["train"] & (sc["label"] >= 0)]
-        m_va = metrics(v["label"].to_numpy(), v["score"].to_numpy(), v["ev_depth_gcr"].to_numpy())
-        ptr = m2.predict(model, X)
-        ltr = Y[:, zone]
-        ktr = ((ltr == 1) | ((ltr == 0) & sub[zone][None, :])).ravel()
-        ap_tr = mdl.average_precision(ltr.ravel()[ktr] == 1, ptr[:, zone].ravel()[ktr])
-        row = {"fold": k, "n_val_windows": n, "pos_frac_val": m_va["pos_frac"], "ap_train": ap_tr, "ap_val": m_va["ap"],
-               "ap_val_depth_ge_5pct": m_va["ap_depth_ge_5pct"], "roc_auc_val": m_va["roc_auc"]}
+        models[k], row = train_fold(k, data, n_folds, cfg, masks, out, m_dir)
         rows.append(row)
         print(f"fold {k}: AP train {row['ap_train']:.3f}, AP held-out {row['ap_val']:.3f} (base rate "
               f"{row['pos_frac_val']:.3f}; depth >= 5 %: {row['ap_val_depth_ge_5pct']:.3f}), ROC AUC "
@@ -155,28 +240,11 @@ def main():
 
     met = pd.DataFrame(rows)
     if not args.no_real:
-        for k in range(n_folds):
-            f = m_dir / f"fold-{k}.pt"
-            if k not in models and f.exists():
-                mdl_k = m2.build(cfg)
-                mdl_k.load_state_dict(torch.load(f, weights_only=True))
-                models[k] = mdl_k
+        load_missing_models(models, n_folds, cfg, m_dir)
         if len(models) < n_folds:
             print(f"real series not scored: models of folds {sorted(set(range(n_folds)) - set(models))} missing")
         else:
-            idx = pd.date_range(h.index.min(), h.index.max(), freq="1h")
-            hh = h.reindex(idx)
-            hh["elec_counts"] = dsm.electron_counts(hh)
-            s = m2.score_series(models, hh, refs, span, mc["stride_h"], mc["clip"],
-                                zone=(fc["pre_h"], span - fc["post_h"]))
-            null = pd.read_parquet(ds_dir / "null.parquet", columns=["time", "block", "fold", "near_real"])
-            null["time"] = pd.to_datetime(null["time"], utc=True)
-            pos = idx.get_indexer(null["time"])
-            score = np.full(len(null), np.nan, dtype=np.float32)
-            for k in range(n_folds):
-                m = (null["fold"].to_numpy() == k) & (pos >= 0)
-                score[m] = s[k][pos[m]]
-            null["score"] = score
+            null = score_real(models, n_folds, h, refs, span, cfg, ds_dir)
             null.to_parquet(out / "null_scores.parquet", index=False)
             far = null[~null["near_real"].astype(bool)]
             p99 = far.groupby("fold")["score"].quantile(0.99)

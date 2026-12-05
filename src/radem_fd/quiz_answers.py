@@ -16,7 +16,13 @@ REQUIRED = ["received_utc", "submission_id", "record_type", "quiz_version", "ann
 
 
 def annotator_key(name) -> str:
-    """Annotator identity for de-duplication: case and spaces do not matter."""
+    """Annotator identity for de-duplication: case and spaces do not matter.
+
+    Args:
+        name: name as typed by the annotator.
+    Returns:
+        Normalised name.
+    """
     return re.sub(r"\s+", " ", str(name)).strip().lower()
 
 
@@ -28,7 +34,15 @@ def _check(df: pd.DataFrame, source: str) -> pd.DataFrame:
 
 
 def read_collector_csv(text: str) -> pd.DataFrame:
-    """CSV exported by the collector (doGet)."""
+    """Answers exported by the online collector (doGet of the Apps Script).
+
+    Args:
+        text: CSV text.
+    Returns:
+        The rows, all as strings.
+    Raises:
+        ValueError: the collector answered with an error (JSON) or a required column is missing.
+    """
     if text.lstrip().startswith("{"):
         raise ValueError(f"collector answered {text.strip()[:200]}")
     df = pd.read_csv(io.StringIO(text.lstrip("﻿")), dtype=str, keep_default_na=False)
@@ -36,7 +50,14 @@ def read_collector_csv(text: str) -> pd.DataFrame:
 
 
 def read_manual_csv(paths) -> pd.DataFrame:
-    """CSV files downloaded from the page; the file name stands for the submission, exported_utc for its time."""
+    """CSV files downloaded from the page and e-mailed by the annotators; the file name stands for the submission,
+    exported_utc for its time.
+
+    Args:
+        paths: CSV files.
+    Returns:
+        The rows of all files, all as strings.
+    """
     frames = []
     for p in map(Path, paths):
         df = pd.read_csv(p, dtype=str, keep_default_na=False, encoding="utf-8-sig")
@@ -47,7 +68,14 @@ def read_manual_csv(paths) -> pd.DataFrame:
 
 
 def latest_submissions(df: pd.DataFrame) -> pd.DataFrame:
-    """Only the rows of the last submission of each annotator (by received time)."""
+    """Only the rows of the last submission of each annotator (by received time): an annotator may send more than
+    once.
+
+    Args:
+        df: answers (`read_collector_csv` / `read_manual_csv`).
+    Returns:
+        The rows of the last submissions.
+    """
     if df.empty:
         return df.copy()
     t = pd.to_datetime(df["received_utc"], utc=True, format="ISO8601", errors="coerce")
@@ -60,7 +88,13 @@ def latest_submissions(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def summary(df: pd.DataFrame) -> pd.DataFrame:
-    """Per annotator: submissions received, panels checked and FDs marked in the last submission."""
+    """Per annotator: submissions received, panels checked and FDs marked in the last submission.
+
+    Args:
+        df: all the answers.
+    Returns:
+        annotator, submissions, received_utc, panels_checked, panels, fd_marked.
+    """
     if df.empty:
         return pd.DataFrame(columns=["annotator", "submissions", "received_utc", "panels_checked", "panels", "fd_marked"])
     last = latest_submissions(df)

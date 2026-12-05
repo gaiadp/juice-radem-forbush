@@ -16,6 +16,52 @@ Template (copy it):
 
 ---
 
+## 2026-12-05 — Gaia — docstrings, script 23 split, default of script 27 (branch `gaia/code-cleanup`)
+**Done:** second part of the checklist (open points of the entry below).
+- Docstrings with Args/Returns on every public function of `src/radem_fd/` (167 rewritten from the prose style,
+  same content) and a docstring on every helper of the scripts. Stale comment fixed in `detection.py` (phase 2
+  of B2 "not implemented yet": it is `poisson_fd_fit`).
+- `scripts/23_train_m2.py`: `main` (124 lines) split per step (`train_fold`, `held_out_scores`, `score_real`, ...).
+- `scripts/27_nasa_lag_distribution.py`: default `--names` = B1_gcr B2_gcr M1_m1_v4_far1 (the catalogues of
+  config `evaluation.fd_details`), so it runs without arguments again.
+- `scripts/26_b2_noise_model.py`: its copy of `robust_std` now calls `preprocessing.robust_std`.
+**Results:** docstring-only changes checked by comparing the code with the docstrings removed (syntax trees
+identical for every module). Script 23 run with `main` and with the branch (all folds, 1 epoch, real series, then
+`--score-only`): models, scores, null scores and metrics byte-identical. Scripts 26 and 27 (default names vs
+explicit names on `main`) byte-identical; tests 150 passed / 1 skipped.
+**Next:** review the diff (`git diff main`), commit and merge.
+**AI usage:** Claude: docstrings, split of script 23, equivalence checks.
+
+## 2026-12-05 — Gaia — code clean-up from the Project 1 feedback (branch `gaia/code-cleanup`)
+**Done:** repository review, code part of the PLAN checklist (Project 1 feedback). Behaviour unchanged: structure,
+algorithms and outputs are the same.
+- One copy of each shared helper: new `src/radem_fd/utils.py` (`load_script`: a script loaded as a module, was copied
+  in scripts 09, 09b, 11, 13, 14; `save_figure`: PNG + PDF, was copied in 03, 09b, 11, 25, 27);
+  `synthetic.quiet_gcr_sigma` (sigma of gcr_z on quiet hours, 6 scripts), `synthetic.combined_depth` (gcr depth of
+  an injected FD, scripts 09, 11 and `dataset`), `synthetic.load_sep_episodes` (cached SEP episodes, 09 and 10),
+  `dataset.drop_curve` (09 and `observed_depth`), `features.load_anchors` (16, 17), `models.roc_auc` (22, 24),
+  `psa_download.day_ranges` (00), `preprocessing.robust_std` (03), `evaluation._seconds` (`epoch`); inside modules:
+  `preprocessing._add_rate_columns`, `_masked_by_segment`, `tutors._prediction_columns`.
+- Long functions split per step: script 03 `main` (356 lines -> one function per criterion and per figure), 05, 09b
+  (`summary` + examples), 12, 13, 16, 21, 27; `dataset.build`, `detection.poisson_fd_fit` (`_profile_scan`,
+  `_wilks_interval`), `plotting.plot_fd_detail`.
+- Docstrings with Args/Returns on the new and split functions and on the public functions that had none
+  (`load_config`, `event_metrics`, `feature_names`, `sample_params`, `average_precision`, `m2.build`, ...); comments
+  on the why where the code was moved; dead code removed (unused `daily_x` in 03, unused imports).
+**Results:** tests 150 passed / 1 skipped (M2, no PyTorch) before and after. Scripts 03, 05 (B1, B2, M1), 09
+(summary, V5, REAL), 10, 11, 12, 13, 14, 16, 21, 22, 25, 27, 28 run on copies of the repo with the code of `main` and of
+the branch (same data, NASA list rebuilt from the tables of script 05, small `--n` where the run is long): 338
+output files (CSV, Parquet, PNG, models) byte-identical.
+**Problems / doubts:** changed but not run here: 24 (no PyTorch), 00 (rewrites `data/interim`) and 17 (~20 min).
+Their only changes are shared helpers that the scripts run above also use (`models.roc_auc` also checked against the
+two old copies on random data). Still
+to do for the checklist: Args/Returns in the older docstrings (most functions of `src/` have prose docstrings),
+`scripts/23_train_m2.py` `main` (124 lines) to split once it can be tested. Default `--names` of script 27 still
+lists `M1_m1_v2_far1`, which no longer exists: pass `--names` explicitly.
+**Next:** review the diff (`git diff main`), run 23 with PyTorch, then commit and merge.
+**AI usage:** Claude: refactoring (helpers, function splits, docstrings) and the equivalence check of the outputs
+before / after.
+
 ## 2026-12-04 — Claudia — plan update after the call with the tutors
 **Done:** noted the feedback of the call and the tutor's email (NMDB, Solar Mach); updated PLAN (next call Fri 11 Dec 17:00 after the freeze, lag histogram, detailed FDs, Solar Mach check, error-rate idea, repository review); read the Project 1 feedback and extracted a checklist for the final review.
 **Results:** Project 1 corrections: compressed sentences, incomplete preprocessing description (only 1 of 4 selection rules), missing search ranges and train/val scores, `_plain` duplicated in 3 files, long functions, uneven docstrings. Goal: bring everything to the call of Fri 11 Dec; tutors contacted by email during the week.

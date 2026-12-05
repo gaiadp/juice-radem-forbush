@@ -21,6 +21,7 @@ Entry points
 from __future__ import annotations
 
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -40,8 +41,14 @@ B2_HOURLY = ("b2_score", "b2_depth", "b2_amp_ch8", "b2_amp_elec")   # columns of
 # Helpers
 # ----------------------------------------------------------------------------------------------------
 def quiet_refs(h: pd.DataFrame) -> dict:
-    """Quiet levels of the SEP channels: median ch1 / hi2 rate on the in-scope hours without sep_flag of the
-    real hourly table (two scalars, the same for real and synthetic data)."""
+    """Quiet levels of the SEP channels, the same two scalars for real and synthetic data (a per-window level would
+    hide an SEP that covers most of the window).
+
+    Args:
+        h: real hourly table (in_scope, sep_flag, ch1_rate, hi2_rate).
+    Returns:
+        {"ch1_ref", "hi2_ref"}: median rate on the in-scope hours without sep_flag.
+    """
     q = h["in_scope"].astype(bool) & ~h["sep_flag"].astype(bool)
     return {"ch1_ref": float(h.loc[q, "ch1_rate"].median()), "hi2_ref": float(h.loc[q, "hi2_rate"].median())}
 
@@ -87,17 +94,19 @@ def _nanmax(m: np.ndarray) -> np.ndarray:
 
 
 def b2_hourly(df: pd.DataFrame) -> pd.DataFrame:
-    """B2 phase 1 at every hour of a regular hourly frame (NOTES §7 B2): the same calls as
-    scripts/12_b2_catalogue.py on gcr (`matched_filter_bank`, sep_gcr hours masked, overdispersion
-    `calibration.PHI`) and on its two parts (`calibration.b2_parts`, template chosen on gcr).
+    """B2 phase 1 at every hour of a regular hourly frame (NOTES §7 B2): the same calls as scripts/12_b2_catalogue.py
+    on gcr (`matched_filter_bank`, sep_gcr hours masked, overdispersion `calibration.PHI`) and on its two parts
+    (`calibration.b2_parts`, template chosen on gcr). The scan of an onset at t uses [t - 72 h, t + 168 h): at the
+    end of a series (or of a saved window) the missing hours weigh 0, as for the real series at its end.
 
-    Needs gcr_counts, n_valid_gcr, ch8_counts, n_valid_ch, sep_gcr (any index: a RangeIndex gets a dummy hourly
-    one, only the spacing matters). Returns, on the index of `df` and with a decrease > 0:
-      b2_score    T of the best template of the bank with its onset at this hour
-      b2_depth    its relative depth on gcr
-      b2_amp_ch8, b2_amp_elec   relative depth of ch8 and of the electron part with the same template
-    The scan of an onset at t uses [t - 72 h, t + 168 h): at the end of a series (or of a saved window) the
-    missing hours weigh 0, as for the real series at its end."""
+    Args:
+        df: hours with gcr_counts, n_valid_gcr, ch8_counts, n_valid_ch, sep_gcr (any index: a RangeIndex gets a
+            dummy hourly one, only the spacing matters).
+    Returns:
+        On the index of `df`, with a decrease > 0: b2_score (T of the best template of the bank with its onset at
+        this hour), b2_depth (its relative depth on gcr), b2_amp_ch8 and b2_amp_elec (relative depth of ch8 and of
+        the electron part with the same template).
+    """
     from .calibration import PHI, b2_parts
     from .detection import matched_filter_bank
 
@@ -287,6 +296,15 @@ def _features_at(df: pd.DataFrame, i: np.ndarray, refs: dict, fc: dict) -> pd.Da
 
 
 def feature_names(fc: dict, columns=()) -> list[str]:
+    """Names of the M1 input features, in the order of the feature table.
+
+    Args:
+        fc: config `features` (drop_h, coherence_h, optional b2_columns and b2_score_col).
+        columns: columns present in the feature table; the B2 features are listed only if they are there
+            (feature versions without B2, e.g. m1_features_v1).
+    Returns:
+        List of column names.
+    """
     names = [n for k in fc["drop_h"] for n in (f"gcr_drop{k}", f"gcr_drop{k}_sig")]
     names += ["gcr_late_minus_early", "gcr_min_rel", "gcr_t_min_h", "gcr_rec_slope", "gcr_fall_h", "gcr_rec_half_h",
               "gcr_fall_rec_ratio", "gcr_rec_not_reached", "gcr_pre_scatter", "gcr_pre_slope"]
@@ -300,7 +318,13 @@ def feature_names(fc: dict, columns=()) -> list[str]:
 
 
 def families(columns) -> dict[str, list[str]]:
-    """Feature families of NOTES §7.2 (for the ablations)."""
+    """Feature families of NOTES §7.2 (for the ablations and the importance per family).
+
+    Args:
+        columns: feature names.
+    Returns:
+        {family: features} for drop, asymmetry, coherence, sep, quality, b2.
+    """
     fam = {"drop": [], "asymmetry": [], "coherence": [], "sep": [], "quality": [], "b2": []}
     asym = {"gcr_fall_h", "gcr_rec_half_h", "gcr_fall_rec_ratio", "gcr_rec_not_reached"}
     for c in columns:
@@ -336,8 +360,17 @@ def _b2_inputs(fc: dict, columns) -> list[str]:
 
 
 def series_features(h: pd.DataFrame, refs: dict, cfg: dict, times=None) -> pd.DataFrame:
-    """Features at `times` (default: every hour) of one continuous hourly series with a DatetimeIndex or a
-    `time` column (real hourly table, null data of the dataset). Missing hours are added as empty rows."""
+    """Features of one continuous hourly series (real hourly table, null data of the dataset). Missing hours are
+    added as empty rows, so the windows of the features always span the same number of hours.
+
+    Args:
+        h: hourly series with a DatetimeIndex or a `time` column.
+        refs: `quiet_refs`.
+        cfg: configuration (block `features`).
+        times: anchor times (default: every hour); they must be on the hourly grid of the series.
+    Returns:
+        One row per anchor: time and the features (`feature_names`).
+    """
     fc = cfg["features"]
     h = _with_electrons(h)
     if "time" in h.columns:
@@ -357,14 +390,21 @@ def series_features(h: pd.DataFrame, refs: dict, cfg: dict, times=None) -> pd.Da
 
 def dataset_features(hours: pd.DataFrame, windows: pd.DataFrame, events: pd.DataFrame, refs: dict,
                      cfg: dict, all_hours: bool = False) -> pd.DataFrame:
-    """Anchors of saved synthetic windows (`dataset.load`, with labels) and their features.
+    """Anchors of saved synthetic windows and their features.
 
-    Anchors lie in [visible start + pre_h, visible end - post_h] (the whole M1 window inside the visible
-    span). Training anchors (`train` = True): all positives, negatives every `neg_stride_h` hours, no ignore
-    anchors. With all_hours=True every hour of that span is returned (to score held-out windows hour by
-    hour), the others with `train` = False.
-    Meta columns: window_id, fold, type, time, label, train, and the nearest injected event of the window
-    (`ev_row` = row of `events`, -1 if none; `ev_dt_h` = anchor - onset; `ev_depth_gcr`)."""
+    Anchors lie in [visible start + pre_h, visible end - post_h] (the whole M1 window inside the visible span).
+    Training anchors (`train` = True): all positives, negatives every `neg_stride_h` hours (neighbouring hours are
+    nearly the same sample), no ignore anchors.
+
+    Args:
+        hours, windows, events: `dataset.load` (with labels).
+        refs: `quiet_refs`; cfg: configuration (block `features`).
+        all_hours: return every hour of the anchor span (to score held-out windows hour by hour), the others with
+            `train` = False.
+    Returns:
+        Meta columns window_id, fold, type, time, label, train, and the nearest injected event of the window
+        (`ev_row` = row of `events`, -1 if none; `ev_dt_h` = anchor - onset; `ev_depth_gcr`), then the features.
+    """
     fc = cfg["features"]
     pre, post, pad = fc["pre_h"], fc["post_h"], fc["pad_h"]
     if pad < max(pre, post, fc["sep_pre_h"], fc["sep_post_h"]):
@@ -411,3 +451,19 @@ def dataset_features(hours: pd.DataFrame, windows: pd.DataFrame, events: pd.Data
 
     f = _features_at(df, pos[keep], refs, fc)
     return pd.concat([a, f], axis=1)
+
+
+def load_anchors(f_dir: Path) -> pd.DataFrame:
+    """All the anchors-fold-<k>.parquet files of a feature folder (scripts/15_m1_features.py) in one table.
+
+    Args:
+        f_dir: <processed_dir>/<dataset.version>/<features.version>/.
+    Returns:
+        The anchors of every fold, in fold order.
+    Raises:
+        SystemExit: no feature file in f_dir (the calling script stops with a hint on how to make them).
+    """
+    files = sorted(Path(f_dir).glob("anchors-fold-*.parquet"))
+    if not files:
+        raise SystemExit(f"no feature files in {f_dir}: run scripts/15_m1_features.py first")
+    return pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)

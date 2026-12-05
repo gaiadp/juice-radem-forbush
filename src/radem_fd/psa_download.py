@@ -25,7 +25,10 @@ _AUTH: dict[str, str] = {}  # HTTP Basic header, set by set_credentials (never w
 
 def set_credentials(user: str | None, password: str | None) -> None:
     """COSMOS account for the PSA archive (HTTP Basic authentication, required since Nov 2026).
-    None / empty user removes the credentials."""
+
+    Args:
+        user, password: account; None / empty user removes the credentials.
+    """
     _AUTH.clear()
     if user:
         token = base64.b64encode(f"{user}:{password or ''}".encode()).decode("ascii")
@@ -48,7 +51,13 @@ def _get(url: str, timeout: float = 60, tries: int = 4) -> bytes:
 
 
 def parse_listing(html: str) -> tuple[list[str], list[str]]:
-    """Apache directory listing -> (sub-directory names, file names), without parent / sort links."""
+    """Names in an Apache directory listing, without parent / sort links.
+
+    Args:
+        html: page of the listing.
+    Returns:
+        (sub-directory names, file names).
+    """
     dirs, files = [], []
     for href in _HREF.findall(html):
         if href.startswith(("/", "http:", "https:", "..", "./", "mailto:")):
@@ -59,10 +68,15 @@ def parse_listing(html: str) -> tuple[list[str], list[str]]:
 
 
 def find_remote(base_url: str, start, end, kinds=KINDS) -> pd.DataFrame:
-    """Walk the archive and keep the latest version of each (kind, day) with start <= day <= end.
+    """Walk the archive and keep the latest version of each (kind, day) with start <= day <= end. Only the month
+    folders (YYYYMM) of the period are opened.
 
-    Only the month folders (YYYYMM) of the period are opened. Returns columns
-    kind, day, version, phase, rel (path relative to base_url), url.
+    Args:
+        base_url: root of the archive (config psa.download_url).
+        start, end: dates (inclusive).
+        kinds: file kinds to look for (e.g. sc, hk).
+    Returns:
+        kind, day, version, phase, rel (path relative to base_url), url.
     """
     base_url = base_url.rstrip("/") + "/"
     start, end = pd.Timestamp(start), pd.Timestamp(end)
@@ -101,8 +115,16 @@ def _is_html(head: bytes) -> bool:
 
 
 def download_file(url: str, dest: Path, timeout: float = 120) -> str:
-    """Download url to dest (written via a .part file). Existing valid files are skipped.
-    Returns 'skipped' or 'downloaded'; raises on errors or when the server returns an error page."""
+    """Download url to dest, written via a .part file so that an interrupted download never leaves a truncated file
+    with the final name. Existing valid files are skipped.
+
+    Args:
+        url: remote file; dest: local path; timeout: seconds.
+    Returns:
+        'skipped' or 'downloaded'.
+    Raises:
+        On network errors and when the server returns an error page or a tiny file.
+    """
     if dest.exists() and dest.stat().st_size >= MIN_BYTES:
         with open(dest, "rb") as f:
             if not _is_html(f.read(512)):
@@ -118,7 +140,13 @@ def download_file(url: str, dest: Path, timeout: float = 120) -> str:
 
 
 def day_ranges(days) -> list[str]:
-    """Sorted days -> 'dd/mm/yyyy -> dd/mm/yyyy' strings for consecutive runs."""
+    """Days as readable runs of consecutive days.
+
+    Args:
+        days: days (any order).
+    Returns:
+        'dd/mm/yyyy -> dd/mm/yyyy' strings for consecutive runs ('dd/mm/yyyy' for a single day), in time order.
+    """
     out, cur = [], None
     for d in sorted(days):
         if cur and (d - cur[1]).days == 1:

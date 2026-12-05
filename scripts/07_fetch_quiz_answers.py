@@ -23,6 +23,13 @@ from radem_fd.config import REPO_ROOT, load_config  # noqa: E402
 
 
 def fetch(url: str, token: str, version: str) -> str:
+    """Answers of one quiz version from the Apps Script collector.
+
+    Args:
+        url: collector URL; token: export token; version: quiz version.
+    Returns:
+        The CSV text (or the error message of the collector).
+    """
     q = urllib.parse.urlencode({"version": version, "token": token})
     with urllib.request.urlopen(f"{url}?{q}", timeout=60) as r:  # Apps Script redirects once: urllib follows it
         return r.read().decode("utf-8")

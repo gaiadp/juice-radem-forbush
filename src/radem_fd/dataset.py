@@ -61,8 +61,15 @@ FLAG_COLS = ("sep_flag", "sep_gcr", "sep_tail")
 # Blocks and cross-validation folds
 # ----------------------------------------------------------------------------------------------------
 def month_blocks(h: pd.DataFrame) -> pd.DataFrame:
-    """Calendar months of the scope (`in_scope` hours) as blocks: block (yyyymm), start, end (exclusive),
-    scope_start / scope_end, sep_frac (fraction of sep_flag hours), valid_frac, n_hours."""
+    """Calendar months of the scope (`in_scope` hours) as blocks: whole months go to one fold, so that the hours of
+    a fold are not neighbours of training hours (the series is strongly autocorrelated).
+
+    Args:
+        h: real hourly table.
+    Returns:
+        One row per month: block (yyyymm), start, end (exclusive), scope_start / scope_end, sep_frac (fraction of
+        sep_flag hours), valid_frac, n_hours.
+    """
     s = h[h["in_scope"].astype(bool)]
     key = s.index.year * 100 + s.index.month
     rows = []
@@ -76,11 +83,18 @@ def month_blocks(h: pd.DataFrame) -> pd.DataFrame:
 
 
 def assign_folds(blocks: pd.DataFrame, n_folds: int) -> pd.DataFrame:
-    """Cross-validation fold of every month, balancing the usable host hours (column `usable_h`) between
-    the folds: months sorted by usable_h (then sep_frac, then block), each one to the fold with the fewest
-    usable hours so far (ties: fewer months, then lower SEP fraction, then lower fold number).
-    Months without usable hours (they only give null data) go to the fold with the fewest months, so the
-    null data are spread over the folds. Deterministic."""
+    """Cross-validation fold of every month, balancing the usable host hours (column `usable_h`) between the folds:
+    months sorted by usable_h (then sep_frac, then block), each one to the fold with the fewest usable hours so far
+    (ties: fewer months, then lower SEP fraction, then lower fold number). Months without usable hours (they only
+    give null data) go to the fold with the fewest months, so the null data are spread over the folds.
+    Deterministic.
+
+    Args:
+        blocks: `month_blocks` with usable_h.
+        n_folds: number of folds.
+    Returns:
+        The blocks with a `fold` column.
+    """
     b = blocks.copy()
     tot = np.zeros(n_folds)
     cnt = np.zeros(n_folds, dtype=int)
@@ -103,11 +117,18 @@ def assign_folds(blocks: pd.DataFrame, n_folds: int) -> pd.DataFrame:
 # Real events of the catalogues (host exclusions, ignore labels, near_real)
 # ----------------------------------------------------------------------------------------------------
 def load_catalogues(files: list[dict], root: Path, reference_fds: list[dict] | None = None) -> pd.DataFrame:
-    """Real FD events from catalogue files (columns `onset` and optionally `depth`, any detector) and the
-    reference FDs of the config (start..end). Returns onset, end, depth (NaN = unknown = strong), source,
-    labels_only. Every entry of `files` is {file: path relative to the repo root or absolute, optional
-    min_depth, optional labels_only (default false; true = the events only make the anchors near them
-    *ignore*: no host excluded, no near_real; for a low-threshold catalogue with many false alarms)}."""
+    """Real FD events from catalogue files (any detector) and the reference FDs of the config.
+
+    Args:
+        files: list of {file: path relative to the repo root or absolute (columns `onset` and optionally
+            `depth`), optional min_depth, optional labels_only (default false; true = the events only make the
+            anchors near them *ignore*: no host excluded, no near_real; for a low-threshold catalogue with many
+            false alarms)}.
+        root: repo root (for the relative paths).
+        reference_fds: config channel_selection.reference_fds (start..end), or None.
+    Returns:
+        Events sorted by onset: onset, end, depth (NaN = unknown = strong), source, labels_only.
+    """
     rows = []
     for f in files or []:
         p = Path(f["file"])
@@ -151,10 +172,15 @@ def _near(times: pd.DatetimeIndex, real: pd.DataFrame, pad: pd.Timedelta) -> np.
 # Possible visible spans
 # ----------------------------------------------------------------------------------------------------
 def visible_starts(h: pd.DataFrame, blocks: pd.DataFrame, dc: dict) -> pd.DataFrame:
-    """All hours that can start a visible span: the span [start, start + visible_d) inside the interior
-    of one block (margin from its edges and from the scope edges) and enough valid gcr hours in it.
-    The warm-up before it is cut at the start of the table when needed (as in the real pipeline).
-    Returns start, block."""
+    """All hours that can start a visible span: the span [start, start + visible_d) inside the interior of one block
+    (margin from its edges and from the scope edges) and enough valid gcr hours in it. The warm-up before it is cut
+    at the start of the table when needed (as in the real pipeline).
+
+    Args:
+        h: real hourly table; blocks: `month_blocks`; dc: config `dataset`.
+    Returns:
+        start, block.
+    """
     vis = dc["visible_d"] * D
     margin = dc["block_margin_d"] * D
     valid = h["gcr_counts"].notna().astype(float)
@@ -178,10 +204,22 @@ def visible_starts(h: pd.DataFrame, blocks: pd.DataFrame, dc: dict) -> pd.DataFr
 # ----------------------------------------------------------------------------------------------------
 def anchor_labels(times, events: pd.DataFrame, real_onsets=(), pos_h: float = 6, ignore_h: float = 24,
                   min_depth: float = 0.02, real_ignore_h: float = 48, depth_col: str = "depth_gcr") -> np.ndarray:
-    """Label of every anchor hour (NOTES §7.1): 1 if a true onset with depth >= min_depth is within
-    ±pos_h; -1 (ignore) if a true onset of any depth is within ±ignore_h (so a whole FD shallower than
-    min_depth is ignored, not positive), or a real event of the catalogues within ±real_ignore_h; 0
-    otherwise. A positive always wins."""
+    """Label of every anchor hour (NOTES §7.1). Hours near a shallow or real event are ignored rather than negative,
+    so that the model is not taught that an FD is not an FD.
+
+    Args:
+        times: anchor hours.
+        events: injected events (onset and depth_col).
+        real_onsets: onsets of real events of the catalogues.
+        pos_h: half-width of the positive zone around an onset deeper than min_depth (hours).
+        ignore_h: half-width of the ignore zone around any injected onset (so a whole FD shallower than min_depth
+            is ignored, not positive).
+        min_depth: smallest depth of a positive.
+        real_ignore_h: half-width of the ignore zone around a real event (hours).
+        depth_col: depth column of `events`.
+    Returns:
+        int8 array: 1 positive, -1 ignore, 0 negative (a positive always wins over ignore).
+    """
     t = pd.DatetimeIndex(times)
     lab = np.zeros(len(t), dtype=np.int8)
     pos = np.zeros(len(t), dtype=bool)
@@ -201,8 +239,16 @@ def anchor_labels(times, events: pd.DataFrame, real_onsets=(), pos_h: float = 6,
 
 
 def add_labels(hours: pd.DataFrame, events: pd.DataFrame, windows: pd.DataFrame, **kw) -> pd.Series:
-    """Hourly labels of saved windows (hours with `window_id`, `time`), from the event table and the real
-    events listed in `windows.real_onsets`. Keyword arguments as in `anchor_labels`."""
+    """Hourly labels of saved windows, from the event table and the real events listed in `windows.real_onsets`.
+
+    Args:
+        hours: visible hours (window_id, time).
+        events: events of the windows.
+        windows: window table (real_onsets).
+        **kw: tolerances of `anchor_labels`.
+    Returns:
+        Labels on the index of hours.
+    """
     out = pd.Series(np.zeros(len(hours), dtype=np.int8), index=hours.index, name="label")
     ev = events.groupby("window_id")
     real = windows.set_index("window_id")["real_onsets"]
@@ -214,15 +260,28 @@ def add_labels(hours: pd.DataFrame, events: pd.DataFrame, windows: pd.DataFrame,
 
 
 def electron_counts(hours: pd.DataFrame) -> pd.Series:
-    """Electron part of gcr (gcr minus ch8) per hour; NaN if the two coverages differ."""
+    """Electron part of gcr (gcr minus ch8) per hour, an independent measurement of the same GCR flux.
+
+    Args:
+        hours: table with gcr_counts, ch8_counts, n_valid_gcr, n_valid_ch.
+    Returns:
+        The electron counts; NaN if the two coverages differ (the difference would mix different minutes).
+    """
     same = hours["n_valid_gcr"] == hours["n_valid_ch"]
     return (hours["gcr_counts"] - hours["ch8_counts"]).where(same)
 
 
 def gold_overlap(windows: pd.DataFrame, gold_onsets, days: float = 14) -> pd.DataFrame:
-    """Windows whose visible span is within `days` of a gold-set event (they must not be used to train a
-    model tested on that event). Returns window_id, gold onset and distance in days (0 = inside the span).
-    Fix: add the gold events to `dataset.exclude_catalogues` and regenerate."""
+    """Windows whose visible span is within `days` of a gold-set event: they must not be used to train a model tested
+    on that event. Fix: add the gold events to `dataset.exclude_catalogues` and regenerate.
+
+    Args:
+        windows: window table (vis_start, vis_end).
+        gold_onsets: onsets of the gold-set events.
+        days: distance (days).
+    Returns:
+        window_id, gold_onset and distance_d (days, 0 = inside the span).
+    """
     rows = []
     for g in gold_onsets:
         g = pd.Timestamp(g)
@@ -236,13 +295,32 @@ def gold_overlap(windows: pd.DataFrame, gold_onsets, days: float = 14) -> pd.Dat
 # ----------------------------------------------------------------------------------------------------
 # Observed depth (same measure as the injector study, scripts/09_injector_study.py)
 # ----------------------------------------------------------------------------------------------------
-def observed_depth(wr: pd.DataFrame, t: pd.Timestamp) -> float:
-    """Depth of the gcr decrease after t on the derived window: minimum of the 6 h mean of x_rel (sep_gcr
-    hours removed) in [t, t + 5 d] below its median of the 72 h before t."""
+def drop_curve(wr: pd.DataFrame, t: pd.Timestamp) -> pd.Series:
+    """Deviation of gcr from its level before t, on the derived window.
+
+    6 h mean of x_rel (sep_gcr hours removed, so an SEP does not fill the decrease) minus its median over
+    the 72 h before t (0 if that median is undefined): an FD starting at t gives a negative dip.
+
+    Args:
+        wr: derived window (`synthetic.rederive`) with gcr_xrel and sep_gcr.
+        t: onset time.
+    Returns:
+        Hourly series on the index of `wr`.
+    """
     xm = wr["gcr_xrel"].where(~wr["sep_gcr"].astype(bool))
     lev = xm.loc[t - 72 * H:t - H].median()
-    y = xm.rolling(6, center=True, min_periods=3).mean() - (lev if np.isfinite(lev) else 0)
-    seg = y.loc[t:t + 5 * 24 * H].dropna()
+    return xm.rolling(6, center=True, min_periods=3).mean() - (lev if np.isfinite(lev) else 0)
+
+
+def observed_depth(wr: pd.DataFrame, t: pd.Timestamp) -> float:
+    """Depth of the gcr decrease after t on the derived window, as the detectors would see it.
+
+    Args:
+        wr: derived window; t: onset.
+    Returns:
+        Minimum of `drop_curve` in [t, t + 5 d] with the sign changed (NaN if there is no valid hour).
+    """
+    seg = drop_curve(wr, t).loc[t:t + 5 * 24 * H].dropna()
     return -float(seg.min()) if len(seg) else np.nan
 
 
@@ -288,11 +366,9 @@ def _pools(h: pd.DataFrame, starts: pd.DataFrame, real: pd.DataFrame, dc: dict) 
 
 
 def _fd_record(w: pd.DataFrame, t: pd.Timestamp, fd: dict, wid: int, kind: str) -> dict:
-    share8 = float((w["ch8_counts"] / w["gcr_counts"]).median())
     bottom_h = syn.fd_depth_v2(np.array([0.0]), fd)[1]
     return {"window_id": wid, "kind": kind, "onset": t, "bottom": t + bottom_h * H,
-            "depth_ch8": fd["depth"],
-            "depth_gcr": fd["depth"] * (share8 + (1 - share8) * fd["ratio"]["electrons"]),
+            "depth_ch8": fd["depth"], "depth_gcr": syn.combined_depth(w, fd),
             "fall_h": fd["fall_h"], "slow": bool(fd.get("slow", False)), "tau_d": fd["tau_d"],
             "two_step": fd["two_step"], "step_frac": fd["step_frac"], "step_delay_h": fd["step_delay_h"],
             "plateau_h": fd["plateau_h"], "pre_depth": fd["pre_depth"], "pre_h": fd["pre_h"],
@@ -300,7 +376,14 @@ def _fd_record(w: pd.DataFrame, t: pd.Timestamp, fd: dict, wid: int, kind: str) 
 
 
 def prepare(h: pd.DataFrame, cfg: dict, real: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
-    """Blocks with their usable host hours and folds, the allowed visible starts and the pools per type."""
+    """Everything the builder needs before drawing the windows.
+
+    Args:
+        h: real hourly table; cfg: configuration; real: real events (`load_catalogues`).
+    Returns:
+        The blocks with their usable host hours and folds, the allowed visible starts (with fd_ok, neg_ok,
+        mirror_ok) and the pools per window type (`_pools`).
+    """
     dc = cfg["dataset"]
     blocks = month_blocks(h)
     starts = visible_starts(h, blocks, dc)
@@ -315,35 +398,122 @@ def prepare(h: pd.DataFrame, cfg: dict, real: pd.DataFrame) -> tuple[pd.DataFram
     return blocks, starts, pools
 
 
+def _mirror_hosts(h: pd.DataFrame, dc: dict) -> pd.DataFrame | None:
+    """Host table of the mirror windows (hard negatives, NOTES §6.3): GCR counts reflected around their slow
+    reference (calibration.mirror_table), with every SEP-flagged hour left out of the reference. None if the
+    dataset has no mirror window."""
+    if _counts(dc)["mirror"] == 0:
+        return None
+    from .calibration import mirror_table
+    return mirror_table(h, ["ch8", "gcr"], h[list(FLAG_COLS)].fillna(False).astype(bool).any(axis=1),
+                        dc.get("mirror_days", 27))
+
+
+def _draw_host(rng, typ: str, pool, lo_i, hi_i, on_idx, dc: dict) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """Visible start of a window of type `typ` and its reference time: for an FD, an allowed onset hour in
+    [start + lo, start + hi] (`_pools`); otherwise a random hour at the same offsets."""
+    j = int(rng.integers(len(pool)))
+    vs = pool[j]
+    if typ == "fd":
+        t = on_idx[int(rng.integers(lo_i[j], hi_i[j]))]
+    else:
+        off_lo, off_hi = dc["onset_offset_d"]
+        t = (vs + float(rng.uniform(off_lo, off_hi)) * D).floor("h")
+    return vs, t
+
+
+def _inject_events(rng, w: pd.DataFrame, t: pd.Timestamp, typ: str, sc: dict, episodes: pd.DataFrame,
+                   wid: int):
+    """Inject the FD(s) and / or the SEP of one window: FD windows get an FD at t (with an SEP before it with
+    probability sep.prob, and a second FD after it with probability second_fd_prob), SEP windows an SEP only,
+    plain and mirror windows nothing.
+
+    Returns:
+        The injected window, the event records (`_fd_record`) and the SEP parameters (or None).
+    """
+    fd = syn.sample_fd_v2(rng, sc["fd"]) if typ == "fd" else None
+    p_sep = sc["sep"]["prob"] if typ == "fd" else (1.0 if typ == "sep" else 0.0)
+    sep = syn.sample_sep_v2(rng, sc["sep"], episodes) if rng.random() < p_sep else None
+    wi = syn.inject_v2(w, t, fd, sep, rng) if (fd is not None or sep is not None) else w
+    evs = []
+    if fd is not None:
+        evs.append(_fd_record(w, t, fd, wid, "fd"))
+        if rng.random() < sc["second_fd_prob"]:
+            t2 = (t + float(rng.uniform(*sc["second_fd_after_h"])) * H).floor("h")
+            fd2 = syn.sample_fd_v2(rng, sc["fd"])
+            fd2["depth"] = fd["depth"] * float(rng.uniform(*sc["second_fd_depth_ratio"]))
+            wi = syn.inject_v2(wi, t2, fd2, None, rng)
+            evs.append(_fd_record(w, t2, fd2, wid, "fd2"))
+    return wi, evs, sep
+
+
+def _window_record(wid, typ, t, vs, ve, evs, sep, wr, real, dc, block_of, fold_of) -> dict:
+    """Row of the `windows` table: fold, block, visible span, injected events and SEP, the real onsets that give
+    ignore labels (none for a mirror window: a reflected real event is a rise, not an FD) and the share of the
+    visible hours with gcr data."""
+    real_ign = dc["real_ignore_h"]
+    r_in = real[(real["onset"] >= vs - real_ign * H) & (real["onset"] < ve + real_ign * H)]
+    if typ == "mirror":
+        r_in = r_in.iloc[:0]
+    blk = int(block_of[vs])
+    rec = {"window_id": wid, "fold": int(fold_of[blk]), "block": blk, "type": typ, "t_ref": t,
+           "vis_start": vs, "vis_end": ve, "n_events": len(evs), "has_sep": sep is not None,
+           "second_fd": len(evs) > 1, "real_onsets": ";".join(str(x) for x in r_in["onset"]),
+           "valid_frac": float(wr.loc[vs:ve - H, "gcr_counts"].notna().mean())}
+    if sep is not None:
+        rec.update(sep_lead_h=sep["lead_h"], sep_rise_h=sep["rise_h"], sep_boost=sep["boost"],
+                   sep_amp_gcr=sep["amp"]["gcr"], sep_amp_ch1=sep["amp"]["ch1"],
+                   sep_amp_hi2=sep["amp"]["hi2"], sep_episode=sep["episode"])
+    return rec
+
+
+def _null_table(h: pd.DataFrame, blocks: pd.DataFrame, real: pd.DataFrame, dc: dict) -> pd.DataFrame:
+    """Real in-scope hours of every month block with its fold, and `near_real`: within negative_clear_d of a known
+    real event, where a detection is not a false alarm (NOTES §7.4)."""
+    null = []
+    for _, b in blocks.iterrows():
+        seg = h.loc[(h.index >= b["start"]) & (h.index < b["end"]) & h["in_scope"].astype(bool), SAVE_COLS].copy()
+        seg.insert(0, "time", seg.index)
+        seg.insert(1, "near_real", _near(pd.DatetimeIndex(seg["time"]), _excluding(real),
+                                         dc["negative_clear_d"] * D))
+        seg.insert(0, "fold", int(b["fold"]))
+        seg.insert(0, "block", int(b["block"]))
+        null.append(seg.reset_index(drop=True))
+    return _compact(pd.concat(null, ignore_index=True)) if null else pd.DataFrame()
+
+
 def build(h: pd.DataFrame, cfg: dict, episodes: pd.DataFrame, real: pd.DataFrame, sigma: float,
           verbose: bool = False) -> dict:
-    """Build the whole dataset in memory. Returns a dict with the tables `blocks` (months, usable hours,
-    fold), `windows`, `events`, `hours` (visible hours of every window) and `null` (real hours of every
-    month with its fold, and `near_real` = within negative_clear_d of a real event of the catalogues
-    without labels_only).
+    """Build the whole dataset in memory.
 
-    h        : hourly table (scripts/01_preprocess_psa.py), with the derived columns
-    episodes : real SEP episodes (synthetic.sep_episodes), the gold-set ones already left out if wanted
-    real     : real events (load_catalogues): all of them give the ignore labels (windows.real_onsets);
-               those without labels_only are also kept out of the hosts and mark near_real
-    sigma    : robust std of gcr_z on quiet hours (for sep_gcr, as in the real pipeline)"""
+    Every window has its own random generator (SeedSequence(dataset.seed), one child per window type, one
+    grandchild per window), so the dataset is the same at every run.
+
+    Args:
+        h: hourly table (scripts/01_preprocess_psa.py), with the derived columns.
+        cfg: configuration (blocks `dataset`, `synthetic`).
+        episodes: real SEP episodes (synthetic.sep_episodes), the gold-set ones already left out if wanted.
+        real: real events (load_catalogues): all of them give the ignore labels (windows.real_onsets); those
+            without labels_only are also kept out of the hosts and mark near_real.
+        sigma: robust std of gcr_z on quiet hours (for sep_gcr, as in the real pipeline).
+        verbose: print the number of windows per type.
+    Returns:
+        Dict with the tables `blocks` (months, usable hours, fold), `windows`, `events`, `hours` (visible hours of
+        every window) and `null` (real hours of every month with its fold, and `near_real` = within
+        negative_clear_d of a real event of the catalogues without labels_only).
+    """
     sc, dc = cfg["synthetic"], cfg["dataset"]
     blocks, starts, pools = prepare(h, cfg, real)
     fold_of = blocks.set_index("block")["fold"]
     block_of = starts.set_index("start")["block"]
     vis, warm, tail = dc["visible_d"] * D, dc["warmup_d"] * D, dc["tail_d"] * D
-    off_lo, off_hi = dc["onset_offset_d"]
-    real_ign = dc["real_ignore_h"]
     on_idx = pools["on_idx"]
     windows, events, hours = [], [], []
     wid = 0
-    hm = None
-    if _counts(dc)["mirror"] > 0:   # hard negatives (NOTES §6.3): GCR counts reflected around their slow reference
-        from .calibration import mirror_table
-        hm = mirror_table(h, ["ch8", "gcr"], h[list(FLAG_COLS)].fillna(False).astype(bool).any(axis=1),
-                          dc.get("mirror_days", 27))
+    hm = _mirror_hosts(h, dc)
     for typ, sseq in zip(TYPES, np.random.SeedSequence(dc["seed"]).spawn(len(TYPES))):
         k = _counts(dc)[typ]
+        lo_i = hi_i = None
         if typ == "fd":
             pool, lo_i, hi_i = pools["fd"]
         elif typ == "mirror":
@@ -355,44 +525,15 @@ def build(h: pd.DataFrame, cfg: dict, episodes: pd.DataFrame, real: pd.DataFrame
                                "all the months (relax them)")
         for wseq in sseq.spawn(k):
             rng = np.random.default_rng(wseq)
-            j = int(rng.integers(len(pool)))
-            vs = pool[j]
-            if typ == "fd":
-                t = on_idx[int(rng.integers(lo_i[j], hi_i[j]))]
-            else:
-                t = (vs + float(rng.uniform(off_lo, off_hi)) * D).floor("h")
+            vs, t = _draw_host(rng, typ, pool, lo_i, hi_i, on_idx, dc)
             ve = vs + vis
             w = (hm if typ == "mirror" else h).loc[max(vs - warm, h.index[0]):ve + tail - H, HOST_COLS]
-            fd = syn.sample_fd_v2(rng, sc["fd"]) if typ == "fd" else None
-            p_sep = sc["sep"]["prob"] if typ == "fd" else (1.0 if typ == "sep" else 0.0)
-            sep = syn.sample_sep_v2(rng, sc["sep"], episodes) if rng.random() < p_sep else None
-            wi = syn.inject_v2(w, t, fd, sep, rng) if (fd is not None or sep is not None) else w
-            evs = []
-            if fd is not None:
-                evs.append(_fd_record(w, t, fd, wid, "fd"))
-                if rng.random() < sc["second_fd_prob"]:
-                    t2 = (t + float(rng.uniform(*sc["second_fd_after_h"])) * H).floor("h")
-                    fd2 = syn.sample_fd_v2(rng, sc["fd"])
-                    fd2["depth"] = fd["depth"] * float(rng.uniform(*sc["second_fd_depth_ratio"]))
-                    wi = syn.inject_v2(wi, t2, fd2, None, rng)
-                    evs.append(_fd_record(w, t2, fd2, wid, "fd2"))
+            wi, evs, sep = _inject_events(rng, w, t, typ, sc, episodes, wid)
             wr = syn.rederive(wi, cfg, sigma)
             for e in evs:
                 e["obs_depth_gcr"] = observed_depth(wr, e["onset"])
                 e["in_visible"] = bool(vs <= e["onset"] < ve)
-            r_in = real[(real["onset"] >= vs - real_ign * H) & (real["onset"] < ve + real_ign * H)]
-            if typ == "mirror":
-                r_in = r_in.iloc[:0]   # a reflected real event is a rise, not an FD: no ignore labels
-            blk = int(block_of[vs])
-            rec = {"window_id": wid, "fold": int(fold_of[blk]), "block": blk, "type": typ, "t_ref": t,
-                   "vis_start": vs, "vis_end": ve, "n_events": len(evs), "has_sep": sep is not None,
-                   "second_fd": len(evs) > 1, "real_onsets": ";".join(str(x) for x in r_in["onset"]),
-                   "valid_frac": float(wr.loc[vs:ve - H, "gcr_counts"].notna().mean())}
-            if sep is not None:
-                rec.update(sep_lead_h=sep["lead_h"], sep_rise_h=sep["rise_h"], sep_boost=sep["boost"],
-                           sep_amp_gcr=sep["amp"]["gcr"], sep_amp_ch1=sep["amp"]["ch1"],
-                           sep_amp_hi2=sep["amp"]["hi2"], sep_episode=sep["episode"])
-            windows.append(rec)
+            windows.append(_window_record(wid, typ, t, vs, ve, evs, sep, wr, real, dc, block_of, fold_of))
             events.extend(evs)
             vh = wr.loc[vs:ve - H, SAVE_COLS].copy()
             vh.insert(0, "time", vh.index)
@@ -404,17 +545,7 @@ def build(h: pd.DataFrame, cfg: dict, episodes: pd.DataFrame, real: pd.DataFrame
     out = {"blocks": blocks, "windows": pd.DataFrame(windows),
            "events": pd.DataFrame(events, columns=list(events[0]) if events else ["window_id", "onset", "depth_gcr"]),
            "hours": _compact(pd.concat(hours, ignore_index=True)) if hours else pd.DataFrame()}
-    null = []
-    for _, b in blocks.iterrows():
-        seg = h.loc[(h.index >= b["start"]) & (h.index < b["end"]) & h["in_scope"].astype(bool), SAVE_COLS].copy()
-        seg.insert(0, "time", seg.index)
-        # near a known real event: a detection there is not a false alarm (NOTES §7.4)
-        seg.insert(1, "near_real", _near(pd.DatetimeIndex(seg["time"]), _excluding(real),
-                                         dc["negative_clear_d"] * D))
-        seg.insert(0, "fold", int(b["fold"]))
-        seg.insert(0, "block", int(b["block"]))
-        null.append(seg.reset_index(drop=True))
-    out["null"] = _compact(pd.concat(null, ignore_index=True)) if null else pd.DataFrame()
+    out["null"] = _null_table(h, blocks, real, dc)
     return out
 
 
@@ -430,7 +561,14 @@ def _compact(df: pd.DataFrame) -> pd.DataFrame:
 
 def save(ds: dict, out_dir: Path, cfg: dict, part_windows: int = 2000) -> list[Path]:
     """Write the tables of `build` as Parquet (+ the config used) into out_dir; the visible hours go to
-    `hours/fold-<k>-part-<i>.parquet` (`part_windows` windows per file, a few tens of MB)."""
+    `hours/fold-<k>-part-<i>.parquet` (a few tens of MB per file), the old hour files are removed first.
+
+    Args:
+        ds: output of `build`; out_dir: output folder; cfg: configuration.
+        part_windows: windows per hour file.
+    Returns:
+        The files written.
+    """
     import yaml
     out_dir.mkdir(parents=True, exist_ok=True)
     files = []
@@ -461,10 +599,17 @@ def save(ds: dict, out_dir: Path, cfg: dict, part_windows: int = 2000) -> list[P
 
 
 def load(out_dir: Path, folds=None, labels: bool = True, **label_kw) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Hours, windows and events of the given folds (None = all; e.g. folds=[0, 1, 2, 3] to train and
-    folds=[4] to validate). Adds the electron part `elec_counts` and, unless labels=False, the hourly
-    `label` column (anchor_labels) with the tolerances of the dataset's config_used.yaml (dataset.labels,
-    dataset.real_ignore_h), which keyword arguments can override."""
+    """Hours, windows and events of the given folds, read from a saved dataset.
+
+    Args:
+        out_dir: dataset folder (`save`).
+        folds: fold or list of folds (None = all; e.g. folds=[0, 1, 2, 3] to train and folds=[4] to validate).
+        labels: add the hourly `label` column (anchor_labels) with the tolerances of the dataset's
+            config_used.yaml (dataset.labels, dataset.real_ignore_h).
+        **label_kw: tolerances that override those of config_used.yaml.
+    Returns:
+        hours (with the electron part `elec_counts` and `label`), windows, events.
+    """
     import yaml
     out_dir = Path(out_dir)
     used = yaml.safe_load((out_dir / "config_used.yaml").read_text(encoding="utf-8"))["dataset"]

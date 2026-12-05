@@ -21,7 +21,6 @@ Detectors (calibration.DETECTORS): B0 on ch8 (gaps version), B1 and B2 on gcr an
    Detected = a candidate with onset in [t - 48 h, t + 72 h] (calibration.hit).
 """
 import argparse
-import importlib.util
 import sys
 import time
 from pathlib import Path
@@ -34,7 +33,8 @@ import pandas as pd  # noqa: E402
 from radem_fd import calibration as cal  # noqa: E402
 from radem_fd import synthetic as syn  # noqa: E402
 from radem_fd.config import load_config, path  # noqa: E402
-from radem_fd.preprocessing import robust_std  # noqa: E402
+
+from radem_fd.utils import load_script, save_figure  # noqa: E402
 
 H = pd.Timedelta("1h")
 DEPTH_BINS = [0.01, 0.02, 0.03, 0.05, 0.08, 0.14, 0.30]
@@ -42,10 +42,7 @@ DEPTH_BINS = [0.01, 0.02, 0.03, 0.05, 0.08, 0.14, 0.30]
 
 def injector_study():
     """scripts/09_injector_study.py as a module (host selection and window columns of the injector)."""
-    spec = importlib.util.spec_from_file_location("s09", Path(__file__).with_name("09_injector_study.py"))
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
+    return load_script("09_injector_study.py", "s09")
 
 
 def normal_mask(det: cal.Detector, w: pd.DataFrame):
@@ -98,14 +95,22 @@ def injected_windows(h, cfg, n_fd, n_null, n_sep):
             wi = syn.inject_v2(wi, t2, fd2, None, rng)
         row = {"kind": kind, "onset": t, "has_sep": sep is not None}
         if fd is not None:
-            share8 = float((w["ch8_counts"] / w["gcr_counts"]).median())
-            row.update(depth_ch8=fd["depth"],
-                       depth_gcr=fd["depth"] * (share8 + (1 - share8) * fd["ratio"]["electrons"]),
-                       fall_h=fd["fall_h"], slow=fd["slow"], tau_d=fd["tau_d"], two_step=fd["two_step"])
+            row.update(depth_ch8=fd["depth"], depth_gcr=syn.combined_depth(w, fd), fall_h=fd["fall_h"],
+                       slow=fd["slow"], tau_d=fd["tau_d"], two_step=fd["two_step"])
         yield row, wi
 
 
 def run_injections(h, cfg, sigma, thresholds, n_fd, n_null, n_sep) -> pd.DataFrame:
+    """Every detector in its normal configuration on the same injected windows (`injected_windows`), at the
+    thresholds of every target false-alarm rate.
+
+    Args:
+        h: real hourly table; cfg: configuration; sigma: `synthetic.quiet_gcr_sigma`.
+        thresholds: {detector: {target: threshold}}.
+        n_fd, n_null, n_sep: windows with an FD, without anything, with an SEP only.
+    Returns:
+        One row per window with its injected parameters and, per detector and target, hit and onset error.
+    """
     rows, t_start = [], time.time()
     n = n_fd + n_null + n_sep
     for i, (row, wi) in enumerate(injected_windows(h, cfg, n_fd, n_null, n_sep)):
@@ -124,6 +129,15 @@ def run_injections(h, cfg, sigma, thresholds, n_fd, n_null, n_sep) -> pd.DataFra
 
 
 def recall_table(inj: pd.DataFrame, thresholds, per_month) -> pd.DataFrame:
+    """Recall per detector, target rate and depth bin, corrected for chance with the NULL windows; SEP-only windows
+    give the false detections caused by an SEP alone.
+
+    Args:
+        inj: `run_injections`; thresholds: {detector: {target: threshold}}.
+        per_month: {(detector, target): real candidates per month} (`candidates_per_month`).
+    Returns:
+        One row per detector, target and depth bin (plus "> 5%" and "all").
+    """
     fd, null, sep = (inj[inj["kind"] == k] for k in ("FD", "NULL", "SEP"))
     rows = []
     for det in cal.DETECTORS:
@@ -153,6 +167,13 @@ def recall_table(inj: pd.DataFrame, thresholds, per_month) -> pd.DataFrame:
 
 
 def plot(far: pd.DataFrame, rec: pd.DataFrame, target: float, out_base: Path):
+    """Figure of the calibration: (a) real candidates vs mirror false alarms per month over the threshold scan, (b)
+    corrected recall per depth bin at the target rate.
+
+    Args:
+        far: mirror-test table; rec: `recall_table`; target: false-alarm rate of panel (b).
+        out_base: output path without extension (PNG and PDF).
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -188,10 +209,7 @@ def plot(far: pd.DataFrame, rec: pd.DataFrame, target: float, out_base: Path):
             ax.spines[s].set_visible(False)
     a.legend(fontsize=8, frameon=False)
     fig.tight_layout()
-    out_base.parent.mkdir(parents=True, exist_ok=True)
-    for ext in ("png", "pdf"):
-        fig.savefig(out_base.with_suffix(f".{ext}"), dpi=150)
-    plt.close(fig)
+    save_figure(fig, out_base, dpi=150)
 
 
 def main():
@@ -234,8 +252,7 @@ def main():
     print("\nThresholds at the target false-alarm rates (mirror test, SEP hours removed):")
     print(thr_tab.to_string(index=False, float_format=lambda v: f"{v:.4g}"))
 
-    quiet = scope & ~h["sep_flag"].astype(bool)
-    sigma = robust_std(h["gcr_z"][quiet])
+    sigma = syn.quiet_gcr_sigma(h)
     inj = run_injections(h, cfg, sigma, thresholds, args.n_fd, args.n_null, args.n_sep)
     inj.to_csv(tables / "threshold_calibration_injections.csv", index=False)
     rec = recall_table(inj, thresholds, candidates_per_month(h, cfg, thresholds))

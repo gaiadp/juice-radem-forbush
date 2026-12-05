@@ -37,6 +37,14 @@ DEPTH = "gcr_min_rel"
 
 
 def real_sets(tab: Path) -> dict:
+    """Sets of real FD onsets to compare with the synthetic ones: the B1 + B2 gcr catalogues (merged within 48 h)
+    and the certain + probable events of the gold set, when available.
+
+    Args:
+        tab: results/tables.
+    Returns:
+        {set name: onsets}.
+    """
     sets = {}
     cats = [tab / f"candidates_{d}_gcr.csv" for d in ("B1", "B2")]
     have = [f for f in cats if f.exists()]
@@ -52,6 +60,14 @@ def real_sets(tab: Path) -> dict:
 
 
 def synthetic_fd_anchors(f_dir: Path, cols: list[str], offset_h: float, seed: int) -> pd.DataFrame:
+    """One anchor per synthetic FD window, within offset_h of its injected onset (same distance as the real anchors).
+
+    Args:
+        f_dir: feature folder (scripts/15); cols: features to read; offset_h: largest |anchor - onset| (hours).
+        seed: seed of the choice.
+    Returns:
+        The anchors with window_id, type, ev_row, ev_dt_h and the features.
+    """
     rng = np.random.default_rng(seed)
     parts = []
     for f in sorted(f_dir.glob("anchors-fold-*.parquet")):
@@ -62,14 +78,15 @@ def synthetic_fd_anchors(f_dir: Path, cols: list[str], offset_h: float, seed: in
     return pd.concat(parts, ignore_index=True)
 
 
-def auc(y: np.ndarray, s: np.ndarray) -> float:
-    from sklearn.metrics import roc_auc_score
-    ok = np.isfinite(s)
-    y, s = y[ok], s[ok]
-    return float(roc_auc_score(y, s)) if len(np.unique(y)) == 2 else np.nan
-
-
 def cv_scores(X: pd.DataFrame, y: np.ndarray, repeats: int, seed: int) -> np.ndarray:
+    """Out-of-fold scores of a small gradient-boosting classifier real vs synthetic (stratified k-fold, k <= 5,
+    averaged over repeats). An AUC near 0.5 means the classifier cannot tell the injected FDs from the real ones.
+
+    Args:
+        X: features; y: 1 = real, 0 = synthetic; repeats: repetitions with different splits; seed: random seed.
+    Returns:
+        Mean out-of-fold score of every row.
+    """
     from sklearn.ensemble import HistGradientBoostingClassifier
     from sklearn.model_selection import StratifiedKFold
     k = int(min(5, y.sum(), (1 - y).sum()))
@@ -84,12 +101,19 @@ def cv_scores(X: pd.DataFrame, y: np.ndarray, repeats: int, seed: int) -> np.nda
 
 
 def boot_ci(y: np.ndarray, s: np.ndarray, n: int, seed: int) -> tuple[float, float]:
+    """95 % bootstrap interval of the ROC AUC (positives and negatives resampled separately).
+
+    Args:
+        y: labels; s: scores; n: resamples; seed: random seed.
+    Returns:
+        (2.5 %, 97.5 %) percentiles.
+    """
     rng = np.random.default_rng(seed)
     pos, neg = np.flatnonzero(y == 1), np.flatnonzero(y == 0)
     v = []
     for _ in range(n):
         i = np.r_[rng.choice(pos, len(pos)), rng.choice(neg, len(neg))]
-        v.append(auc(y[i], s[i]))
+        v.append(mdl.roc_auc(y[i], s[i]))
     return tuple(np.nanpercentile(v, [2.5, 97.5]))
 
 
@@ -126,14 +150,14 @@ def main():
         X = pd.concat([real, s], ignore_index=True)
         y = np.r_[np.ones(len(real), dtype=int), np.zeros(len(s), dtype=int)]
         sc = cv_scores(X, y, args.repeats, seed)
-        a = auc(y, sc)
+        a = mdl.roc_auc(y, sc)
         lo, hi = boot_ci(y, sc, args.bootstrap, seed)
         rows.append({"real_set": name, "n_real": len(real), "n_real_outside_scope": len(t) - len(real),
                      "n_synthetic": len(s), "auc": a, "auc_lo95": lo, "auc_hi95": hi,
                      "depth_median_real": float(real[DEPTH].median()), "depth_median_synthetic": float(s[DEPTH].median())})
         for c in cols:
             xr, xs = real[c].to_numpy(dtype=float), s[c].to_numpy(dtype=float)
-            fa = auc(np.r_[np.ones(len(xr)), np.zeros(len(xs))], np.r_[xr, xs])
+            fa = mdl.roc_auc(np.r_[np.ones(len(xr)), np.zeros(len(xs))], np.r_[xr, xs])
             feats.append({"real_set": name, "feature": c, "auc": fa, "separation": abs(fa - 0.5) * 2 if np.isfinite(fa) else np.nan,
                           "median_real": float(np.nanmedian(xr)) if np.isfinite(xr).any() else np.nan,
                           "median_synthetic": float(np.nanmedian(xs)) if np.isfinite(xs).any() else np.nan,

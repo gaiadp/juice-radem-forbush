@@ -6,9 +6,17 @@ import pandas as pd
 def fd_profile(t_h: np.ndarray, onset_h: float, amplitude: float, fall_h: float,
                tau_d: float, two_step: bool = False, step_frac: float = 0.5,
                step_delay_h: float = 8.0) -> np.ndarray:
-    """Multiplicative factor f(t) <= 1: linear fall to (1-amplitude) in fall_h hours,
-    then exponential recovery with time constant tau_d days. Optional two-step shape
-    (shock + ejecta, Cane 2000): first step = step_frac*amplitude, second after step_delay_h.
+    """First-version FD profile: multiplicative factor f(t) <= 1, linear fall to (1-amplitude) in fall_h hours, then
+    exponential recovery with time constant tau_d days. Optional two-step shape (shock + ejecta, Cane 2000): first
+    step = step_frac*amplitude, second after step_delay_h.
+
+    Args:
+        t_h: times (hours).
+        onset_h: onset time (hours, same origin as t_h).
+        amplitude: relative depth; fall_h: duration of the fall (hours); tau_d: recovery time (days).
+        two_step, step_frac, step_delay_h: two-step shape (fraction of the first step, delay of the second).
+    Returns:
+        f(t), same shape as t_h (decrease clipped at 95 %).
     """
     def one(t0, a, fall):
         dt = t_h - t0
@@ -25,6 +33,15 @@ def fd_profile(t_h: np.ndarray, onset_h: float, amplitude: float, fall_h: float,
 
 
 def sample_params(rng: np.random.Generator, cfg: dict) -> dict:
+    """Random parameters of a first-version FD (`inject`): amplitude log-uniform (shallow events as likely per
+    decade as deep ones), fall time and recovery time uniform, two-step shape with probability two_step_prob.
+
+    Args:
+        rng: random generator.
+        cfg: ranges amplitude, fall_time_h, recovery_tau_d and two_step_prob.
+    Returns:
+        Dict amplitude, fall_h, tau_d, two_step.
+    """
     lo, hi = cfg["amplitude"]
     return dict(
         amplitude=float(np.exp(rng.uniform(np.log(lo), np.log(hi)))),
@@ -36,10 +53,19 @@ def sample_params(rng: np.random.Generator, cfg: dict) -> dict:
 
 def inject(counts: pd.DataFrame, onset: pd.Timestamp, params: dict,
            channels: list[str], rng: np.random.Generator) -> pd.DataFrame:
-    """Inject an FD into hourly COUNTS by binomial thinning: Binomial(N, f) keeps the data
-    exactly Poisson with mean f*lambda (f <= 1), so noise stays realistic.
+    """Inject a first-version FD into hourly COUNTS by binomial thinning: Binomial(N, f) keeps the data exactly
+    Poisson with mean f*lambda (f <= 1), so noise stays realistic.
 
     TODO: scale the amplitude per channel as P_i^-gamma (rigidity dependence, NOTES.md §2.4).
+
+    Args:
+        counts: hourly counts (NaN = missing, left unchanged).
+        onset: FD onset time.
+        params: FD parameters (`sample_params`).
+        channels: columns to thin.
+        rng: random generator.
+    Returns:
+        A copy of counts with the thinned channels.
     """
     out = counts.copy()
     t_h = (out.index - onset) / pd.Timedelta("1h")
@@ -71,7 +97,16 @@ def _logu(rng, lo, hi):
 
 
 def sample_fd_v2(rng: np.random.Generator, c: dict) -> dict:
-    """Random FD parameters for the v2 profile from the config block `synthetic.fd` (ranges)."""
+    """Random FD parameters for the v2 profile (`fd_depth_v2`): depth, durations and probabilities drawn from the
+    ranges of the config block, mostly log-uniform (every scale equally likely).
+
+    Args:
+        rng: random generator.
+        c: config block `synthetic.fd`.
+    Returns:
+        Dict depth, fall_h, slow, tau_d, two_step, step_frac, step_delay_h, plateau_h, pre_depth, pre_h and ratio
+        ({channel: depth relative to ch8}).
+    """
     slow = rng.random() < c.get("slow_prob", 0.0)  # slow main phase (long ejecta passage, CIR-like)
     p = {"depth": _logu(rng, *c["depth"]),
          "fall_h": _logu(rng, *c["slow_fall_h"]) if slow else _logu(rng, *c["fall_h"]), "slow": bool(slow),
@@ -86,10 +121,17 @@ def sample_fd_v2(rng: np.random.Generator, c: dict) -> dict:
 
 
 def fd_depth_v2(t_h: np.ndarray, p: dict) -> tuple[np.ndarray, float]:
-    """Relative decrease d(t) >= 0 of the v2 profile (factor f = 1 - ratio * d) and the time of the
-    bottom (h). Main phase = one linear ramp, or two ramps (shock/sheath, then ejecta: Cane 2000) of
-    step_frac and 1 - step_frac of the depth, the second starting step_delay_h later; optional plateau;
-    exponential recovery with tau_d; optional small pre-decrease (loss cone) before the onset."""
+    """Relative decrease d(t) >= 0 of the v2 profile (factor f = 1 - ratio * d). Main phase = one linear ramp, or two
+    ramps (shock/sheath, then ejecta: Cane 2000) of step_frac and 1 - step_frac of the depth, the second starting
+    step_delay_h later; optional plateau; exponential recovery with tau_d; optional small pre-decrease (loss cone)
+    before the onset.
+
+    Args:
+        t_h: hours from the onset.
+        p: FD parameters (`sample_fd_v2`).
+    Returns:
+        d(t) (clipped at 0.95) and the time of the bottom (hours after the onset, before the plateau).
+    """
     t = np.asarray(t_h, dtype=float)
     A = p["depth"]
     if p["two_step"]:
@@ -110,9 +152,18 @@ def fd_depth_v2(t_h: np.ndarray, p: dict) -> tuple[np.ndarray, float]:
 
 
 def sample_sep_v2(rng: np.random.Generator, c: dict, episodes: pd.DataFrame) -> dict:
-    """SEP before the FD: amplitudes and time scales of a REAL SEP episode of the data (bootstrap,
-    table `episodes`, NOTES §2.5), each jittered by a log-normal factor; lead time before the FD onset
-    from the config block `synthetic.sep`."""
+    """SEP before the FD: amplitudes and time scales of a REAL SEP episode of the data (bootstrap, NOTES §2.5), each
+    jittered by a log-normal factor; lead time before the FD onset from the config block. An optional boost
+    extrapolates to SEPs larger than those of the pool.
+
+    Args:
+        rng: random generator.
+        c: config block `synthetic.sep`.
+        episodes: real SEP episodes (`sep_episodes`).
+    Returns:
+        Dict lead_h, rise_h, boost, amp and efold_h ({channel: value} for ch1, ch2, hi2, ch8, gcr), episode (start
+        of the episode used).
+    """
     e = episodes.iloc[int(rng.integers(len(episodes)))]
     j = lambda: float(np.exp(rng.normal(0, c["jitter_ln"])))  # noqa: E731
     amp = j()
@@ -134,7 +185,13 @@ def sample_sep_v2(rng: np.random.Generator, c: dict, episodes: pd.DataFrame) -> 
 
 
 def sep_shape(t_h: np.ndarray, start_h: float, rise_h: float, efold_h: float) -> np.ndarray:
-    """Normalised SEP time profile (peak 1): linear rise, exponential decay."""
+    """Normalised SEP time profile (peak 1): linear rise, exponential decay.
+
+    Args:
+        t_h: times (hours); start_h: start of the rise; rise_h: rise time; efold_h: e-folding time of the decay.
+    Returns:
+        The profile, 0 before start_h.
+    """
     t = np.asarray(t_h, dtype=float) - start_h
     return np.where(t < 0, 0.0, np.where(t < rise_h, t / rise_h, np.exp(-np.maximum(t - rise_h, 0.0) / efold_h)))
 
@@ -150,11 +207,19 @@ def _quiet_rate(w: pd.DataFrame, c: str, onset: pd.Timestamp) -> pd.Series:
 
 def inject_v2(w: pd.DataFrame, onset: pd.Timestamp, fd: dict | None, sep: dict | None,
               rng: np.random.Generator) -> pd.DataFrame:
-    """Inject an FD (binomial thinning, NOTES §6.3) and/or an SEP (added Poisson counts) into the
-    hourly counts of the window `w` (columns {c}_counts, {c}_rate, n_valid_*). The gcr counts are split
-    into their ch8 part and the rest (ELECTRONS), thinned separately with their own depth ratio.
-    Returns a copy with counts and rates updated; baselines and flags must then be recomputed
-    (`rederive`)."""
+    """Inject an FD (binomial thinning, NOTES §6.3) and/or an SEP (added Poisson counts) into the hourly counts of a
+    window. The gcr counts are split into their ch8 part and the rest (ELECTRONS), thinned separately with their
+    own depth ratio. Baselines and flags must then be recomputed (`rederive`).
+
+    Args:
+        w: window of the hourly table (columns {c}_counts, {c}_rate, n_valid_*).
+        onset: FD onset (the SEP is placed sep["lead_h"] before it).
+        fd: FD parameters (`sample_fd_v2`) or None.
+        sep: SEP parameters (`sample_sep_v2`) or None.
+        rng: random generator.
+    Returns:
+        A copy of w with counts and rates updated.
+    """
     out = w.copy()
     t_h = np.asarray((out.index - onset) / pd.Timedelta("1h"), dtype=float)
     nvc = {"ch1": "n_valid_ch", "ch2": "n_valid_ch", "ch8": "n_valid_ch", "hi2": "n_valid_hi",
@@ -214,8 +279,17 @@ def inject_v2(w: pd.DataFrame, onset: pd.Timestamp, fd: dict | None, sep: dict |
 
 
 def rederive(w: pd.DataFrame, cfg: dict, sigma_gcr: float) -> pd.DataFrame:
-    """Recompute baselines, x_rel, z and the SEP flags of a (possibly injected) window with the code of
-    the real pipeline (preprocessing.derive_hourly), for ch8, hi2 and gcr."""
+    """Recompute baselines, x_rel, z and the SEP flags of a (possibly injected) window with the code of the real
+    pipeline (preprocessing.derive_hourly), for ch8, hi2 and gcr.
+
+    Args:
+        w: window of the hourly table (its old derived columns are dropped).
+        cfg: configuration.
+        sigma_gcr: robust std of gcr_z on the quiet hours of the whole scope (`quiet_gcr_sigma`): a short window
+            cannot measure it.
+    Returns:
+        The window with the recomputed columns.
+    """
     from .preprocessing import derive_hourly
     base = w.drop(columns=[c for c in w.columns if c.endswith(("_baseline", "_xrel", "_z"))
                            or c in ("sep_flag", "sep_gcr", "sep_tail")])
@@ -224,10 +298,51 @@ def rederive(w: pd.DataFrame, cfg: dict, sigma_gcr: float) -> pd.DataFrame:
     return pd.concat([base, der], axis=1)
 
 
+def quiet_gcr_sigma(h: pd.DataFrame) -> float:
+    """Robust std of gcr_z on the quiet hours (in scope, no sep_flag) of the real hourly table.
+
+    `rederive` needs it (sigma_gcr) to flag sep_gcr on the injected windows with the noise level of the
+    real series, as in the real pipeline.
+
+    Args:
+        h: real hourly table (scripts/01_preprocess_psa.py) with in_scope, sep_flag and gcr_z.
+    Returns:
+        The robust standard deviation (preprocessing.robust_std).
+    """
+    from .preprocessing import robust_std
+    quiet = h["in_scope"].astype(bool) & ~h["sep_flag"].astype(bool)
+    return robust_std(h["gcr_z"][quiet])
+
+
+def combined_depth(w: pd.DataFrame, fd: dict) -> float:
+    """Depth of an injected FD in the combined gcr channel.
+
+    `inject_v2` lowers ch8 by fd["depth"] and the electron part by fd["depth"] * fd["ratio"]["electrons"], so
+    the gcr depth is their mix, weighted by the share of ch8 in the gcr counts of the host window.
+
+    Args:
+        w: host window (hourly table, before injection) with ch8_counts and gcr_counts.
+        fd: FD parameters (`sample_fd_v2`).
+    Returns:
+        Relative depth of gcr (0.05 = 5 %).
+    """
+    share8 = float((w["ch8_counts"] / w["gcr_counts"]).median())
+    return fd["depth"] * (share8 + (1 - share8) * fd["ratio"]["electrons"])
+
+
 def sep_episodes(h: pd.DataFrame, merge_gap_h: int = 12, min_hours: int = 3) -> pd.DataFrame:
-    """Real SEP episodes of the hourly table (runs of sep_flag merged across gaps < merge_gap_h): peak
-    relative excess (3 h mean, vs the median of the 4 days before) of ch1, ch2, hi2, gcr, rise time of
-    ch1 (from 10% of the peak) and e-folding decay time of each channel. Input of `sample_sep_v2`."""
+    """Real SEP episodes of the hourly table (runs of sep_flag merged across gaps < merge_gap_h). Input of
+    `sample_sep_v2`.
+
+    Args:
+        h: hourly table (only the in-scope hours are used if it has in_scope).
+        merge_gap_h: runs closer than this (hours) are one episode.
+        min_hours: shorter episodes are dropped.
+    Returns:
+        One row per episode: start, dur_h and, for ch1, ch2, hi2 and gcr, the peak relative excess (3 h mean, vs
+        the median of the 4 days before) {c}_pk, the rise time from 10 % of the peak {c}_rise and the e-folding
+        decay time {c}_efold (hours).
+    """
     s = h[h["in_scope"]] if "in_scope" in h else h
     on = np.flatnonzero(s["sep_flag"].to_numpy())
     runs = []
@@ -262,9 +377,37 @@ def sep_episodes(h: pd.DataFrame, merge_gap_h: int = 12, min_hours: int = 3) -> 
     return pd.DataFrame(rows)
 
 
+def load_sep_episodes(h: pd.DataFrame, cache) -> pd.DataFrame:
+    """Real SEP episodes (`sep_episodes`), read from the CSV `cache` if it exists, otherwise computed and
+    saved there.
+
+    The cache (results/tables/injector_sep_episodes.csv) keeps the injector study (scripts/09) and the
+    dataset builder (scripts/10) on the same list of episodes.
+
+    Args:
+        h: real hourly table.
+        cache: path of the CSV file.
+    Returns:
+        One row per episode (columns of `sep_episodes`).
+    """
+    if cache.exists():
+        return pd.read_csv(cache, parse_dates=["start"])
+    episodes = sep_episodes(h)
+    episodes.to_csv(cache, index=False)
+    return episodes
+
+
 def sep_pool(episodes: pd.DataFrame, gold_onsets, days: float = 14) -> pd.DataFrame:
     """SEP episodes usable for training: those within +-days of a gold-set event are left out (config
-    synthetic.sep.exclude_gold), so the SEP context of a test event never appears in the training set."""
+    synthetic.sep.exclude_gold), so the SEP context of a test event never appears in the training set.
+
+    Args:
+        episodes: `sep_episodes`.
+        gold_onsets: onsets of the gold-set events.
+        days: exclusion half-width (days).
+    Returns:
+        The remaining episodes.
+    """
     gold = [pd.Timestamp(g) for g in gold_onsets]
     far = [all(abs((pd.Timestamp(t) - g) / pd.Timedelta("1D")) > days for g in gold) for t in episodes["start"]]
     return episodes[far].reset_index(drop=True)

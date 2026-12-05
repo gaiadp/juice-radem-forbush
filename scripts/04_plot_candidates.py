@@ -65,6 +65,13 @@ def nearest_prediction(onset: pd.Timestamp, nasa: pd.DataFrame):
 
 
 def b1_figures(cand, h, nasa, args):
+    """Quick-look figures of the B1 candidates (plotting.plot_psa_event).
+
+    Args:
+        cand: B1 catalogue; h: hourly table; nasa: NASA predictions of the period; args: command-line arguments.
+    Yields:
+        figure, onset, row of the index table, nearest prediction and its lag (hours), per candidate.
+    """
     for i, c in enumerate(cand.itertuples(), start=1):
         onset = pd.Timestamp(c.onset)
         sep_mask = getattr(c, "sep_mask", "sep_gcr")
@@ -84,6 +91,14 @@ def b1_figures(cand, h, nasa, args):
 
 
 def b2_figures(cand, h, nasa, args):
+    """Quick-look figures of the B2 candidates (plotting.plot_b2_event): phase-1 score recomputed on the whole series,
+    phase-2 fit redrawn from the catalogue columns, both onset estimates and the profile-likelihood intervals.
+
+    Args:
+        cand: B2 catalogue (scripts/12_b2_catalogue.py); h, nasa, args: as in `b1_figures`.
+    Yields:
+        As `b1_figures`.
+    """
     ch = args.channel
     missing = [k for k in B2_FIT_COLS if k not in cand]
     if missing:
@@ -141,6 +156,15 @@ def nearest_lag(onset: pd.Timestamp, onsets: pd.Series, max_h: float) -> float:
 
 
 def m1_figures(cand, h, nasa, args, tables: Path):
+    """Quick-look figures of the M1 candidates (plotting.plot_m1_event), with the cross-fitted score series of the M1
+    run of the catalogue and the nearest B1 / B2 onsets.
+
+    Args:
+        cand: M1 catalogue (scripts/20_m1_catalogue.py); h, nasa, args: as in `b1_figures`.
+        tables: folder of the B1 / B2 catalogues.
+    Yields:
+        As `b1_figures`.
+    """
     if not len(cand):
         return
     src = REPO_ROOT / str(cand["source"].iloc[0])

@@ -21,7 +21,13 @@ _DONKI = re.compile(r"/CME/(\d+)")
 
 
 def donki_id(links: pd.Series) -> pd.Series:
-    """Numeric id of the DONKI CME page (".../DONKI/view/CME/35320/-1" -> "35320"), NaN if absent."""
+    """Numeric id of the DONKI CME page (".../DONKI/view/CME/35320/-1" -> "35320").
+
+    Args:
+        links: DONKI links.
+    Returns:
+        The ids as strings, NaN if absent.
+    """
     return links.astype("string").str.extract(_DONKI, expand=False)
 
 
@@ -35,25 +41,35 @@ def _clean_text(s: pd.Series) -> pd.Series:
     return s.astype("string").str.replace("\xa0", " ").str.strip().replace("", pd.NA)
 
 
+def _prediction_columns(raw: pd.DataFrame) -> dict:
+    """Columns describing the NASA prediction of a row, common to both tutors' tables: launch_time (the
+    `activity_id` column of the files holds only the CME launch time), donki_id, link, predicted_impact_time,
+    impact_type."""
+    return {"launch_time": _utc(raw["activity_id"]),
+            "donki_id": donki_id(raw["unformatted_link"]),
+            "link": _clean_text(raw["unformatted_link"]),
+            "predicted_impact_time": _utc(raw["predicted_impact_time"]),
+            "impact_type": _clean_text(raw["impact_type"])}
+
+
 def load_matching(xlsx_path: Path, nasa: pd.DataFrame | None = None) -> pd.DataFrame:
     """Adel's table (sheet `matching_date_collection`), one row per NASA prediction.
 
-    Columns: launch_time (the `activity_id` column of the file holds only the CME launch time),
-    donki_id, link, predicted_impact_time, impact_type, match (yes / maybe / no / unevaluated),
-    match_raw, html_plot, is_example (the 24/03/2024 row used as example in the brief), fb_date,
-    timelag_d, comment, in_full_list (row also in the sheet `All juice unformatted`).
-    With `nasa` (io.load_nasa_predictions): + activity_id, the full NASA id, found by DONKI id and
-    otherwise by (launch_time, predicted_impact_time); NaN when the prediction is in no NASA list.
+    Args:
+        xlsx_path: the tutors' matching file.
+        nasa: NASA predictions (io.load_nasa_predictions) to add the full activity_id, or None.
+    Returns:
+        launch_time (the `activity_id` column of the file holds only the CME launch time), donki_id, link,
+        predicted_impact_time, impact_type, match (yes / maybe / no / unevaluated), match_raw, html_plot, is_example
+        (the 24/03/2024 row used as example in the brief), fb_date, timelag_d, comment, in_full_list (row also in the
+        sheet `All juice unformatted`). With `nasa`: + activity_id, found by DONKI id and otherwise by
+        (launch_time, predicted_impact_time); NaN when the prediction is in no NASA list.
     """
     raw = load_tutors_matching(xlsx_path)
     raw.columns = [str(c).strip() for c in raw.columns]
     match_raw = _clean_text(raw["Match with Forbush decrease"])
     out = pd.DataFrame({
-        "launch_time": _utc(raw["activity_id"]),
-        "donki_id": donki_id(raw["unformatted_link"]),
-        "link": _clean_text(raw["unformatted_link"]),
-        "predicted_impact_time": _utc(raw["predicted_impact_time"]),
-        "impact_type": _clean_text(raw["impact_type"]),
+        **_prediction_columns(raw),
         "match": match_raw.str.lower().map(MATCH_VALUES).astype("string"),
         "match_raw": match_raw,
         "html_plot": _clean_text(raw["HTML plot"]),
@@ -70,9 +86,15 @@ def load_matching(xlsx_path: Path, nasa: pd.DataFrame | None = None) -> pd.DataF
 
 
 def attach_nasa_ids(tab: pd.DataFrame, nasa: pd.DataFrame) -> pd.DataFrame:
-    """Add `activity_id` (full NASA id, e.g. 2025-01-01T02:24:00-CME-001) to a tutors' table with
-    donki_id, launch_time and predicted_impact_time. Match on the DONKI id; rows without it are matched
-    on (launch_time, predicted_impact_time)."""
+    """Add the full NASA id to a tutors' table. Match on the DONKI id; rows without it are matched on
+    (launch_time, predicted_impact_time).
+
+    Args:
+        tab: table with donki_id, launch_time and predicted_impact_time.
+        nasa: NASA predictions.
+    Returns:
+        A copy of tab with `activity_id` (e.g. 2025-01-01T02:24:00-CME-001) as first column.
+    """
     links = [c for c in nasa.columns if "link" in c.lower() and "clickable" not in c.lower()]
     ids = pd.Series(pd.NA, index=nasa.index, dtype="string")
     for c in links:
@@ -105,13 +127,17 @@ def _column(raw: pd.DataFrame, prefix: str) -> pd.Series:
 
 
 def load_catalogue(xlsx_path: Path, nasa: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Backward catalogue `possible forbush_noJuno.xlsx`: one row per CME of the catalogue, with the
-    candidate FD date when the tutors found one (header on the second row of the sheet).
+    """Backward catalogue `possible forbush_noJuno.xlsx`: one row per CME of the catalogue, with the candidate FD date
+    when the tutors found one (header on the second row of the sheet).
 
-    Columns: fd_date, certainty (low / medium / high), certainty_raw, strength (category of the
-    approximate depth in %: "<10", "10", ">10"), comment, comment_2, cme_size_raw, speed_kms,
-    half_angle_deg, simulation_comment, launch_time, donki_id, link, predicted_impact_time,
-    impact_type, has_fd (fd_date present). With `nasa`: + activity_id (see `attach_nasa_ids`).
+    Args:
+        xlsx_path: the catalogue file.
+        nasa: NASA predictions to add the full activity_id (`attach_nasa_ids`), or None.
+    Returns:
+        fd_date, certainty (low / medium / high), certainty_raw, strength (category of the approximate depth in %:
+        "<10", "10", ">10"), comment, comment_2, cme_size_raw, speed_kms, half_angle_deg, simulation_comment,
+        launch_time, donki_id, link, predicted_impact_time, impact_type, has_fd (fd_date present); with `nasa`:
+        + activity_id.
     """
     raw = pd.read_excel(xlsx_path, header=1)
     raw.columns = [str(c).strip() for c in raw.columns]
@@ -128,11 +154,7 @@ def load_catalogue(xlsx_path: Path, nasa: pd.DataFrame | None = None) -> pd.Data
         "speed_kms": _number(size, "Speed"),
         "half_angle_deg": _number(size, "HalfAngle"),
         "simulation_comment": _clean_text(raw["Comment on the simulation"]),
-        "launch_time": _utc(raw["activity_id"]),
-        "donki_id": donki_id(raw["unformatted_link"]),
-        "link": _clean_text(raw["unformatted_link"]),
-        "predicted_impact_time": _utc(raw["predicted_impact_time"]),
-        "impact_type": _clean_text(raw["impact_type"]),
+        **_prediction_columns(raw),
     })
     out = out.dropna(how="all", subset=["fd_date", "launch_time", "predicted_impact_time"]).reset_index(drop=True)
     out["has_fd"] = out["fd_date"].notna()
@@ -155,12 +177,14 @@ def _series(trace) -> pd.Series:
 
 
 def load_adel_plot(html_path: Path) -> dict:
-    """Data of one of Adel's html plots (html_matching_adel/matching_hit_date_*.html).
+    """Data of one of Adel's html plots (html_matching_adel/matching_hit_date_*.html). The plots contain no labels.
 
-    Returns: t_pred (predicted time of the plot), launch (CME launch time), baseline (daily counts),
-    daily (ch8 daily sums, plot window t_pred +- 14 d), hourly (ch8 hourly sums), deviation (daily %
-    deviation from the baseline, days after t_pred), ch1 / ch2 (minute counts, +-24 h panel).
-    Missing parts are None. The plots contain no labels.
+    Args:
+        html_path: the html file.
+    Returns:
+        Dict t_pred (predicted time of the plot), launch (CME launch time), baseline (daily counts), daily (ch8
+        daily sums, plot window t_pred +- 14 d), hourly (ch8 hourly sums), deviation (daily % deviation from the
+        baseline, days after t_pred), ch1 / ch2 (minute counts, +-24 h panel); missing parts are None.
     """
     s = Path(html_path).read_text(encoding="utf-8")
     seg = s[s.rfind("Plotly.newPlot("):]

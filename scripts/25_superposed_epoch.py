@@ -36,6 +36,7 @@ import pandas as pd  # noqa: E402
 from radem_fd import epoch as ep  # noqa: E402
 from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
 from radem_fd.io import load_nasa_predictions  # noqa: E402
+from radem_fd.utils import save_figure  # noqa: E402
 
 TYPES = ["Impact", "Minor Impact", "Glancing Blow"]
 SEP_FLAGS = ["sep_flag", "sep_gcr", "sep_tail"]
@@ -62,6 +63,7 @@ def short(name: str) -> str:
 
 
 def flags(h: pd.DataFrame, cols) -> np.ndarray:
+    """Union of the flag columns present in h (missing columns and NaN count as False)."""
     m = np.zeros(len(h), dtype=bool)
     for c in cols:
         if c in h:
@@ -107,6 +109,13 @@ def analyse(name, times, rate, mk, ec, offsets, start, end, rng):
 
 
 def plot(curves: pd.DataFrame, summ: pd.DataFrame, split_names, ec, out_base: Path, subtitle: str):
+    """Figure of the superposed epoch analysis: curves per impact type and with / without a detected FD against
+    the chance band of the shifted prediction lists, and the window statistic W with its bootstrap interval.
+
+    Args:
+        curves, summ: curve and summary tables of `analyse`; split_names: sets with / without a detected FD.
+        ec: config evaluation.superposed_epoch; out_base: output path without extension; subtitle: figure note.
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -180,10 +189,7 @@ def plot(curves: pd.DataFrame, summ: pd.DataFrame, split_names, ec, out_base: Pa
         ax.spines[sp].set_visible(False)
     fig.suptitle("Superposed epoch analysis of the RADEM gcr rate around the NASA predicted arrivals at JUICE"
                  + (f" ({subtitle})" if subtitle else ""), fontsize=11, x=0.01, ha="left")
-    out_base.parent.mkdir(parents=True, exist_ok=True)
-    for ext in ("png", "pdf"):
-        fig.savefig(out_base.with_suffix(f".{ext}"), dpi=150)
-    plt.close(fig)
+    save_figure(fig, out_base, dpi=150)
 
 
 def main():

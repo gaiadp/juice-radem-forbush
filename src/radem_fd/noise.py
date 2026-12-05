@@ -22,8 +22,18 @@ import pandas as pd
 
 
 def relative_deviation(rate: pd.Series, mask=None, ref_days: float = 27) -> pd.Series:
-    """x_t = rate_t / ref_t - 1, ref = centred rolling median over ref_days days of the rate without the
-    masked hours; masked hours and gaps are NaN."""
+    """Relative deviation x_t = rate_t / ref_t - 1 of a GCR rate from its slow reference.
+
+    ref = centred rolling median over ref_days days of the rate without the masked hours (a solar rotation by
+    default, so that the slow GCR variations shorter than it stay in x).
+
+    Args:
+        rate: hourly rate.
+        mask: hours to leave out (True = masked, e.g. SEP flags), or None.
+        ref_days: window of the reference (days).
+    Returns:
+        Hourly x; masked hours and gaps are NaN.
+    """
     r = rate.copy().astype(float)
     if mask is not None:
         r[np.asarray(mask, dtype=bool)] = np.nan
@@ -33,7 +43,14 @@ def relative_deviation(rate: pd.Series, mask=None, ref_days: float = 27) -> pd.S
 
 
 def autocovariance(x, max_lag: int) -> np.ndarray:
-    """gamma(tau) = mean over the valid pairs of (x_t - mean)(x_{t+tau} - mean), tau = 0 .. max_lag - 1."""
+    """Autocovariance of a series with gaps: gamma(tau) = mean over the valid pairs of (x_t - mean)(x_{t+tau} - mean).
+
+    Args:
+        x: hourly values (NaN = missing).
+        max_lag: number of lags.
+    Returns:
+        gamma(0) ... gamma(max_lag - 1).
+    """
     a = np.asarray(x, dtype=float)
     a = a - np.nanmean(a)
     out = np.empty(max_lag)
@@ -44,14 +61,29 @@ def autocovariance(x, max_lag: int) -> np.ndarray:
 
 
 def matern32(tau, amp: float, ell_h: float) -> np.ndarray:
-    """Matern 3/2 kernel a (1 + sqrt(3) tau / ell) exp(-sqrt(3) tau / ell)."""
+    """Matern 3/2 kernel a (1 + sqrt(3) tau / ell) exp(-sqrt(3) tau / ell).
+
+    Args:
+        tau: lags (hours).
+        amp: variance a at lag 0; ell_h: correlation length (hours).
+    Returns:
+        k(tau), same shape as tau.
+    """
     z = np.sqrt(3.0) * np.abs(np.asarray(tau, dtype=float)) / ell_h
     return amp * (1.0 + z) * np.exp(-z)
 
 
 def fit_red_kernel(acov: np.ndarray, max_fit_lag: int = 96) -> dict:
-    """Fit of the Matern 3/2 kernel to the autocovariance at lags 1 .. max_fit_lag (relative least squares).
-    Returns amp, ell_h, white (= gamma(0) - k(0)), rms_rel (relative rms error of the fit)."""
+    """Fit of the Matern 3/2 kernel to the autocovariance at lags 1 .. max_fit_lag (relative least squares). Lag 0
+    is left out because it also contains the white counting noise.
+
+    Args:
+        acov: autocovariance (`autocovariance`), lag 0 first.
+        max_fit_lag: largest lag of the fit (hours).
+    Returns:
+        Dict amp, ell_h, white (= gamma(0) - k(0), variance of the white noise), rms_rel (relative rms error of
+        the fit).
+    """
     from scipy.optimize import least_squares
 
     lags = np.arange(1, min(max_fit_lag, len(acov) - 1) + 1)
@@ -66,8 +98,15 @@ def fit_red_kernel(acov: np.ndarray, max_fit_lag: int = 96) -> dict:
 
 @lru_cache(maxsize=16)
 def red_modes(amp: float, ell_h: float, length: int, n_modes: int = 20) -> tuple[np.ndarray, np.ndarray]:
-    """Principal modes of the kernel matrix K_ij = k(|i - j|) over a window of `length` hours:
-    U (length x n_modes, orthonormal columns) and the variances lambda (n_modes), largest first."""
+    """Principal modes of the kernel matrix K_ij = k(|i - j|) over a window of `length` hours.
+
+    Args:
+        amp, ell_h: kernel parameters (`fit_red_kernel`).
+        length: window length (hours).
+        n_modes: number of modes kept.
+    Returns:
+        U (length x n_modes, orthonormal columns) and the variances lambda (n_modes), largest first.
+    """
     i = np.arange(length)
     K = matern32(i[:, None] - i[None, :], amp, ell_h)
     lam, U = np.linalg.eigh(K)
@@ -80,6 +119,13 @@ def red_modes(amp: float, ell_h: float, length: int, n_modes: int = 20) -> tuple
 
 
 def b2_modes(noise_cfg: dict, pre_h: int = 72, post_h: int = 168) -> tuple[np.ndarray, np.ndarray]:
-    """Modes for a B2 window from the config block detection.b2_noise (amp, ell_h, n_modes)."""
+    """Red-noise modes for a B2 window (`red_modes`), from the config block detection.b2_noise.
+
+    Args:
+        noise_cfg: config detection.b2_noise (amp, ell_h, n_modes).
+        pre_h, post_h: hours of the B2 window before / after the onset.
+    Returns:
+        U and lambda of `red_modes` for a window of pre_h + post_h hours.
+    """
     return red_modes(float(noise_cfg["amp"]), float(noise_cfg["ell_h"]), int(pre_h + post_h),
                      int(noise_cfg.get("n_modes", 20)))

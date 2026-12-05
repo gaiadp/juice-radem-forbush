@@ -67,7 +67,13 @@ PHI = {"gcr": 1.25, "electrons": 1.3}
 
 
 def group_of(channel: str) -> str:
-    """Detector head of a channel = suffix of its n_valid column (ch8 -> ch, gcr -> gcr)."""
+    """Detector head of a channel = prefix of its n_valid column (ch8 -> ch, gcr -> gcr).
+
+    Args:
+        channel: channel name.
+    Returns:
+        The group name.
+    """
     return re.match(r"[a-z]+", channel).group(0)
 
 
@@ -78,9 +84,18 @@ def _bool(s: pd.Series | None, index) -> pd.Series:
 
 
 def b2_parts(h: pd.DataFrame, scan: pd.DataFrame, mask: pd.Series | None, bank=None, **kwargs) -> pd.DataFrame:
-    """B2 on ch8 and on the electron part of gcr (dataset.electron_counts) with the template chosen on gcr
-    (`scan` = matched_filter_bank of gcr), and their coherence: columns T_ch8, depth_ch8, depth_err_ch8,
-    the same for electrons, and coherence_z (detection.coherence_z, ch8 = reference)."""
+    """B2 on ch8 and on the electron part of gcr (dataset.electron_counts) with the template chosen on gcr, and their
+    coherence (`detection.coherence_z`, ch8 = reference).
+
+    Args:
+        h: hourly table.
+        scan: matched_filter_bank of gcr (the chosen template of every hour).
+        mask: hours to ignore.
+        bank: template bank (None = default).
+        **kwargs: other arguments of `detection.matched_filter_scan` (e.g. quadratic).
+    Returns:
+        T_ch8, depth_ch8, depth_err_ch8, the same for electrons, and coherence_z, on the index of scan.
+    """
     from .dataset import electron_counts
     parts = {"ch8": (h["ch8_counts"], h["n_valid_ch"]), "electrons": (electron_counts(h), h["n_valid_gcr"])}
     out = matched_filter_parts(parts, scan, mask, phi=PHI, bank=bank, **kwargs)
@@ -90,7 +105,13 @@ def b2_parts(h: pd.DataFrame, scan: pd.DataFrame, mask: pd.Series | None, bank=N
 
 
 def normal_mask(det: Detector, h: pd.DataFrame) -> pd.Series | None:
-    """Hours ignored by the detector in its normal configuration: union of its mask columns."""
+    """Hours ignored by the detector in its normal configuration: union of its mask columns.
+
+    Args:
+        det: detector; h: hourly table.
+    Returns:
+        Boolean series (missing columns ignored, NaN = False), None if the detector has no mask.
+    """
     if not det.mask:
         return None
     m = pd.Series(False, index=h.index)
@@ -100,8 +121,16 @@ def normal_mask(det: Detector, h: pd.DataFrame) -> pd.Series | None:
 
 
 def slow_reference(rate: pd.Series, mask: pd.Series | None = None, days: float = 27) -> pd.Series:
-    """Centred rolling median of an hourly rate over `days` (regular hourly index), without the hours
-    in `mask`; interpolated over gaps."""
+    """Centred rolling median of an hourly rate over `days`, without the hours in `mask`; interpolated over gaps.
+    Reference of the mirror test.
+
+    Args:
+        rate: hourly rate on a regular index.
+        mask: hours left out (e.g. SEP), or None.
+        days: window (days).
+    Returns:
+        The reference on the index of rate.
+    """
     win = int(days * 24)
     r = rate.where(~_bool(mask, rate.index))
     return r.rolling(win, center=True, min_periods=win // 4).median().interpolate(limit_direction="both")
@@ -109,15 +138,31 @@ def slow_reference(rate: pd.Series, mask: pd.Series | None = None, days: float =
 
 def mirror_counts(counts: pd.Series, n_valid: pd.Series, mask: pd.Series | None = None,
                   days: float = 27) -> pd.Series:
-    """Counts reflected around the slow reference: N' = 2 c n - N, clipped at 0, NaN kept."""
+    """Counts reflected around the slow reference c (`slow_reference` of the rate): N' = 2 c n - N.
+
+    Args:
+        counts, n_valid: hourly counts and valid minutes.
+        mask: hours left out of the reference.
+        days: window of the reference (days).
+    Returns:
+        Mirrored counts, clipped at 0, NaN where the counts are NaN.
+    """
     rate = counts / n_valid.where(n_valid > 0)
     ref = slow_reference(rate, mask, days)
     return (2 * ref * n_valid - counts).clip(lower=0).where(counts.notna())
 
 
 def mirror_table(h: pd.DataFrame, channels, mask: pd.Series | None = None, days: float = 27) -> pd.DataFrame:
-    """Copy of the hourly table with the counts and rates of `channels` mirrored (mirror_counts). The
-    flags (sep_flag, sep_gcr, ...) are those of the real data."""
+    """Copy of the hourly table with the counts and rates of `channels` mirrored (`mirror_counts`). The flags
+    (sep_flag, sep_gcr, ...) are those of the real data.
+
+    Args:
+        h: hourly table.
+        channels: channels to mirror (e.g. ["ch8", "gcr"]).
+        mask, days: as in `mirror_counts`.
+    Returns:
+        The mirrored table.
+    """
     out = h.copy()
     for c in channels:
         nv = h[f"n_valid_{group_of(c)}"]
@@ -130,10 +175,20 @@ def mirror_table(h: pd.DataFrame, channels, mask: pd.Series | None = None, days:
 
 def b1_series(h: pd.DataFrame, channel: str, mask: pd.Series | None, cfg: dict,
               smooth_h: int = 24) -> pd.Series:
-    """Smoothed x_rel of B1 recomputed from the counts as in the pipeline (preprocessing.derive_hourly:
-    causal median of the previous baseline_days without the sep_flag hours, fixed min_periods, never
-    across a configuration change), hours in `mask` removed before the centred smoothing
-    (scripts/02_baseline_detection.py)."""
+    """Smoothed x_rel of B1 recomputed from the counts as in the pipeline (preprocessing.derive_hourly: causal median
+    of the previous baseline_days without the sep_flag hours, fixed min_periods, never across a configuration
+    change), hours in `mask` removed before the centred smoothing (scripts/02_baseline_detection.py). Recomputed so
+    that it also works on mirrored counts.
+
+    Args:
+        h: hourly table (real or mirrored).
+        channel: channel of the detector.
+        mask: hours removed before smoothing, or None.
+        cfg: configuration (block `preprocessing`).
+        smooth_h: width of the centred mean (hours).
+    Returns:
+        The smoothed hourly x_rel.
+    """
     pc = cfg["preprocessing"]
     nv = h[f"n_valid_{group_of(channel)}"]
     rate = h[f"{channel}_counts"] / nv.where(nv > 0)
@@ -146,8 +201,15 @@ def b1_series(h: pd.DataFrame, channel: str, mask: pd.Series | None, cfg: dict,
 
 
 def detector_score(det: Detector, h: pd.DataFrame, mask: pd.Series | None, cfg: dict):
-    """What the detector computes before thresholding: B1 the smoothed x_rel, B2 the bank scan,
-    B0 (gaps version) the daily deviation. Hours in `mask` are removed (B0: counts set to NaN)."""
+    """What the detector computes before thresholding: B1 the smoothed x_rel, B2 the bank scan (with the options of
+    `det`: other bank, quadratic background, whitened or combined score, coherence columns), B0 (gaps version) the
+    daily deviation. Hours in `mask` are removed (B0: counts set to NaN).
+
+    Args:
+        det: detector; h: hourly table (real or mirrored); mask: hours removed; cfg: configuration.
+    Returns:
+        Series (B1), scan table (B2) or daily table (B0), input of `detector_onsets`.
+    """
     if det.kind == "B1":
         return b1_series(h, det.channel, mask, cfg)
     if det.kind == "B2":
@@ -186,7 +248,13 @@ def detector_score(det: Detector, h: pd.DataFrame, mask: pd.Series | None, cfg: 
 
 
 def detector_onsets(det: Detector, score, threshold: float, cfg: dict) -> pd.Series:
-    """Candidate onsets of the detector at `threshold`."""
+    """Candidate onsets of the detector at `threshold`.
+
+    Args:
+        det: detector; score: output of `detector_score`; threshold: detection threshold; cfg: configuration.
+    Returns:
+        UTC onset times.
+    """
     if det.kind == "B1":
         c = threshold_detector(score, threshold, min_duration_h=12)
     elif det.kind == "B2":
@@ -207,9 +275,18 @@ def detector_onsets(det: Detector, score, threshold: float, cfg: dict) -> pd.Ser
 # ---- false alarms ------------------------------------------------------------------------------
 
 def far_table(h: pd.DataFrame, detectors, cfg: dict, mask: pd.Series, days: float = 27) -> pd.DataFrame:
-    """Mirror test on the whole hourly table. For every detector and threshold: candidates on the real
-    data and on the mirrored data (both with the hours in `mask` removed), with onsets in scope, and
-    the rates per month over the in-scope hours with valid data of the detector's channel."""
+    """Mirror test on the whole hourly table. For every detector and threshold: candidates on the real data and on
+    the mirrored data (both with the hours in `mask` removed), with onsets in scope, and the rates per month over
+    the in-scope hours with valid data of the detector's channel.
+
+    Args:
+        h: hourly table; detectors: `Detector`s; cfg: configuration.
+        mask: hours removed in both runs (SEP hours: a mirrored SEP would be a deep fake decrease).
+        days: window of the mirror reference (days).
+    Returns:
+        One row per detector and threshold: detector, threshold, n_real, n_mirror, months, real_per_month,
+        far_per_month.
+    """
     channels = sorted({d.channel for d in detectors} | {"ch8" for d in detectors if d.coherence_max is not None})
     hm = mirror_table(h, channels, mask, days)
     scope = _bool(h.get("in_scope", pd.Series(True, index=h.index)), h.index)
@@ -234,10 +311,10 @@ NULL_ESTIMATES = ("raw", "others", "reference")
 
 
 def null_far_table(h: pd.DataFrame, detectors, cfg: dict, real: pd.DataFrame, pad_d: float = 3) -> pd.DataFrame:
-    """False alarms on the null data (NOTES §7.4): the real hourly table unchanged, every detector in its
-    normal configuration (normal_mask), candidates with onset in scope. Three estimates per detector and
-    threshold, each = candidates per month of exposure (in-scope hours with valid data of the channel and
-    not masked), the candidates and the exposure within pad_d of a known real event left out:
+    """False alarms on the null data (NOTES §7.4): the real hourly table unchanged, every detector in its normal
+    configuration (normal_mask), candidates with onset in scope. Three estimates per detector and threshold, each =
+    candidates per month of exposure (in-scope hours with valid data of the channel and not masked), the
+    candidates and the exposure within pad_d of a known real event left out:
       raw       : no event left out (upper bound: the real FDs count as false alarms);
       others    : events of the catalogues of the OTHER detector kinds (a B2 candidate near a B1 candidate
                   is not a false alarm, and vice versa) + reference FDs. A detector never uses its own
@@ -245,8 +322,15 @@ def null_far_table(h: pd.DataFrame, detectors, cfg: dict, real: pd.DataFrame, pa
                   alarms above the catalogue threshold by construction. Biased low where the detectors
                   share false alarms (slow waves seen by both), high where a real FD is missed by the others;
       reference : reference FDs only (independent of every detector).
-    `real` = dataset.load_catalogues (columns onset, end, source); a catalogue belongs to kind K if its
-    source starts with "candidates_K_"."""
+
+    Args:
+        h: hourly table; detectors: `Detector`s; cfg: configuration.
+        real: known events (dataset.load_catalogues: onset, end, source); a catalogue belongs to kind K if its
+            source starts with "candidates_K_".
+        pad_d: half-width of the exclusion around a known event (days).
+    Returns:
+        One row per detector and threshold: detector, threshold and, per estimate k, n_k, months_k, far_k.
+    """
     from .dataset import _near
     pad = pd.Timedelta(days=pad_d)
     scope = _bool(h.get("in_scope", pd.Series(True, index=h.index)), h.index)
@@ -272,8 +356,16 @@ def null_far_table(h: pd.DataFrame, detectors, cfg: dict, real: pd.DataFrame, pa
 
 
 def threshold_at_far(thresholds, far, target: float) -> float:
-    """Most sensitive threshold whose false-alarm rate, and that of every stricter threshold, is
-    <= target (thresholds ordered from the most sensitive to the strictest). NaN if none."""
+    """Most sensitive threshold whose false-alarm rate, and that of every stricter threshold, is <= target: the rate
+    is not always monotonic in the threshold, and this keeps the choice on the safe side.
+
+    Args:
+        thresholds: thresholds, ordered from the most sensitive to the strictest.
+        far: false alarms per month at each threshold.
+        target: largest acceptable rate.
+    Returns:
+        The threshold, NaN if none.
+    """
     far = np.asarray(far, dtype=float)
     best = np.nan
     for i in range(len(far) - 1, -1, -1):
@@ -286,9 +378,15 @@ def threshold_at_far(thresholds, far, target: float) -> float:
 # ---- recall ------------------------------------------------------------------------------------
 
 def hit(onsets: pd.Series, t: pd.Timestamp, before_h: float = 48, after_h: float = 72):
-    """(detected, onset error in hours of the closest candidate) for an event with true onset t: a
-    candidate with onset in [t - before_h, t + after_h] (B0 has daily onsets, B1 can be early by up
-    to the smoothing half-window, B2 late for slow main phases)."""
+    """Whether an injected event is detected: a candidate with onset in [t - before_h, t + after_h] (B0 has daily
+    onsets, B1 can be early by up to the smoothing half-window, B2 late for slow main phases).
+
+    Args:
+        onsets: candidate onsets; t: true onset.
+        before_h, after_h: matching window (hours).
+    Returns:
+        (detected, onset error in hours of the closest candidate in the window, NaN if none).
+    """
     if len(onsets) == 0:
         return False, np.nan
     dt = (onsets - t) / H
@@ -299,6 +397,12 @@ def hit(onsets: pd.Series, t: pd.Timestamp, before_h: float = 48, after_h: float
 
 
 def corrected_recall(p: float, p0: float) -> float:
-    """Recall corrected for chance coincidences: (p - p0) / (1 - p0), p0 = rate of candidates in the
-    same matching window around the same kind of host without injection."""
+    """Recall corrected for chance coincidences: (p - p0) / (1 - p0).
+
+    Args:
+        p: share of injected events with a candidate in the matching window.
+        p0: rate of candidates in the same matching window around the same kind of host without injection.
+    Returns:
+        The corrected recall, NaN if p0 = 1.
+    """
     return (p - p0) / (1 - p0) if p0 < 1 else np.nan

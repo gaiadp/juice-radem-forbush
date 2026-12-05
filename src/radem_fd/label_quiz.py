@@ -18,14 +18,29 @@ TEMPLATE = Path(__file__).with_name("templates") / "label_quiz.html"
 
 
 def nvalid_column(channel: str) -> str:
-    """Column with the valid minutes of a channel's group in the hourly table (gcr has its own)."""
+    """Column with the valid minutes of a channel's group in the hourly table (gcr has its own).
+
+    Args:
+        channel: channel name (e.g. ch8, e3, gcr).
+    Returns:
+        The n_valid column name.
+    """
     if channel == "gcr":
         return "n_valid_gcr"
     return "n_valid_" + re.match(r"[a-z]+", channel).group(0)
 
 
 def panel_windows(start, end, panel_days: int, step_days: int, tail_days: int = 0) -> list[dict]:
-    """Panels whose labelled parts [label_t0, label_t1) tile [start, end) (the last one is cut at end)."""
+    """Panels whose labelled parts [label_t0, label_t1) tile [start, end) (the last one is cut at end). Each panel also
+    shows panel_days - step_days days before its labelled part, as context.
+
+    Args:
+        start, end: period to tile.
+        panel_days: days shown before the end of the labelled part; step_days: length of the labelled part.
+        tail_days: days shown after the labelled part.
+    Returns:
+        One dict per panel: t0, label_t0, label_t1, t1.
+    """
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     lead, step = pd.Timedelta(days=panel_days - step_days), pd.Timedelta(days=step_days)
     out, t = [], start
@@ -58,8 +73,17 @@ def _clean(values, ndigits: int = 2) -> list:
 
 
 def build_panel(h: pd.DataFrame, t0, label_t0, label_t1, t1, cfg: dict) -> dict:
-    """One panel: GCR channels at cfg['bin'] and daily (% vs the panel median), SEP channels hourly, gaps.
-    Error bars: Poisson x cfg['err_scale'][channel] (summed channels share some counts, var/mean > 1)."""
+    """Data of one quiz panel: GCR channels at cfg['bin'] and daily (% vs the panel median), SEP channels hourly, gaps.
+    Error bars: Poisson x cfg['err_scale'][channel] (summed channels share some counts, var/mean > 1).
+
+    Args:
+        h: hourly table.
+        t0, label_t0, label_t1, t1: panel span and labelled part.
+        cfg: config `label_quiz`.
+    Returns:
+        JSON-ready dict: the four dates (ISO), hours, label_h, label_end_h, bin_h, gcr {channel: t, y, err, td, yd},
+        sep {channel: t, y}, gaps, label_coverage.
+    """
     t0, label_t0, label_t1, t1 = (pd.Timestamp(x) for x in (t0, label_t0, label_t1, t1))
     w = h.loc[(h.index >= t0) & (h.index < t1)]
     w = w.reindex(pd.date_range(t0, t1, freq="1h", inclusive="left"))
@@ -98,8 +122,15 @@ def build_panel(h: pd.DataFrame, t0, label_t0, label_t1, t1, cfg: dict) -> dict:
 
 
 def simulated_hourly(seed: int, days: int = 28) -> pd.DataFrame:
-    """Fake hourly table for the practice panel: Poisson counts at the 2025 levels and one moderate FD
-    (no SEP), only to try the interface."""
+    """Fake hourly table for the practice panel: Poisson counts at the 2025 levels and one moderate FD (no SEP), only
+    to try the interface.
+
+    Args:
+        seed: random seed.
+        days: length (days).
+    Returns:
+        Hourly table with the columns `build_panel` needs.
+    """
     rng = np.random.default_rng(seed)
     t = pd.date_range("2000-01-01", periods=days * 24, freq="1h", tz="UTC")
     x = np.arange(len(t)) / 24.0
@@ -125,9 +156,16 @@ _CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I
 
 
 def blind_panels(panels: list[dict], seed: int) -> tuple[list[dict], pd.DataFrame]:
-    """Shuffle the panels, give each a random code as `id` and remove the dates, so that annotators cannot
-    recognise known events from the date. Returns (panels for the page, key table id -> dates and
-    chronological order); the key must not be sent with the page."""
+    """Shuffle the panels, give each a random code as `id` and remove the dates, so that annotators cannot recognise
+    known events from the date.
+
+    Args:
+        panels: `build_panel` outputs, in chronological order.
+        seed: random seed.
+    Returns:
+        The panels for the page, and the key table (id, quiz_position, chronological_no, dates, label_h,
+        label_end_h, label_coverage); the key must not be sent with the page.
+    """
     rng = np.random.default_rng(seed)
     codes: set[str] = set()
     while len(codes) < len(panels):
@@ -147,12 +185,25 @@ def blind_panels(panels: list[dict], seed: int) -> tuple[list[dict], pd.DataFram
 
 
 def strip_dates(panel: dict) -> dict:
-    """Panel without absolute dates (practice panel of the blind version)."""
+    """Panel without absolute dates (practice panel of the blind version).
+
+    Args:
+        panel: `build_panel` output.
+    Returns:
+        Copy without the DATE_KEYS.
+    """
     return {k: v for k, v in panel.items() if k not in DATE_KEYS}
 
 
 def render(panels: list[dict], example: dict, meta: dict, out: Path) -> Path:
-    """Write the self-contained quiz page."""
+    """Write the self-contained quiz page: the data are inserted as JSON into the HTML template.
+
+    Args:
+        panels: panels of the quiz; example: practice panel; meta: settings shown by the page (version, ...).
+        out: output HTML file.
+    Returns:
+        out.
+    """
     data = json.dumps({"meta": meta, "panels": panels, "example": example}, separators=(",", ":"))
     html = TEMPLATE.read_text(encoding="utf-8").replace("/*__QUIZ_DATA__*/null", data)
     out.parent.mkdir(parents=True, exist_ok=True)

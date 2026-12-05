@@ -28,7 +28,6 @@ Output: results/tables/null_far.csv (rate vs threshold, three estimates), null_t
 Neither the NASA predictions nor the tutors' labels are used.
 """
 import argparse
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -39,8 +38,10 @@ import pandas as pd  # noqa: E402
 
 from radem_fd import calibration as cal  # noqa: E402
 from radem_fd import dataset as dsm  # noqa: E402
+from radem_fd import synthetic as syn  # noqa: E402
 from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
-from radem_fd.preprocessing import robust_std  # noqa: E402
+
+from radem_fd.utils import load_script  # noqa: E402
 
 CATALOGUES = ["results/tables/candidates_B1_gcr.csv", "results/tables/candidates_B2_gcr.csv"]
 SHOW_BINS = ["(0.02, 0.03]", "(0.03, 0.05]", "(0.05, 0.08]", "> 5%"]
@@ -48,10 +49,7 @@ SHOW_BINS = ["(0.02, 0.03]", "(0.03, 0.05]", "(0.05, 0.08]", "> 5%"]
 
 def calibration_script():
     """scripts/11_threshold_calibration.py as a module (same injections and recall table)."""
-    spec = importlib.util.spec_from_file_location("s11", Path(__file__).with_name("11_threshold_calibration.py"))
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
+    return load_script("11_threshold_calibration.py", "s11")
 
 
 def main():
@@ -113,8 +111,7 @@ def main():
                                                         & np.isclose(thr["target_far"], t), k].iloc[0])
                              for k in estimates for t in args.targets}
                   for det in cal.DETECTORS}
-    scope = h["in_scope"].astype(bool)
-    sigma = robust_std(h["gcr_z"][scope & ~h["sep_flag"].astype(bool)])
+    sigma = syn.quiet_gcr_sigma(h)
     inj = s11.run_injections(h, cfg, sigma, thresholds, args.n_fd, args.n_null, args.n_sep)
     rec = s11.recall_table(inj, thresholds, s11.candidates_per_month(h, cfg, thresholds))
     key = rec.pop("target_far").str.split("|", expand=True)

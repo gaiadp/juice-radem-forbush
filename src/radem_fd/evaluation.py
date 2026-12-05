@@ -4,9 +4,14 @@ import pandas as pd
 
 
 def match_events(detected: pd.Series, reference: pd.Series, tol_h: float) -> pd.DataFrame:
-    """Greedy one-to-one matching of detected onsets to reference times within +-tol_h.
+    """Greedy one-to-one matching of detected onsets to reference times within +-tol_h: the reference events in time
+    order, each taking the nearest detection not used yet.
 
-    Returns one row per reference event: ref_time, det_time (NaT if missed), lag_h = det - ref.
+    Args:
+        detected: detected onsets; reference: true onsets.
+        tol_h: largest |lag| of a match (hours).
+    Returns:
+        One row per reference event: ref_time, det_time (NaT if missed), lag_h = det - ref (hours).
     """
     det = pd.DatetimeIndex(detected).sort_values()
     used = np.zeros(len(det), dtype=bool)
@@ -24,6 +29,16 @@ def match_events(detected: pd.Series, reference: pd.Series, tol_h: float) -> pd.
 
 
 def event_metrics(detected: pd.Series, reference: pd.Series, tol_h: float) -> dict:
+    """Event-level precision, recall, F1 and onset timing error, with the one-to-one matching of `match_events`.
+
+    Args:
+        detected: detected onset times.
+        reference: true onset times (e.g. injected FDs).
+        tol_h: largest |detected - reference| for a match (hours).
+    Returns:
+        Dict with tol_h, tp, n_detected, n_reference, precision, recall, f1 (0 without matches) and
+        timing_mae_h (mean |lag| of the matches).
+    """
     m = match_events(detected, reference, tol_h)
     tp = int(m.det_time.notna().sum())
     n_det, n_ref = len(detected), len(reference)
@@ -53,11 +68,16 @@ def _times(seconds) -> pd.DatetimeIndex:
 
 
 def group_predictions(times, span_h: float = 48, rule: str = "span") -> np.ndarray:
-    """Group id of each prediction (in input order), counted in time order.
+    """Group id of each prediction: several CMEs predicted within a few hours reach JUICE as one structure.
 
-    rule "span": a new group starts when a prediction is more than `span_h` after the FIRST one of the
-    current group (a group lasts at most span_h). rule "chain": when it is more than `span_h` after the
-    PREVIOUS one (single linkage; in active periods a chain lasts days, e.g. 01-06/01/2025).
+    Args:
+        times: predicted times (any order).
+        span_h: grouping distance (hours).
+        rule: "span": a new group starts when a prediction is more than `span_h` after the FIRST one of the current
+            group (a group lasts at most span_h); "chain": when it is more than `span_h` after the PREVIOUS one
+            (single linkage; in active periods a chain lasts days, e.g. 01-06/01/2025).
+    Returns:
+        Group ids in input order, numbered in time order.
     """
     if rule not in ("span", "chain"):
         raise ValueError(f"rule must be 'span' or 'chain', not {rule!r}")
@@ -76,8 +96,13 @@ def group_predictions(times, span_h: float = 48, rule: str = "span") -> np.ndarr
 def window_bad_fraction(bad: pd.Series, times, half_h: float) -> np.ndarray:
     """Fraction of the hourly bins in [t - half_h, t + half_h] that cannot be judged.
 
-    bad: bool Series on a regular hourly grid, True = gap, no baseline or SEP contamination
-    (`sep_gcr`). Bins outside the grid count as bad.
+    Args:
+        bad: bool Series on a regular hourly grid, True = gap, no baseline or SEP contamination (`sep_gcr`).
+            Bins outside the grid count as bad.
+        times: window centres.
+        half_h: half-width of the window (hours).
+    Returns:
+        One fraction per time.
     """
     g = _seconds(bad.index)
     if len(g) > 1 and not (np.diff(g) == 3600).all():
@@ -94,8 +119,15 @@ def window_bad_fraction(bad: pd.Series, times, half_h: float) -> np.ndarray:
 
 
 def candidates_near(onsets, times, tol_h: float):
-    """For each time: number of onsets within ±tol_h, nearest onset (any distance; NaT if there are
-    no onsets) and its lag in hours (onset - time)."""
+    """FD onsets near each time.
+
+    Args:
+        onsets: FD onsets; times: reference times (e.g. predictions).
+        tol_h: half-width of the window (hours).
+    Returns:
+        For each time: number of onsets within ±tol_h, nearest onset (any distance; NaT if there are no onsets)
+        and its lag in hours (onset - time).
+    """
     on, t = np.sort(_seconds(onsets)), _seconds(times)
     n = np.searchsorted(on, t + tol_h * 3600, "right") - np.searchsorted(on, t - tol_h * 3600, "left")
     if len(on) == 0:
@@ -107,24 +139,43 @@ def candidates_near(onsets, times, tol_h: float):
 
 
 def prediction_status(n_in_window, bad_frac, max_bad_frac: float = 0.5) -> np.ndarray:
-    """confirmed: at least one FD onset in the window (even if part of it is bad: the FD was seen);
-    otherwise undeterminable if more than max_bad_frac of the window cannot be judged;
-    otherwise not_observed (good data, no FD above the detection limit)."""
+    """Status of each prediction window.
+
+    Args:
+        n_in_window: FD onsets in the window (`candidates_near`).
+        bad_frac: fraction of the window that cannot be judged (`window_bad_fraction`).
+        max_bad_frac: largest bad fraction of a judgeable window.
+    Returns:
+        confirmed: at least one FD onset in the window (even if part of it is bad: the FD was seen); otherwise
+        undeterminable if more than max_bad_frac of the window cannot be judged; otherwise not_observed (good
+        data, no FD above the detection limit).
+    """
     n, f = np.asarray(n_in_window), np.asarray(bad_frac)
     return np.where(n > 0, "confirmed", np.where(f > max_bad_frac, "undeterminable", "not_observed"))
 
 
 def confirmed_fraction(status) -> float:
-    """confirmed / (confirmed + not_observed): the undeterminable ones are left out."""
+    """Confirmed fraction of a set of statuses; the undeterminable ones are left out.
+
+    Args:
+        status: statuses (`prediction_status`).
+    Returns:
+        confirmed / (confirmed + not_observed), NaN if both are 0.
+    """
     s = pd.Series(np.asarray(status))
     n = s.isin(["confirmed", "not_observed"]).sum()
     return float((s == "confirmed").sum() / n) if n else np.nan
 
 
 def group_table(per_pred: pd.DataFrame) -> pd.DataFrame:
-    """One row per group of predictions (column `group`): first and last predicted time, number of
-    predictions, strongest impact type, status = confirmed if any prediction is confirmed, else
-    not_observed if any has a usable window, else undeterminable."""
+    """One row per group of predictions.
+
+    Args:
+        per_pred: per-prediction table of `nasa_comparison` (group, predicted_impact_time, impact_type, status).
+    Returns:
+        group, first and last predicted time, number of predictions, strongest impact type, status = confirmed if
+        any prediction is confirmed, else not_observed if any has a usable window, else undeterminable.
+    """
     def one(d):
         st = set(d["status"])
         status = ("confirmed" if "confirmed" in st else
@@ -139,12 +190,20 @@ def group_table(per_pred: pd.DataFrame) -> pd.DataFrame:
 def nasa_comparison(detections: pd.DataFrame, nasa: pd.DataFrame, tol_h: float,
                     bad: pd.Series | None = None, max_bad_frac: float = 0.5,
                     group_span_h: float = 48, group_rule: str = "span") -> pd.DataFrame:
-    """Many-to-one matching of an FD catalogue (column `onset`) with the NASA predictions (NOTES §6.4).
+    """Many-to-one matching of an FD catalogue with the NASA predictions (NOTES §6.4): one FD can confirm all the
+    predictions of a burst.
 
-    One row per prediction, sorted in time, with: group (`group_predictions`), n_candidates (FD onsets
-    within ±tol_h), ambiguous (more than one), fd_onset and lag_h of the nearest one (onset - prediction,
-    only if in the window), candidates (all of them, "dd/mm HH:MM (lag h)"), bad_frac of the window
-    (`window_bad_fraction`, 0 if `bad` is None) and status (`prediction_status`).
+    Args:
+        detections: FD catalogue (column `onset`).
+        nasa: predictions (predicted_impact_time, impact_type, ...).
+        tol_h: match tolerance (hours).
+        bad: hours that cannot be judged (`window_bad_fraction`), None = all judgeable.
+        max_bad_frac: see `prediction_status`.
+        group_span_h, group_rule: see `group_predictions`.
+    Returns:
+        One row per prediction, sorted in time, with: group, n_candidates (FD onsets within ±tol_h), ambiguous
+        (more than one), fd_onset and lag_h of the nearest one (onset - prediction, only if in the window),
+        candidates (all of them, "dd/mm HH:MM (lag h)"), bad_frac of the window (0 if `bad` is None) and status.
     """
     out = nasa.sort_values("predicted_impact_time").reset_index(drop=True).copy()
     t = out["predicted_impact_time"]
@@ -168,8 +227,17 @@ def nasa_comparison(detections: pd.DataFrame, nasa: pd.DataFrame, tol_h: float,
 
 def candidate_prediction_pairs(detections: pd.DataFrame, nasa: pd.DataFrame,
                                window_h: float = 72) -> pd.DataFrame:
-    """All (FD candidate, prediction) pairs with |onset - prediction| <= window_h: for the lag
-    distribution (a systematic bias of NASA shows up as a shifted peak) and for the catalogue."""
+    """All (FD candidate, prediction) pairs with |onset - prediction| <= window_h: for the lag distribution (a
+    systematic bias of NASA shows up as a shifted peak) and for the catalogue.
+
+    Args:
+        detections: FD catalogue (onset, optional depth and onset_in_sep_tail).
+        nasa: predictions.
+        window_h: largest |lag| (hours).
+    Returns:
+        One row per pair: onset (+ depth, onset_in_sep_tail if present), predicted_impact_time, impact_type,
+        activity_id, lag_h.
+    """
     rows = []
     for _, c in detections.iterrows():
         lag = (pd.Timestamp(c["onset"]) - nasa["predicted_impact_time"]) / pd.Timedelta("1h")
@@ -233,7 +301,14 @@ def median_ci(x, n_boot: int = 5000, seed: int = 0, level: float = 0.95) -> tupl
 
 
 def sign_test_p(x) -> float:
-    """Two-sided exact sign test of "median = 0" (zeros dropped): binomial(n, 1/2) on the number of x > 0."""
+    """Two-sided exact sign test of "median = 0": binomial(n, 1/2) on the number of x > 0 (zeros dropped).
+
+    Args:
+        x: values (e.g. lags).
+    Returns:
+        The p-value (sum of the probabilities not larger than that of the observed count), NaN without non-zero
+        values.
+    """
     from math import comb
     x = np.asarray(x, dtype=float)
     x = x[~np.isnan(x) & (x != 0)]
@@ -291,8 +366,15 @@ def fd_profile(h: pd.DataFrame, onset, channel: str = "gcr", smooth_h: int = 24,
 
 
 def shift_circular(times, offset_h: float, start, end) -> pd.DatetimeIndex:
-    """Times shifted by offset_h, wrapped around inside [start, end) (null model that keeps the
-    groups and the mix of impact types of the prediction list)."""
+    """Times shifted by offset_h, wrapped around inside [start, end): null model that keeps the groups and the mix of
+    impact types of the prediction list.
+
+    Args:
+        times: times; offset_h: shift (hours).
+        start, end: period.
+    Returns:
+        The shifted UTC times.
+    """
     t, s0, s1 = _seconds(times), _seconds([start])[0], _seconds([end])[0]
     return _times(s0 + (t - s0 + int(offset_h * 3600)) % (s1 - s0))
 
@@ -302,7 +384,14 @@ def shift_circular(times, offset_h: float, start, end) -> pd.DatetimeIndex:
 # ------------------------------------------------------------------------------------------------
 def merge_onsets(onsets, tol_h: float = 48) -> pd.DatetimeIndex:
     """Onsets of several catalogues as one list of events: onsets within tol_h of the first one of a group
-    (`group_predictions`, rule "span") are one event, represented by its earliest onset."""
+    (`group_predictions`, rule "span") are one event, represented by its earliest onset.
+
+    Args:
+        onsets: onsets (any order, duplicates allowed).
+        tol_h: grouping distance (hours).
+    Returns:
+        One onset per event.
+    """
     t = pd.DatetimeIndex(pd.to_datetime(pd.Series(list(onsets)), utc=True)).sort_values()
     if not len(t):
         return t
@@ -312,10 +401,17 @@ def merge_onsets(onsets, tol_h: float = 48) -> pd.DatetimeIndex:
 
 def depth_matched_sample(real, synthetic, n_per_real: int, n_bins: int = 5, rng=None) -> np.ndarray:
     """Positions of `synthetic` drawn so that their values (e.g. the observed depth of the drop) follow the
-    distribution of `real`: bins = quantiles of the real values, n_per_real synthetic rows per real row in
-    each bin (with replacement only where a bin has too few). Synthetic values outside the real range and NaN
-    are never drawn. Without this, a classifier real vs synthetic would mostly learn that the detected real
-    FDs are deeper than the injected ones (the injector also makes very shallow FDs)."""
+    distribution of `real`. Without this, a classifier real vs synthetic would mostly learn that the detected real
+    FDs are deeper than the injected ones (the injector also makes very shallow FDs).
+
+    Args:
+        real: real values; synthetic: synthetic values (NaN and values outside the real range are never drawn).
+        n_per_real: synthetic rows per real row in each bin.
+        n_bins: bins = quantiles of the real values.
+        rng: random generator or seed (passed to np.random.default_rng).
+    Returns:
+        Sorted positions in `synthetic` (drawn with replacement only where a bin has too few).
+    """
     rng = np.random.default_rng(rng)
     r = np.asarray(real, dtype=float)
     r = r[np.isfinite(r)]

@@ -30,6 +30,7 @@ from radem_fd.plotting import plot_fd_detail  # noqa: E402
 
 
 def nearest(onsets: pd.Series, t: pd.Timestamp, tol_h: float):
+    """Onset of a catalogue closest to t if within tol_h hours, else None."""
     d = (onsets - t).abs()
     return onsets.loc[d.idxmin()] if len(d) and d.min() <= pd.Timedelta(hours=tol_h) else None
 

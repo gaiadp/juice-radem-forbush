@@ -38,10 +38,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from radem_fd import dataset as dsm  # noqa: E402
 from radem_fd import synthetic as syn  # noqa: E402
 from radem_fd.config import load_config, path  # noqa: E402
 from radem_fd.detection import threshold_detector  # noqa: E402
-from radem_fd.preprocessing import robust_std  # noqa: E402
+from radem_fd.utils import load_script  # noqa: E402
 
 H = pd.Timedelta("1h")
 COLS = ["ch1_counts", "ch1_rate", "ch2_counts", "ch2_rate", "ch8_counts", "ch8_rate", "hi2_counts", "hi2_rate",
@@ -50,15 +51,21 @@ COLS = ["ch1_counts", "ch1_rate", "ch2_counts", "ch2_rate", "ch8_counts", "ch8_r
 
 
 def b1_onsets(wr: pd.DataFrame) -> pd.DataFrame:
+    """B1 onsets on a (re)derived window, as scripts/02 (24 h centred mean of gcr x_rel without sep_gcr hours, -3 %
+    for 12 h).
+
+    Args:
+        wr: derived window.
+    Returns:
+        Candidate table of detection.threshold_detector.
+    """
     x = wr["gcr_xrel"].where(~wr["sep_gcr"].astype(bool)).rolling(24, center=True, min_periods=18).mean()
     return threshold_detector(x, -0.03, 12)
 
 
 def measure(wr: pd.DataFrame, t: pd.Timestamp) -> dict:
     """Observed properties of an event with onset t, on the (re)derived window."""
-    xm = wr["gcr_xrel"].where(~wr["sep_gcr"].astype(bool))
-    lev = xm.loc[t - 72 * H:t - H].median()
-    y = xm.rolling(6, center=True, min_periods=3).mean() - (lev if np.isfinite(lev) else 0)
+    y = dsm.drop_curve(wr, t)
     seg = y.loc[t:t + 5 * 24 * H].dropna()
     out = {"obs_depth": np.nan, "obs_tmin_h": np.nan, "obs_rec_h": np.nan}
     if len(seg):
@@ -117,6 +124,15 @@ VARIANTS = {
 
 
 def run_variant(name: str, n: int, cfg: dict, h: pd.DataFrame, sigma: float, episodes: pd.DataFrame) -> pd.DataFrame:
+    """n injections of one injector variant into random hosts, each detected with B1 and measured (`measure`).
+
+    Args:
+        name: variant (key of VARIANTS); n: number of injections.
+        cfg: configuration; h: real hourly table; sigma: `synthetic.quiet_gcr_sigma`; episodes: real SEP episodes.
+    Returns:
+        One row per injection: injected parameters, B1 detection and onset error, measured properties of the
+        detected event (det_*).
+    """
     sc = cfg["synthetic"]
     v = VARIANTS[name]
     rng = np.random.default_rng(sc["seed"] + list(VARIANTS).index(name))
@@ -161,9 +177,7 @@ def run_variant(name: str, n: int, cfg: dict, h: pd.DataFrame, sigma: float, epi
         row = {"variant": name, "onset": t, "has_fd": fd is not None, "has_sep": sep is not None,
                "second_fd": t2 is not None, "n_b1_near": len(near), "detected": len(hit) > 0}
         if fd is not None:
-            share8 = float((w["ch8_counts"] / w["gcr_counts"]).median())
-            row.update(depth_ch8=fd["depth"],
-                       depth_gcr=fd["depth"] * (share8 + (1 - share8) * fd["ratio"]["electrons"]),
+            row.update(depth_ch8=fd["depth"], depth_gcr=syn.combined_depth(w, fd),
                        fall_h=fd["fall_h"], tau_d=fd["tau_d"], two_step=fd["two_step"],
                        plateau_h=fd["plateau_h"], pre=fd["pre_depth"] > 0, slow=fd.get("slow", False),
                        bottom_h=syn.fd_depth_v2(np.array([0.0]), fd)[1] + fd["plateau_h"])
@@ -181,6 +195,7 @@ def run_variant(name: str, n: int, cfg: dict, h: pd.DataFrame, sigma: float, epi
 
 
 def _hours(rng, rng_range):
+    """Uniform random duration in [lo, hi] hours, as a Timedelta."""
     return float(rng.uniform(*rng_range)) * H
 
 
@@ -211,21 +226,11 @@ def main():
     cfg = load_config()
     tables = path(cfg, "tables_dir")
     if args.summary:
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("s9", Path(__file__).with_name("09b_injector_summary.py"))
-        m = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(m)
-        m.summary(cfg)
+        load_script("09b_injector_summary.py", "s9").summary(cfg)
         return
     h = pd.read_parquet(path(cfg, "psa_hourly"))
-    quiet = h["in_scope"].astype(bool) & ~h["sep_flag"].astype(bool)
-    sigma = robust_std(h["gcr_z"][quiet])
-    ep_file = tables / "injector_sep_episodes.csv"
-    if ep_file.exists():
-        episodes = pd.read_csv(ep_file, parse_dates=["start"])
-    else:
-        episodes = syn.sep_episodes(h)
-        episodes.to_csv(ep_file, index=False)
+    sigma = syn.quiet_gcr_sigma(h)
+    episodes = syn.load_sep_episodes(h, tables / "injector_sep_episodes.csv")
     print(f"sigma of gcr_z on quiet hours {sigma:.2f}; {len(episodes)} real SEP episodes")
     if args.variant == "REAL":
         out = run_real(cfg, h, sigma)

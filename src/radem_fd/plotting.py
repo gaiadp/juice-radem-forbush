@@ -21,7 +21,18 @@ import pandas as pd
 def plot_event(hourly: pd.DataFrame, center: pd.Timestamp, days: float = 14,
                sep_cols=("ch1_rate", "ch2_rate"), gcr_col="ch8_rate", xrel_col="ch8_xrel",
                predicted: list[pd.Timestamp] | None = None, title: str = ""):
-    """3 panels: (1) low-energy channels (SEP context), (2) ch8 rate, (3) % deviation from baseline."""
+    """Quick-look of the tutors' CSV hourly table: (1) low-energy channels (SEP context), (2) ch8 rate, (3) % deviation
+    from baseline.
+
+    Args:
+        hourly: hourly table (scripts/01_preprocess.py).
+        center: centre of the window; days: half-width (days).
+        sep_cols, gcr_col, xrel_col: columns of the three panels.
+        predicted: NASA predicted times (red dotted lines).
+        title: figure title (default: the centre time).
+    Returns:
+        The matplotlib figure.
+    """
     w = hourly.loc[center - pd.Timedelta(days=days):center + pd.Timedelta(days=days)]
     fig, ax = plt.subplots(3, 1, figsize=(10, 7), sharex=True)
     for c in sep_cols:
@@ -195,16 +206,25 @@ def plot_psa_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befo
                    title: str | None = None):
     """Quick-look of the PSA hourly table around `t0` (layout of the tutors' plots, NOTES §7):
 
-    (1) SEP context: ch1 and hi2 relative to their typical level (median of the quiet hours of the
-        whole table), log scale; grey = `sep_flag` hours.
+    (1) SEP context: ch1 and hi2 relative to their typical level (median of the quiet hours of the whole table), log
+        scale; grey = `sep_flag` hours.
     (2) GCR channel `channel`: hourly rate, 6 h rate (preprocessing.aggregate) and causal baseline.
-    (3) x_rel of `channel`: hourly, and the B1 curve (`sep_mask` hours removed, centred `smooth_h`
-        mean) with the threshold; onset and minimum of the candidate if given.
-    Pink = `sep_gcr` (removed by B1), hatched amber = `sep_tail` (onset uncertain), hatched grey = no
-    data. NASA predictions (`predictions`: columns predicted_impact_time, impact_type) are dashed
-    lines, with the ±24 h tolerance as a bar at the bottom of panel 3. `h` must be the whole hourly
-    table.
-    Returns the matplotlib figure.
+    (3) x_rel of `channel`: hourly, and the B1 curve (`sep_mask` hours removed, centred `smooth_h` mean) with the
+        threshold; onset and minimum of the candidate if given.
+    Pink = `sep_gcr` (removed by B1), hatched amber = `sep_tail` (onset uncertain), hatched grey = no data. NASA
+    predictions are dashed lines, with the ±24 h tolerance as a bar at the bottom of panel 3.
+
+    Args:
+        h: the whole hourly table (the typical levels are measured on it).
+        t0: centre of the window; before_d, after_d: window (days).
+        channel: GCR channel.
+        onset, t_min, depth: candidate (onset line, minimum marker and its depth), or None.
+        onset_in_sep_tail: write that the onset is uncertain.
+        predictions: NASA predictions (predicted_impact_time, impact_type), or None.
+        threshold, smooth_h, sep_mask: B1 curve and threshold.
+        title: figure title.
+    Returns:
+        The matplotlib figure.
     """
     from matplotlib.lines import Line2D
 
@@ -259,18 +279,28 @@ def plot_b2_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befor
     """Quick-look of a B2 candidate (NOTES §7 B2), same layout and shading as plot_psa_event:
 
     (1) SEP context (as plot_psa_event).
-    (2) hourly and 6 h rate of `channel`, with the phase-2 fit (`model`: DataFrame with columns model
-        and background in counts/min, from detection.fd_model_rate); its minimum is marked, and depth
-        (> 0) ± depth_err, main phase fall_h and recovery tau_d are written in the lower right corner,
-        with `note` on a second line (e.g. the depths of the two detector heads).
-        No B1 baseline: B2 fits its own background.
-    (3) phase-1 score `score` (best template of the bank, one value per candidate onset hour) with
-        the threshold, and the peak `peak` = (time, value) that defined the candidate.
-    `onset` (solid green, all panels) = onset of the catalogue; `onset_other` (dashed green, panels 2
-    and 3) = the other estimate (phase 1 or phase 2). interval68 / interval95 = (start, end) of the
-    phase-2 profile-likelihood intervals, as green bands on panels 2 and 3 (too narrow on injections:
-    a relative measure only). Pink = `sep_gcr` (weight 0 in both phases).
-    Returns the matplotlib figure.
+    (2) hourly and 6 h rate of `channel`, with the phase-2 fit; its minimum is marked, and the depth, main phase and
+        recovery are written in the lower right corner. No B1 baseline: B2 fits its own background.
+    (3) phase-1 score (best template of the bank, one value per candidate onset hour) with the threshold, and the
+        peak that defined the candidate.
+    Pink = `sep_gcr` (weight 0 in both phases).
+
+    Args:
+        h: the whole hourly table; t0: centre; before_d, after_d: window (days); channel: GCR channel.
+        onset: onset of the catalogue (solid green, all panels).
+        onset_other, onset_other_label: the other estimate, phase 1 or phase 2 (dashed green, panels 2 and 3).
+        score, threshold: phase-1 score series and threshold (panel 3).
+        peak: (time, value) of the phase-1 peak.
+        model: phase-2 fit (columns model and background in counts/min, from detection.fd_model_rate).
+        depth (> 0), depth_err, fall_h, tau_d: fitted values written on panel 2.
+        note: second line of that text (e.g. the depths of the two detector heads).
+        interval68, interval95: (start, end) of the phase-2 profile-likelihood intervals, green bands on panels 2
+            and 3 (too narrow on injections: a relative measure only).
+        onset_in_sep_tail: write that the onset is uncertain.
+        predictions: NASA predictions, or None.
+        title: figure title.
+    Returns:
+        The matplotlib figure.
     """
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
@@ -350,13 +380,22 @@ def plot_m1_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befor
     """Quick-look of an M1 candidate (NOTES §7), same layout and shading as plot_psa_event:
 
     (1) SEP context (as plot_psa_event).
-    (2) hourly and 6 h rate of `channel` with the causal baseline (the level M1 does not use directly: its
-        features are relative to the median of the 72 h before each hour).
-    (3) M1 score `score` (hourly, cross-fitted: each month scored by the model of the fold that did not use
-        it), with the threshold of the catalogue and the peak at `onset`.
-    `others` = {label: onsets} of other catalogues (e.g. B1, B2), drawn as short ticks at the top of panel 3
-    and as thin lines on panel 2. Pink = `sep_gcr` (left out of every M1 feature).
-    Returns the matplotlib figure.
+    (2) hourly and 6 h rate of `channel` with the causal baseline (the level M1 does not use directly: its features
+        are relative to the median of the 72 h before each hour).
+    (3) M1 score (hourly, cross-fitted: each month scored by the model of the fold that did not use it), with the
+        threshold of the catalogue and the peak at `onset`.
+    Pink = `sep_gcr` (left out of every M1 feature).
+
+    Args:
+        h: the whole hourly table; t0: centre; before_d, after_d: window (days); channel: GCR channel.
+        onset: onset of the candidate.
+        score, threshold: M1 score series and threshold of the catalogue.
+        others: {label: onsets} of other catalogues (e.g. B1, B2), drawn as short ticks at the top of panel 3 and as
+            thin lines on panel 2.
+        predictions: NASA predictions, or None.
+        title: figure title.
+    Returns:
+        The matplotlib figure.
     """
     from matplotlib.lines import Line2D
 
@@ -542,30 +581,8 @@ def plot_median_lags(labels, median, lo, hi, onset_bias=None, title: str = ""):
 DETECTOR_STYLE = {"B1": ("#eb6834", (0, (1, 1.5))), "B2": ("#6250d6", (0, (5, 2))), "M1": ("#008300", (0, (3, 1, 1, 1)))}
 
 
-def plot_fd_detail(h: pd.DataFrame, onset: pd.Timestamp, profile: dict, forecasts: pd.DataFrame,
-                   detector_onsets: dict, channel: str = "gcr", before_d: float = 4, after_d: float = 8,
-                   title: str = ""):
-    """One FD in detail: (1) SEP channels ch1 and hi2 relative to their typical level, log scale; (2) the GCR
-    channel relative to its baseline (hourly, 6 h mean, 24 h running mean without SEP-contaminated hours), with
-    the pre-event level (dotted) and the minimum. Vertical lines: onset of the annotators (gold set, solid), onsets of the detectors (coloured,
-    dashed), NASA forecasts (black dashed for the group matched within ±24 h, grey for the others).
-
-    Args:
-        h: whole hourly PSA table.
-        onset: gold-set onset.
-        profile: output of `evaluation.fd_profile` (pre_level, depth below it, t_min).
-        forecasts: NASA predictions in the window: predicted_impact_time, impact_type, matched (bool).
-        detector_onsets: {"B1": onset or None, ...} (styles from DETECTOR_STYLE).
-        channel: GCR channel.
-        before_d, after_d: plot window around the onset (days).
-        title: figure title.
-    Returns:
-        The matplotlib figure.
-    """
-    from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
-    t0 = pd.Timestamp(onset)
-    _, a, b, w = _event_window(h, t0, before_d, after_d)
+def _fd_detail_axes():
+    """Two stacked panels (SEP channels, GCR channel) sharing the time axis, in the style of the report."""
     fig, ax = plt.subplots(2, 1, figsize=(10, 6.4), sharex=True,
                            gridspec_kw={"height_ratios": [1, 1.6], "hspace": 0.07})
     fig.patch.set_facecolor(_SURFACE)
@@ -577,39 +594,43 @@ def plot_fd_detail(h: pd.DataFrame, onset: pd.Timestamp, profile: dict, forecast
             x.spines[sp].set_visible(False)
         for sp in ("left", "bottom"):
             x.spines[sp].set_color(_MUTED)
-    for s0, s1 in _spans(w["sep_flag"]):
-        ax[0].axvspan(s0, s1, color=_SHADE_CONTEXT, lw=0, zorder=0)
-    _panel_sep_context(ax[0], h, w)
-    ax[0].set_ylabel("SEP channels\nrate / typical level", color=_INK, fontsize=9)
+    return fig, ax
 
-    # (2) GCR channel relative to its 14-day baseline (x_rel), in %; dotted = pre-event level
+
+def _panel_gcr_detail(ax, w: pd.DataFrame, t0: pd.Timestamp, a, b, profile: dict, channel: str):
+    """Panel (2) of `plot_fd_detail`: GCR channel relative to its 14-day baseline (x_rel), in %: hourly, 6 h mean
+    and 24 h running mean without the SEP-contaminated hours, the pre-event level (dotted) and the minimum."""
     lev = 100 * profile.get("pre_level", 0.0)
     xr = 100 * w[f"{channel}_xrel"]
     bad = w["sep_gcr"].astype(bool) if "sep_gcr" in w else pd.Series(False, index=w.index)
     for s0, s1 in _spans(bad):
-        ax[1].axvspan(s0, s1, color=_SHADE_GCR, lw=0, zorder=0)
+        ax.axvspan(s0, s1, color=_SHADE_GCR, lw=0, zorder=0)
     for s0, s1 in _spans(w[f"{channel}_rate"].isna()):
-        ax[1].axvspan(s0, s1, facecolor="none", edgecolor=_SHADE_GAP, hatch="xx", lw=0, zorder=0)
-    ax[1].plot(xr.index, xr, color=_BLUE_LIGHT, lw=0.7, zorder=2)
+        ax.axvspan(s0, s1, facecolor="none", edgecolor=_SHADE_GAP, hatch="xx", lw=0, zorder=0)
+    ax.plot(xr.index, xr, color=_BLUE_LIGHT, lw=0.7, zorder=2)
     x6 = xr.where(~bad).resample("6h").mean()
-    ax[1].step(x6.index, x6, where="post", color=_BLUE, lw=1.6, zorder=3)
+    ax.step(x6.index, x6, where="post", color=_BLUE, lw=1.6, zorder=3)
     sm = xr.where(~bad).rolling(24, center=True, min_periods=18).mean()
-    ax[1].plot(sm.index, sm, color=_INK, lw=1.4, zorder=4)
-    ax[1].axhline(0, color=_MUTED, lw=0.8, zorder=1)
-    ax[1].plot([t0 - pd.Timedelta("72h"), t0], [lev, lev], color=_INK, lw=1.2, ls=":", zorder=4)
+    ax.plot(sm.index, sm, color=_INK, lw=1.4, zorder=4)
+    ax.axhline(0, color=_MUTED, lw=0.8, zorder=1)
+    ax.plot([t0 - pd.Timedelta("72h"), t0], [lev, lev], color=_INK, lw=1.2, ls=":", zorder=4)
+    # y range from the 6 h mean (the hourly points are too noisy to set it), keeping the minimum in view
     core = x6.loc[a:b].dropna()
     dmin = lev + 100 * profile.get("depth", -0.05)
     lo = min(float(core.min()) if len(core) else -5, dmin) - 3
     hi = max(float(core.max()) if len(core) else 5, 5) + 4
-    ax[1].set_ylim(lo, hi)
-    ax[1].set_ylabel(f"{channel} relative to 14-day baseline [%]", color=_INK, fontsize=9)
+    ax.set_ylim(lo, hi)
+    ax.set_ylabel(f"{channel} relative to 14-day baseline [%]", color=_INK, fontsize=9)
     if pd.notna(profile.get("t_min")):
-        ax[1].plot([profile["t_min"]], [dmin], "o", ms=7, color=_INK, mec=_SURFACE, zorder=6)
-        ax[1].annotate(f"{100 * profile['depth']:+.1f} % below the pre-event level",
-                       (profile["t_min"], dmin), xytext=(7, -4), textcoords="offset points", fontsize=9,
-                       color=_INK, va="top")
+        ax.plot([profile["t_min"]], [dmin], "o", ms=7, color=_INK, mec=_SURFACE, zorder=6)
+        ax.annotate(f"{100 * profile['depth']:+.1f} % below the pre-event level",
+                    (profile["t_min"], dmin), xytext=(7, -4), textcoords="offset points", fontsize=9,
+                    color=_INK, va="top")
 
-    # onsets and forecasts
+
+def _mark_onsets_and_forecasts(ax, t0, a, b, detector_onsets: dict, forecasts: pd.DataFrame):
+    """Vertical lines on both panels: gold onset, detector onsets in the window, NASA forecasts (the matched group
+    in black and labelled with its impact types, the others in grey)."""
     for x in ax:
         x.axvline(t0, color=_INK, lw=2, zorder=5)
         for d, t in detector_onsets.items():
@@ -625,10 +646,12 @@ def plot_fd_detail(h: pd.DataFrame, onset: pd.Timestamp, profile: dict, forecast
             types = "+".join(sorted({_TYPE_SHORT.get(v, v) for v in g["impact_type"]}))
             ax[0].annotate(f"NASA {types}", (t, ymax0), xytext=(2, -4), textcoords="offset points",
                            fontsize=8, color=_INK, rotation=90, va="top")
-    ax[1].set_xlim(a, b)
-    ax[1].xaxis.set_major_locator(mdates.DayLocator(interval=1))
-    ax[1].xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
-    ax[1].set_xlabel("UTC", color=_MUTED, fontsize=8.5)
+
+
+def _fd_detail_legend(fig, ax, detector_onsets: dict):
+    """Figure legend of `plot_fd_detail` below the panels (one entry per line style actually drawn)."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
     handles = ax[0].get_legend_handles_labels()[0] + [
         Line2D([], [], color=_BLUE, lw=1.6, label="gcr, 6 h mean"),
         Line2D([], [], color=_INK, lw=1.4, label="gcr, 24 h running mean"),
@@ -642,6 +665,43 @@ def plot_fd_detail(h: pd.DataFrame, onset: pd.Timestamp, profile: dict, forecast
                 Patch(color=_SHADE_GCR, label="gcr contaminated by SEP")]
     fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False, fontsize=8.5,
                bbox_to_anchor=(0.5, -0.01))
+
+
+def plot_fd_detail(h: pd.DataFrame, onset: pd.Timestamp, profile: dict, forecasts: pd.DataFrame,
+                   detector_onsets: dict, channel: str = "gcr", before_d: float = 4, after_d: float = 8,
+                   title: str = ""):
+    """One FD in detail: (1) SEP channels ch1 and hi2 relative to their typical level, log scale; (2) the GCR
+    channel relative to its baseline (hourly, 6 h mean, 24 h running mean without SEP-contaminated hours), with
+    the pre-event level (dotted) and the minimum. Vertical lines: onset of the annotators (gold set, solid), onsets
+    of the detectors (coloured, dashed), NASA forecasts (black dashed for the group matched within ±24 h, grey for
+    the others).
+
+    Args:
+        h: whole hourly PSA table.
+        onset: gold-set onset.
+        profile: output of `evaluation.fd_profile` (pre_level, depth below it, t_min).
+        forecasts: NASA predictions in the window: predicted_impact_time, impact_type, matched (bool).
+        detector_onsets: {"B1": onset or None, ...} (styles from DETECTOR_STYLE).
+        channel: GCR channel.
+        before_d, after_d: plot window around the onset (days).
+        title: figure title.
+    Returns:
+        The matplotlib figure.
+    """
+    t0 = pd.Timestamp(onset)
+    _, a, b, w = _event_window(h, t0, before_d, after_d)
+    fig, ax = _fd_detail_axes()
+    for s0, s1 in _spans(w["sep_flag"]):
+        ax[0].axvspan(s0, s1, color=_SHADE_CONTEXT, lw=0, zorder=0)
+    _panel_sep_context(ax[0], h, w)
+    ax[0].set_ylabel("SEP channels\nrate / typical level", color=_INK, fontsize=9)
+    _panel_gcr_detail(ax[1], w, t0, a, b, profile, channel)
+    _mark_onsets_and_forecasts(ax, t0, a, b, detector_onsets, forecasts)
+    ax[1].set_xlim(a, b)
+    ax[1].xaxis.set_major_locator(mdates.DayLocator(interval=1))
+    ax[1].xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    ax[1].set_xlabel("UTC", color=_MUTED, fontsize=8.5)
+    _fd_detail_legend(fig, ax, detector_onsets)
     fig.suptitle(title, x=0.08, ha="left", fontsize=11.5, color=_INK)
     fig.subplots_adjust(left=0.09, right=0.98, top=0.93, bottom=0.2)
     return fig

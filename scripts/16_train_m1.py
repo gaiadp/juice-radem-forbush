@@ -29,11 +29,21 @@ import yaml  # noqa: E402
 
 from radem_fd import models as mdl  # noqa: E402
 from radem_fd.config import load_config, path  # noqa: E402
+from radem_fd.features import load_anchors  # noqa: E402
 
 META = ["window_id", "fold", "type", "time", "label", "train", "ev_row", "ev_dt_h", "ev_depth_gcr"]
 
 
 def fold_metrics(k, model, cols, tr, va):
+    """Train vs held-out metrics of one fold (a gap between ap_train and ap_val = overfitting): average precision
+    on the training anchors and on the held-out anchors (all, and with only the FDs deeper than 5 %), ROC AUC.
+
+    Args:
+        k: held-out fold; model: the fitted model; cols: input features.
+        tr: training anchors; va: held-out hours with their `score` (only the anchors are used).
+    Returns:
+        Dict of metrics (one row of m1_cv_metrics.csv).
+    """
     from sklearn.metrics import roc_auc_score
     va = va[va["train"] & (va["label"] >= 0)]
     y_tr, y_va = (tr["label"] == 1).to_numpy(), (va["label"] == 1).to_numpy()
@@ -88,8 +98,7 @@ def example_figure(scores: pd.DataFrame, f_out: Path, seed: int = 0):
     plt.close(fig)
 
 
-def main():
-    import joblib
+def parse_args():
     ap = argparse.ArgumentParser()
     ap.add_argument("--folds", type=int, nargs="*", default=None, help="held-out folds (default: all)")
     ap.add_argument("--no-importance", action="store_true")
@@ -98,8 +107,11 @@ def main():
                     help="logreg: linear baseline on the same features (default output <m1.version>_logreg)")
     ap.add_argument("--only-families", nargs="*", default=None,
                     help="train on these feature families only (e.g. b2), instead of config m1.only_families")
-    args = ap.parse_args()
-    cfg = load_config()
+    return ap.parse_args()
+
+
+def m1_config(cfg: dict, args) -> dict:
+    """Config `m1` with the command-line overrides (output version, model, feature families)."""
     mc = cfg["m1"]
     if args.m1_version:
         mc["version"] = args.m1_version
@@ -108,6 +120,70 @@ def main():
     mc["model"] = args.model
     if args.only_families:
         mc["only_families"] = args.only_families
+    return mc
+
+
+def train_fold(k, a, null, cols, cfg, model_name, out: Path, m_dir: Path):
+    """Train on the training anchors of the other folds, save the model, and score every hour of the held-out
+    windows (scores-fold-<k>.parquet) and of the held-out null data.
+
+    Args:
+        k: held-out fold; a: all the anchors; null: the null hours; cols: input features.
+        cfg: config; model_name: "gbm" or "logreg".
+        out, m_dir: output folders of the scores and of the models.
+    Returns:
+        model, training anchors, held-out hours with `score`, null hours of fold k with `score`.
+    """
+    import joblib
+    tr = a[(a["fold"] != k) & a["train"] & (a["label"] >= 0)]
+    model = mdl.build_model(cfg, model_name)
+    model.fit(tr[cols], (tr["label"] == 1).to_numpy())
+    joblib.dump({"model": model, "columns": cols, "fold": k}, m_dir / f"fold-{k}.joblib")
+
+    va = a[a["fold"] == k].copy()
+    va["score"] = model.predict_proba(va[cols])[:, 1].astype("float32")
+    va[META + ["gcr_xrel", "score"]].to_parquet(out / f"scores-fold-{k}.parquet", index=False)
+    nk = null[null["fold"] == k][["time", "block", "fold", "near_real"]].copy()
+    nk["score"] = model.predict_proba(null.loc[nk.index, cols])[:, 1].astype("float32")
+    return model, tr, va, nk
+
+
+def null_score_quantiles(nk: pd.DataFrame) -> dict:
+    """High quantiles of the scores on the null hours far from known real events (false-alarm side)."""
+    far = nk.loc[~nk["near_real"].astype(bool), "score"]
+    return {"null_hours_far": len(far), "null_score_p99": float(far.quantile(0.99)) if len(far) else np.nan,
+            "null_score_p999": float(far.quantile(0.999)) if len(far) else np.nan}
+
+
+def fold_importance(model, va, cols, mc, k) -> pd.DataFrame:
+    """Permutation importance per feature and per family on a sample of the held-out anchors of fold k."""
+    v = va[va["train"] & (va["label"] >= 0)]
+    n = min(mc["importance"]["n_rows"], len(v))
+    v = v.sample(n=n, random_state=mc["seed"])
+    imp = mdl.permutation_importance(model, v[cols], (v["label"] == 1).to_numpy(),
+                                     mdl.importance_groups(cols), mc["importance"]["n_repeats"], mc["seed"])
+    return imp.assign(fold=k)
+
+
+def report_importance(imps: list, tab: Path):
+    """Mean importance over the folds (with the fold min / max) -> m1_importance.csv, and the console summary."""
+    imp = pd.concat(imps)
+    s = (imp.groupby("group").agg(ap_drop=("ap_drop", "mean"), ap_drop_fold_min=("ap_drop", "min"),
+                                  ap_drop_fold_max=("ap_drop", "max"), n_cols=("n_cols", "first"))
+         .sort_values("ap_drop", ascending=False).reset_index())
+    s.to_csv(tab / "m1_importance.csv", index=False, float_format="%.4f")
+    fam = s[s["group"].str.startswith("family:")]
+    print("\nPermutation importance (drop of the held-out AP when shuffled), families:")
+    print(fam.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    print("\nTop 12 single features:")
+    top = s[~s["group"].str.startswith("family:")].head(12)
+    print(top.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+
+
+def main():
+    args = parse_args()
+    cfg = load_config()
+    mc = m1_config(cfg, args)
     f_dir = path(cfg, "processed_dir") / cfg["dataset"]["version"] / cfg["features"]["version"]
     out = f_dir / mc["version"]
     out.mkdir(parents=True, exist_ok=True)
@@ -115,10 +191,7 @@ def main():
     m_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
 
-    files = sorted(f_dir.glob("anchors-fold-*.parquet"))
-    if not files:
-        sys.exit(f"no feature files in {f_dir}: run scripts/15_m1_features.py first")
-    a = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    a = load_anchors(f_dir)
     if "train" not in a.columns:
         sys.exit("feature files without the `train` column: rerun scripts/15_m1_features.py")
     null = pd.read_parquet(f_dir / "null.parquet")
@@ -130,34 +203,16 @@ def main():
 
     metrics, imps, null_scores = [], [], []
     for k in folds:
-        tr = a[(a["fold"] != k) & a["train"] & (a["label"] >= 0)]
-        model = mdl.build_model(cfg, args.model)
-        model.fit(tr[cols], (tr["label"] == 1).to_numpy())
-        joblib.dump({"model": model, "columns": cols, "fold": k}, m_dir / f"fold-{k}.joblib")
-
-        va = a[a["fold"] == k].copy()
-        va["score"] = model.predict_proba(va[cols])[:, 1].astype("float32")
-        va[META + ["gcr_xrel", "score"]].to_parquet(out / f"scores-fold-{k}.parquet", index=False)
-        nk = null[null["fold"] == k][["time", "block", "fold", "near_real"]].copy()
-        nk["score"] = model.predict_proba(null.loc[nk.index, cols])[:, 1].astype("float32")
+        model, tr, va, nk = train_fold(k, a, null, cols, cfg, args.model, out, m_dir)
         null_scores.append(nk)
-
         m = fold_metrics(k, model, cols, tr, va)
-        far = nk.loc[~nk["near_real"].astype(bool), "score"]
-        m.update({"null_hours_far": len(far), "null_score_p99": float(far.quantile(0.99)) if len(far) else np.nan,
-                  "null_score_p999": float(far.quantile(0.999)) if len(far) else np.nan})
+        m.update(null_score_quantiles(nk))
         metrics.append(m)
         print(f"fold {k}: AP train {m['ap_train']:.3f}, AP held-out {m['ap_val']:.3f} (base rate "
               f"{m['pos_frac_val']:.3f}; depth >= 5 %: {m['ap_val_depth_ge_5pct']:.3f}), "
               f"ROC AUC {m['roc_auc_val']:.3f}; null score p99 {m['null_score_p99']:.3f}  [{time.time() - t0:.0f} s]")
-
         if not args.no_importance:
-            v = va[va["train"] & (va["label"] >= 0)]
-            n = min(mc["importance"]["n_rows"], len(v))
-            v = v.sample(n=n, random_state=mc["seed"])
-            imp = mdl.permutation_importance(model, v[cols], (v["label"] == 1).to_numpy(),
-                                             mdl.importance_groups(cols), mc["importance"]["n_repeats"], mc["seed"])
-            imps.append(imp.assign(fold=k))
+            imps.append(fold_importance(model, va, cols, mc, k))
             print(f"         importance done  [{time.time() - t0:.0f} s]")
 
     pd.concat(null_scores).sort_values("time").to_parquet(out / "null_scores.parquet", index=False)
@@ -172,17 +227,7 @@ def main():
     print("\n" + met[["fold", "ap_train", "ap_val", "pos_frac_val", "ap_val_depth_ge_5pct", "roc_auc_val",
                       "null_score_p99", "null_score_p999"]].to_string(index=False, float_format=lambda v: f"{v:.3f}"))
     if imps:
-        imp = pd.concat(imps)
-        s = (imp.groupby("group").agg(ap_drop=("ap_drop", "mean"), ap_drop_fold_min=("ap_drop", "min"),
-                                      ap_drop_fold_max=("ap_drop", "max"), n_cols=("n_cols", "first"))
-             .sort_values("ap_drop", ascending=False).reset_index())
-        s.to_csv(tab / "m1_importance.csv", index=False, float_format="%.4f")
-        fam = s[s["group"].str.startswith("family:")]
-        print("\nPermutation importance (drop of the held-out AP when shuffled), families:")
-        print(fam.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
-        print("\nTop 12 single features:")
-        top = s[~s["group"].str.startswith("family:")].head(12)
-        print(top.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+        report_importance(imps, tab)
     sc = pd.concat([pd.read_parquet(out / f"scores-fold-{k}.parquet") for k in folds], ignore_index=True)
     f_fig = path(cfg, "figures_dir") / "m1_score_examples.png"
     example_figure(sc, f_fig, seed=mc["seed"])

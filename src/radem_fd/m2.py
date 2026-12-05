@@ -36,8 +36,16 @@ def _flag(df: pd.DataFrame, c: str) -> np.ndarray:
 
 
 def crop_inputs(df: pd.DataFrame, refs: dict, clip: float = 1.0) -> np.ndarray:
-    """Input array (len(CHANNELS), len(df)) of one crop: `df` = consecutive hours in time order, with gcr_counts,
-    n_valid_gcr, ch8_counts, n_valid_ch, elec_counts, ch1_rate, hi2_rate and the SEP flags."""
+    """Input array of one crop (channels of the module docstring).
+
+    Args:
+        df: consecutive hours in time order, with gcr_counts, n_valid_gcr, ch8_counts, n_valid_ch, elec_counts,
+            ch1_rate, hi2_rate and the SEP flags (missing columns count as missing data).
+        refs: `features.quiet_refs`.
+        clip: bound of the log rates of the GCR channels.
+    Returns:
+        float32 array (len(CHANNELS), len(df)).
+    """
     n = len(df)
     sep_gcr = _flag(df, "sep_gcr")
     x = np.zeros((len(CHANNELS), n), dtype=np.float32)
@@ -64,6 +72,13 @@ def crop_inputs(df: pd.DataFrame, refs: dict, clip: float = 1.0) -> np.ndarray:
 
 
 def receptive_field(kernel: int, dilations) -> int:
+    """Hours seen by one output of M2Net (the 1x1 convolutions add none).
+
+    Args:
+        kernel: kernel size; dilations: dilations of the residual blocks.
+    Returns:
+        1 + (kernel - 1) * sum(dilations).
+    """
     return 1 + (kernel - 1) * int(sum(dilations))
 
 
@@ -84,6 +99,13 @@ class M2Net(nn.Module):
         self.out = nn.Conv1d(width, 1, 1)
 
     def forward(self, x):
+        """Logits of every hour; residual blocks with pre-activation.
+
+        Args:
+            x: tensor (batch, channels, hours).
+        Returns:
+            Logits (batch, hours).
+        """
         h = self.inp(x)
         for b in self.blocks:
             h = h + b(self.act(h))
@@ -91,12 +113,27 @@ class M2Net(nn.Module):
 
 
 def build(cfg: dict) -> M2Net:
+    """New M2Net with the architecture of config `m2`.
+
+    Args:
+        cfg: configuration (block `m2`: width, dilations, kernel, dropout).
+    Returns:
+        The untrained network.
+    """
     mc = cfg["m2"]
     return M2Net(len(CHANNELS), mc["width"], tuple(mc["dilations"]), mc["kernel"], mc["dropout"])
 
 
 def loss_weights(labels: np.ndarray, edge_h: int) -> np.ndarray:
-    """1 on the labelled hours (label 0 or 1) at least edge_h from both ends of the crop, else 0."""
+    """Loss weights of the training crops: hours near the ends of a crop see only part of their receptive field, so
+    they are left out.
+
+    Args:
+        labels: labels (N, T), -1 = ignore.
+        edge_h: hours left out at both ends.
+    Returns:
+        1 on the labelled hours (label 0 or 1) at least edge_h from both ends of the crop, else 0 (float32).
+    """
     w = (labels >= 0).astype(np.float32)
     if edge_h > 0:
         w[..., :edge_h] = 0
@@ -105,9 +142,18 @@ def loss_weights(labels: np.ndarray, edge_h: int) -> np.ndarray:
 
 
 def train(X: np.ndarray, y: np.ndarray, w: np.ndarray, cfg: dict, seed: int, log=print) -> M2Net:
-    """Train a new network on crops X (N, C, T), labels y (N, T) in {0, 1} where w > 0, loss weights w (N, T).
-    Positives weighted by n_neg / n_pos (balanced, as M1). Fixed number of epochs: no early stopping on the
-    held-out fold."""
+    """Train a new network (AdamW, cosine learning-rate schedule). Positives weighted by n_neg / n_pos (balanced,
+    as M1; at most m2.max_pos_weight). Fixed number of epochs: no early stopping on the held-out fold, which must
+    stay unseen.
+
+    Args:
+        X: crops (N, C, T); y: labels (N, T) in {0, 1} where w > 0; w: loss weights (N, T) (`loss_weights`).
+        cfg: configuration (block `m2`).
+        seed: seed of the initialisation (torch) and of the order of the batches (numpy).
+        log: function called with the training loss of every epoch.
+    Returns:
+        The trained network.
+    """
     mc = cfg["m2"]
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -140,14 +186,26 @@ def train(X: np.ndarray, y: np.ndarray, w: np.ndarray, cfg: dict, seed: int, log
 
 @torch.no_grad()
 def predict(model: M2Net, X: np.ndarray, batch: int = 256) -> np.ndarray:
-    """Probabilities (N, T) for crops X (N, C, T)."""
+    """Probabilities of every hour of the crops.
+
+    Args:
+        model: trained network; X: crops (N, C, T); batch: crops per forward pass.
+    Returns:
+        float32 array (N, T).
+    """
     model.eval()
     out = [torch.sigmoid(model(torch.from_numpy(X[i:i + batch]))).numpy() for i in range(0, len(X), batch)]
     return np.concatenate(out) if out else np.zeros((0, X.shape[-1]), dtype=np.float32)
 
 
 def crop_starts(n: int, length: int, stride: int) -> list[int]:
-    """Start positions of crops of `length` hours every `stride` hours over n hours; the last crop ends at n."""
+    """Start positions of crops of `length` hours every `stride` hours over n hours; the last crop ends at n.
+
+    Args:
+        n: hours of the series; length: crop length; stride: step.
+    Returns:
+        The starts ([0] if n <= length).
+    """
     if n <= length:
         return [0]
     s = list(range(0, n - length + 1, stride))
@@ -158,10 +216,20 @@ def crop_starts(n: int, length: int, stride: int) -> list[int]:
 
 def score_series(models: dict, h: pd.DataFrame, refs: dict, length: int, stride: int, clip: float = 1.0,
                  zone: tuple[int, int] | None = None) -> dict:
-    """Score of every hour of a regular hourly frame `h` with every model of `models` ({fold: model}): crops of
-    `length` hours every `stride` hours. With `zone` = (first, last) position inside a crop (inclusive), an hour is
-    the average of the crops in which it falls inside the zone; hours inside no zone, or zone=None, get the average
-    of all crops with triangular weights. Returns {fold: array(len(h))}."""
+    """Score of every hour of a regular hourly frame with every model, from crops of `length` hours every `stride`
+    hours. With `zone` = (first, last) position inside a crop (inclusive), an hour is the average of the crops in
+    which it falls inside the zone (the positions the network was evaluated on); hours inside no zone, or
+    zone=None, get the average of all crops with triangular weights.
+
+    Args:
+        models: {fold: model}.
+        h: regular hourly frame (columns of `crop_inputs`).
+        refs: `features.quiet_refs`; clip: as in `crop_inputs`.
+        length, stride: crop length and step (hours).
+        zone: (first, last) position, or None.
+    Returns:
+        {fold: array(len(h))}.
+    """
     n = len(h)
     L = min(length, n)
     starts = crop_starts(n, L, stride)

@@ -29,6 +29,7 @@ import pandas as pd  # noqa: E402
 from radem_fd import preprocessing as pp  # noqa: E402
 from radem_fd.config import load_config, path  # noqa: E402
 from radem_fd.io import _psa_minutes, load_radem, load_radem_psa, psa_count_columns, psa_files  # noqa: E402
+from radem_fd.psa_download import day_ranges  # noqa: E402
 
 FULL_DAY_MIN = 1435  # minutes with a record for a day to count as complete
 
@@ -105,20 +106,6 @@ def report_configuration(ids: pd.DataFrame, runs: pd.DataFrame, lo: pd.Timestamp
           f"(first run): {'none' if d is None else f'{d:%Y-%m-%d}'} -> period.end")
 
 
-def _ranges(days: list[pd.Timestamp]) -> list[str]:
-    """Consecutive days -> 'dd/mm/yyyy -> dd/mm/yyyy' strings."""
-    out, cur = [], None
-    for d in days:
-        if cur and (d - cur[1]).days == 1:
-            cur[1] = d
-        else:
-            if cur:
-                out.append(cur)
-            cur = [d, d]
-    if cur:
-        out.append(cur)
-    return [f"{a:%d/%m/%Y}" if a == b else f"{a:%d/%m/%Y} -> {b:%d/%m/%Y}" for a, b in out]
-
 
 def summarise(df: pd.DataFrame, start: str, end: str) -> pd.Series:
     """Print coverage, configuration, phases and housekeeping; return minutes per day."""
@@ -127,7 +114,7 @@ def summarise(df: pd.DataFrame, start: str, end: str) -> pd.Series:
     missing = [d for d in days if d not in per_day.index]
     partial = per_day[per_day < FULL_DAY_MIN]
     print(f"  {len(df):,} minutes, {df.index.min()} -> {df.index.max()}")
-    print(f"  days with data: {len(per_day)} of {len(days)}; missing: {_ranges(missing) or 'none'}")
+    print(f"  days with data: {len(per_day)} of {len(days)}; missing: {day_ranges(missing) or 'none'}")
     print("  partial days (< %d min): %s" % (FULL_DAY_MIN, ", ".join(
         f"{d:%d/%m/%Y} ({n})" for d, n in partial.items()) or "none"))
     print(f"  CONFIGURATION_ID: {df['config_id'].value_counts(dropna=False).to_dict()}")

@@ -26,7 +26,8 @@ times predicted by NASA (CCMC/DONKI, WSA-ENLIL+Cone) at JUICE.
 │   ├── features.py           # sliding windows + hand-crafted features
 │   ├── models.py             # ML models (GBM, 1D-CNN)
 │   ├── evaluation.py         # event matching, metrics, NASA comparison
-│   └── plotting.py           # quick-look figures (tutors' layout): plot_event (CSV), plot_psa_event (PSA)
+│   ├── plotting.py           # quick-look figures (tutors' layout): plot_event (CSV), plot_psa_event (PSA)
+│   └── utils.py              # helpers shared by the scripts (load another script as a module, save a figure)
 ├── scripts/                  # pipeline steps, run in order (01_, 02_, ...)
 ├── notebooks/                # exploration (NN_topic_initials.ipynb)
 ├── results/{figures,tables}/ # generated outputs

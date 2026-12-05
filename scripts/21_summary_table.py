@@ -40,6 +40,7 @@ H = pd.Timedelta("1h")
 
 
 def bin_name(lo, hi):
+    """Column name of the synthetic recall in the depth bin (lo, hi] (hi >= 1: above lo)."""
     return f"syn_recall_{lo * 100:g}-{hi * 100:g}%" if hi < 1 else f"syn_recall_>{lo * 100:g}%"
 
 
@@ -58,6 +59,14 @@ def nasa_lag_columns(tab: Path, name: str, tol: int, onsets) -> dict:
 
 
 def nasa_columns(tab: Path, name: str, tol: int) -> dict:
+    """NASA columns of one catalogue from the summary of scripts/05 at tolerance `tol`.
+
+    Args:
+        tab: results/tables; name: catalogue name; tol: tolerance (hours).
+    Returns:
+        nasa_impact_confirmed ("k/n"), nasa_impact_frac, nasa_impact_chance (shifted lists), nasa_impact_p,
+        nasa_candidates_near_pred; {} if script 05 has not been run for the catalogue.
+    """
     f = tab / f"nasa_vs_{name}_summary.csv"
     if not f.exists():
         return {}
@@ -77,6 +86,15 @@ def nasa_columns(tab: Path, name: str, tol: int) -> dict:
 
 
 def synthetic_from_script11(rec: pd.DataFrame, name: str, far: float) -> dict:
+    """Synthetic recall of a B0 / B1 / B2 catalogue per depth bin, from the recall table of scripts/11 at the
+    false-alarm rate `far`.
+
+    Args:
+        rec: threshold_calibration_recall.csv; name: catalogue name; far: false alarms per month.
+    Returns:
+        synthetic_source, synthetic_threshold and one column per depth bin; {} if the detector is not in the table
+        (or is the literal B0).
+    """
     det = name.replace("_gaps", "").replace("_", " ")          # B1_gcr -> "B1 gcr", B0_gaps_ch8 -> "B0 ch8"
     r = rec[(rec["detector"] == det) & np.isclose(rec["target_far"], far)]
     if r.empty or "literal" in name:
@@ -116,6 +134,38 @@ def m1_synthetic(scores: pd.DataFrame, events: pd.DataFrame, thr: float, seed: i
     return out
 
 
+def load_gold(cfg: dict):
+    """Gold set of the quiz (scripts/18_gold_set.py): events (onset as UTC times), panels and answer key; three
+    None if it has not been built (the gold columns stay empty)."""
+    gdir = REPO_ROOT / "results" / "label_quiz" / "gold"
+    if not (gdir / "gold_events.csv").exists():
+        print("no gold set (scripts/18_gold_set.py): gold columns empty")
+        return None, None, None
+    gold = pd.read_csv(gdir / "gold_events.csv")
+    gold["onset"] = pd.to_datetime(gold["onset"], utc=True)
+    panels = pd.read_csv(gdir / "panels.csv")
+    key = gs.read_key(REPO_ROOT / "results" / "label_quiz" / f"label_quiz_{cfg['label_quiz']['version']}_key.csv")
+    return gold, panels, key
+
+
+def m1_data(src: str, cache: dict):
+    """Held-out score series and events of the M1 run in folder src (<dataset>/<features>/<m1>), read once and
+    kept in `cache` (several catalogues come from the same run); None if the run has no score file."""
+    if src not in cache:
+        d = REPO_ROOT / src
+        files = sorted(d.glob("scores-fold-*.parquet"))
+        if not files:
+            cache[src] = None
+        else:
+            sc = pd.concat([pd.read_parquet(f, columns=["window_id", "type", "time", "score"]) for f in files],
+                           ignore_index=True)
+            sc["time"] = pd.to_datetime(sc["time"], utc=True)
+            ev = pd.read_parquet(d.parent.parent / "events.parquet")
+            ev["onset"] = pd.to_datetime(ev["onset"], utc=True)
+            cache[src] = (sc, ev)
+    return cache[src]
+
+
 def main():
     cfg = load_config()
     gc = cfg["gold"]
@@ -126,38 +176,13 @@ def main():
     tab = path(cfg, "tables_dir")
     cats = sorted(p for p in tab.glob("candidates_*.csv") if not p.stem.endswith("_low"))
 
-    gdir = REPO_ROOT / "results" / "label_quiz" / "gold"
-    gold = panels = key = None
-    if (gdir / "gold_events.csv").exists():
-        gold = pd.read_csv(gdir / "gold_events.csv")
-        gold["onset"] = pd.to_datetime(gold["onset"], utc=True)
-        panels = pd.read_csv(gdir / "panels.csv")
-        key = gs.read_key(REPO_ROOT / "results" / "label_quiz" / f"label_quiz_{cfg['label_quiz']['version']}_key.csv")
-    else:
-        print("no gold set (scripts/18_gold_set.py): gold columns empty")
+    gold, panels, key = load_gold(cfg)
     f11 = tab / "threshold_calibration_recall.csv"
     rec11 = pd.read_csv(f11) if f11.exists() else None
     if rec11 is None:
         print("no results/tables/threshold_calibration_recall.csv (scripts/11_threshold_calibration.py): "
               "synthetic columns of B0 / B1 / B2 empty")
     m1_cache = {}
-
-    def m1_data(src: str):
-        """Held-out score series and events of the M1 run in folder src (<dataset>/<features>/<m1>)."""
-        if src not in m1_cache:
-            d = REPO_ROOT / src
-            files = sorted(d.glob("scores-fold-*.parquet"))
-            if not files:
-                m1_cache[src] = None
-            else:
-                sc = pd.concat([pd.read_parquet(f, columns=["window_id", "type", "time", "score"]) for f in files],
-                               ignore_index=True)
-                sc["time"] = pd.to_datetime(sc["time"], utc=True)
-                ev = pd.read_parquet(d.parent.parent / "events.parquet")
-                ev["onset"] = pd.to_datetime(ev["onset"], utc=True)
-                m1_cache[src] = (sc, ev)
-        return m1_cache[src]
-
     h = pd.read_parquet(path(cfg, "psa_hourly"), columns=["in_scope"])
     months = float(h["in_scope"].astype(bool).sum()) / 730.5
 
@@ -177,7 +202,7 @@ def main():
         row.update(nasa)
         row.update(nasa_lag_columns(tab, name, args.nasa_tol, c["onset"]))
         if name.startswith(("M1", "M2")) and "source" in c and "threshold" in c and len(c):
-            data = m1_data(str(c["source"].iloc[0]))
+            data = m1_data(str(c["source"].iloc[0]), m1_cache)
             if data is not None:
                 row.update(m1_synthetic(*data, float(c["threshold"].iloc[0]), gc["seed"]))
                 row["synthetic_source"] = f"{name[:2]} held-out windows"

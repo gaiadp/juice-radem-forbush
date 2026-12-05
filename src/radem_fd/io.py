@@ -9,10 +9,15 @@ import pandas as pd
 
 # ---------------------------------------------------------------- RADEM
 def load_radem(csv_path: Path) -> pd.DataFrame:
-    """Minute raw counts, UTC DatetimeIndex, columns ch1..ch8.
+    """Minute raw counts of the tutors' CSV.
 
-    The original header carries the *theoretical* energies (e.g. "ch8:>125 MeV");
-    we keep only the channel name. Real energies: NOTES.md §2.3.
+    The original header carries the *theoretical* energies (e.g. "ch8:>125 MeV"); we keep only the channel name.
+    Real energies: NOTES.md §2.3.
+
+    Args:
+        csv_path: RADEM_data.csv.
+    Returns:
+        Float table with a UTC DatetimeIndex and the columns ch1..ch8.
     """
     df = pd.read_csv(csv_path)
     df["time"] = pd.to_datetime(df["time"], utc=True)
@@ -37,12 +42,17 @@ _PSA_NAME = re.compile(r"radem_raw_(sc|hk)_(\d{8})__(\d+)_(\d+)\.cdf$")
 
 
 def psa_files(psa_dir: Path, kind: str, start=None, end=None) -> pd.DataFrame:
-    """Daily PSA files of one kind ('sc' = science, 'hk' = housekeeping), searched recursively.
+    """Daily PSA files of one kind, searched recursively.
 
-    Any number of download folders (PSA_<date>_<time>/...) is fine. If a day appears more than
-    once (re-download, new version) only the highest version is kept.
-    start / end: dates (inclusive) to select the days, e.g. "2024-12-01".
-    Returns one row per day: day (Timestamp), version, phase (mission-phase folder), path.
+    Any number of download folders (PSA_<date>_<time>/...) is fine. If a day appears more than once
+    (re-download, new version) only the highest version is kept.
+
+    Args:
+        psa_dir: root folder of the downloads.
+        kind: "sc" (science) or "hk" (housekeeping).
+        start, end: dates (inclusive) to select the days, e.g. "2024-12-01"; None = no limit.
+    Returns:
+        One row per day: day (Timestamp), version, phase (mission-phase folder), path.
     """
     rows = []
     for p in Path(psa_dir).rglob(f"radem_raw_{kind}_*.cdf"):
@@ -113,14 +123,21 @@ def load_radem_psa(psa_dir: Path, start=None, end=None, drop_unusable: bool = Tr
                    with_hk: bool = True) -> pd.DataFrame:
     """One minute table from the PSA raw RADEM files (NOTES §3), UTC index floored to the minute.
 
-    Columns
-    - counts (float, NaN = fill value): ch1..ch8 (PROTONS), e1..e8 (ELECTRONS), hi1..hi2
-      (HEAVY_IONS), dd1..dd31 (DD), cu1..cu12 (CUSTOM); drop_unusable removes PSA_UNUSABLE;
-    - config_id, integration_s (should be 60), phase (mission-phase folder of the file);
-    - with_hk: radem_mode, pidh_on / edh_on / ddh_on (1 = ON), ASIC status, sw_errors, param_errors;
-      NaN where there is no housekeeping record for that minute.
-    Missing minutes are missing rows (preprocessing.to_minute_grid makes the regular grid).
-    When two records fall in the same minute after flooring, the first one is kept.
+    Missing minutes are missing rows (preprocessing.to_minute_grid makes the regular grid). When two records fall
+    in the same minute after flooring, the first one is kept.
+
+    Args:
+        psa_dir: root folder of the downloads (`psa_files`).
+        start, end: dates (inclusive), None = all.
+        drop_unusable: remove the PSA_UNUSABLE count columns.
+        with_hk: join the housekeeping records.
+    Returns:
+        Minute table with
+        - counts (float, NaN = fill value): ch1..ch8 (PROTONS), e1..e8 (ELECTRONS), hi1..hi2 (HEAVY_IONS),
+          dd1..dd31 (DD), cu1..cu12 (CUSTOM);
+        - config_id, integration_s (should be 60), phase (mission-phase folder of the file);
+        - with_hk: radem_mode, pidh_on / edh_on / ddh_on (1 = ON), ASIC status, sw_errors, param_errors;
+          NaN where there is no housekeeping record for that minute.
     """
     sc = psa_files(psa_dir, "sc", start, end)
     if sc.empty:
@@ -142,7 +159,13 @@ def load_radem_psa(psa_dir: Path, start=None, end=None, drop_unusable: bool = Tr
 
 
 def psa_count_columns(columns) -> list[str]:
-    """Count columns of a PSA table (ch1, e3, hi2, dd12, cu4, ...), in their original order."""
+    """Count columns of a PSA table (ch1, e3, hi2, dd12, cu4, ...).
+
+    Args:
+        columns: column names.
+    Returns:
+        The count columns, in their original order.
+    """
     return [c for c in columns if re.fullmatch(r"(ch|e|hi|dd|cu)\d+", c)]
 
 
@@ -199,14 +222,18 @@ NASA_TIME_OFFSETS = {"Juice_impacts_20240101_20241231": pd.Timedelta(hours=-1)}
 
 
 def load_nasa_predictions(nasa_dir: Path) -> pd.DataFrame:
-    """All Juice_impacts_*.{csv,xlsx} files in one table (other files, e.g. the `:Zone.Identifier`
-    copies left by Windows, are ignored).
+    """All the NASA prediction lists in one table.
 
-    Columns: activity_id, link, predicted_impact_time (UTC), impact_type, source_file.
-    The same CME can appear in several files and several CMEs can share the same
-    predicted time: duplicates on (activity_id, predicted_impact_time) are dropped.
-    Impact times with a wrong year are corrected from the activity_id (`_fix_prediction_years`).
-    Files listed in NASA_TIME_OFFSETS are shifted by their offset, before the duplicates are dropped.
+    The same CME can appear in several files and several CMEs can share the same predicted time: duplicates on
+    (activity_id, predicted_impact_time) are dropped. Impact times with a wrong year are corrected from the
+    activity_id (`_fix_prediction_years`). Files listed in NASA_TIME_OFFSETS are shifted by their offset, before
+    the duplicates are dropped.
+
+    Args:
+        nasa_dir: folder of the Juice_impacts_*.{csv,xlsx} files (other files, e.g. the `:Zone.Identifier`
+            copies left by Windows, are ignored).
+    Returns:
+        Table sorted by time with activity_id, link, predicted_impact_time (UTC), impact_type, source_file.
     """
     frames = []
     for f in sorted(Path(nasa_dir).glob("Juice_impacts_*")):
@@ -228,7 +255,13 @@ def load_nasa_predictions(nasa_dir: Path) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- tutors' work
 def load_tutors_matching(xlsx_path: Path) -> pd.DataFrame:
-    """Adel's table: prediction -> 'Match with Forbush decrease' (Yes/Maybe/No/Unevaluated)."""
+    """Adel's raw table: prediction -> 'Match with Forbush decrease' (Yes/Maybe/No/Unevaluated).
+
+    Args:
+        xlsx_path: the tutors' matching file.
+    Returns:
+        The sheet as read, with predicted_impact_time and "FB date" as UTC times (tutors.load_matching cleans it).
+    """
     df = pd.read_excel(xlsx_path)
     for c in ["predicted_impact_time", "FB date"]:
         if c in df:

@@ -35,7 +35,6 @@ extension, sep_flag mask, shape filter, quadratic background = more FDs lost tha
 """
 import argparse
 import copy
-import importlib.util
 import sys
 import time
 from pathlib import Path
@@ -48,7 +47,8 @@ import pandas as pd  # noqa: E402
 from radem_fd import calibration as cal  # noqa: E402
 from radem_fd import synthetic as syn  # noqa: E402
 from radem_fd.config import load_config, path  # noqa: E402
-from radem_fd.preprocessing import derive_hourly, robust_std  # noqa: E402
+from radem_fd.preprocessing import derive_hourly  # noqa: E402
+from radem_fd.utils import load_script  # noqa: E402
 
 H = pd.Timedelta("1h")
 FLAGS = ("sep_flag", "sep_gcr", "sep_tail")
@@ -86,17 +86,17 @@ DEPTH_BINS = [0.01, 0.02, 0.03, 0.05, 0.08, 0.14, 0.30]
 
 
 def label(det, variant):
+    """Name of a (detector, flag variant) configuration in the output tables."""
     return f"{det.name} | {variant}"
 
 
 def script11():
-    spec = importlib.util.spec_from_file_location("s11", Path(__file__).with_name("11_threshold_calibration.py"))
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
+    """scripts/11_threshold_calibration.py as a module (same injected windows for every variant)."""
+    return load_script("11_threshold_calibration.py", "s11")
 
 
 def variant_cfg(cfg, variant):
+    """Copy of the config with the SEP-flag options of `variant` (config psa.sep overridden)."""
     c = copy.deepcopy(cfg)
     c["psa"]["sep"].update(FLAG_VARIANTS[variant])
     return c
@@ -114,6 +114,9 @@ def with_flags(h, cfg):
 
 
 def recall_rows(inj, thr_tab, targets):
+    """Recall per configuration and target false-alarm rate, corrected for chance (hits on the NULL windows),
+    per depth bin and per kind of FD (with / without SEP, slow), onset errors, and the FDs > 3 % gained or lost
+    against the reference configuration of the same detector (flags "current"); joined with the thresholds."""
     fd, null, sep = (inj[inj["kind"] == k] for k in ("FD", "NULL", "SEP"))
     depth = fd["depth_gcr"]
     rows = []
@@ -148,6 +151,64 @@ def recall_rows(inj, thr_tab, targets):
     return out.merge(thr_tab, on=["config", "target_far"], how="left")
 
 
+def mirror_thresholds(tabs: dict, cfgs: dict, scope: pd.Series, args):
+    """1. Threshold of every configuration at each target false-alarm rate (mirror test, with the SEP hours of
+    its flag variant removed), and its candidates on the real series at that threshold.
+
+    Returns:
+        thresholds table, real candidates table, {configuration: {target: threshold}}.
+    """
+    trows, real_rows, thresholds = [], [], {}
+    for v in FLAG_VARIANTS:
+        dets = [d for d, vv in CONFIGS if vv == v]
+        t = tabs[v]
+        sep_any = t[list(FLAGS)].any(axis=1)
+        far = cal.far_table(t, dets, cfgs[v], sep_any, args.ref_days)
+        for det in dets:
+            f = far[far["detector"] == det.name].reset_index(drop=True)
+            name = label(det, v)
+            thresholds[name] = {}
+            score = cal.detector_score(det, t, cal.normal_mask(det, t), cfgs[v])
+            for target in args.targets:
+                thr = cal.threshold_at_far(f["threshold"], f["far_per_month"], target)
+                thresholds[name][target] = thr
+                r = f[f["threshold"] == thr]
+                on = cal.detector_onsets(det, score, thr if np.isfinite(thr) else np.inf, cfgs[v])
+                on = on[scope.reindex(on.dt.floor("h"), fill_value=False).to_numpy()]
+                months = scope.sum() / 24 / 30.44
+                trows.append({"config": name, "target_far": target, "threshold": thr,
+                              "n_mirror": int(r["n_mirror"].iloc[0]) if len(r) else np.nan,
+                              "n_real_sep_removed": int(r["n_real"].iloc[0]) if len(r) else np.nan,
+                              "months": f["months"].iloc[0], "real_per_month": len(on) / months})
+                real_rows += [{"config": name, "target_far": target, "threshold": thr, "onset": o} for o in on]
+        print(f"  mirror test done for the flags {v}")
+    return pd.DataFrame(trows), pd.DataFrame(real_rows), thresholds
+
+
+def injection_hits(h, cfg, cfgs: dict, thresholds: dict, args) -> pd.DataFrame:
+    """2. Hit and onset error of every configuration on the SAME injected windows (those of scripts/11), so that
+    the variants are compared on identical events."""
+    s11 = script11()
+    sigma = syn.quiet_gcr_sigma(h)
+    rows, t_start = [], time.time()
+    n = args.n_fd + args.n_null + args.n_sep
+    for i, (row, wi) in enumerate(s11.injected_windows(h, cfg, args.n_fd, args.n_null, args.n_sep)):
+        for v in FLAG_VARIANTS:
+            wr = syn.rederive(wi, cfgs[v], sigma)
+            for det in [d for d, vv in CONFIGS if vv == v]:
+                name = label(det, v)
+                score = cal.detector_score(det, wr, cal.normal_mask(det, wr), cfgs[v])
+                for target, thr in thresholds[name].items():
+                    if np.isfinite(thr):
+                        ok, err = cal.hit(cal.detector_onsets(det, score, thr, cfgs[v]), row["onset"])
+                        row[f"{name}|{target}|hit"] = ok
+                        row[f"{name}|{target}|err_h"] = err
+        rows.append(row)
+        if (i + 1) % 100 == 0:
+            print(f"  {i + 1}/{n} ({time.time() - t_start:.0f} s)", flush=True)
+    return pd.DataFrame(rows)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n-fd", type=int, default=600)
@@ -175,56 +236,12 @@ def main():
               f"of the in-scope hours")
 
     # 1. thresholds (mirror test, SEP hours of the variant removed) and real candidates
-    trows, real_rows, thresholds = [], [], {}
-    for v in FLAG_VARIANTS:
-        dets = [d for d, vv in CONFIGS if vv == v]
-        t = tabs[v]
-        sep_any = t[list(FLAGS)].any(axis=1)
-        far = cal.far_table(t, dets, cfgs[v], sep_any, args.ref_days)
-        for det in dets:
-            f = far[far["detector"] == det.name].reset_index(drop=True)
-            name = label(det, v)
-            thresholds[name] = {}
-            score = cal.detector_score(det, t, cal.normal_mask(det, t), cfgs[v])
-            for target in args.targets:
-                thr = cal.threshold_at_far(f["threshold"], f["far_per_month"], target)
-                thresholds[name][target] = thr
-                r = f[f["threshold"] == thr]
-                on = cal.detector_onsets(det, score, thr if np.isfinite(thr) else np.inf, cfgs[v])
-                on = on[scope.reindex(on.dt.floor("h"), fill_value=False).to_numpy()]
-                months = scope.sum() / 24 / 30.44
-                trows.append({"config": name, "target_far": target, "threshold": thr,
-                              "n_mirror": int(r["n_mirror"].iloc[0]) if len(r) else np.nan,
-                              "n_real_sep_removed": int(r["n_real"].iloc[0]) if len(r) else np.nan,
-                              "months": f["months"].iloc[0], "real_per_month": len(on) / months})
-                real_rows += [{"config": name, "target_far": target, "threshold": thr, "onset": o} for o in on]
-        print(f"  mirror test done for the flags {v}")
-    thr_tab = pd.DataFrame(trows)
+    thr_tab, real, thresholds = mirror_thresholds(tabs, cfgs, scope, args)
     thr_tab.to_csv(tables / f"{out_name}_thresholds.csv", index=False)
-    real = pd.DataFrame(real_rows)
     real.to_csv(tables / f"{out_name}_real.csv", index=False)
 
     # 2. recall on the same injected windows for every variant
-    s11 = script11()
-    quiet = scope & ~h["sep_flag"].astype(bool)
-    sigma = robust_std(h["gcr_z"][quiet])
-    rows, t_start = [], time.time()
-    n = args.n_fd + args.n_null + args.n_sep
-    for i, (row, wi) in enumerate(s11.injected_windows(h, cfg, args.n_fd, args.n_null, args.n_sep)):
-        for v in FLAG_VARIANTS:
-            wr = syn.rederive(wi, cfgs[v], sigma)
-            for det in [d for d, vv in CONFIGS if vv == v]:
-                name = label(det, v)
-                score = cal.detector_score(det, wr, cal.normal_mask(det, wr), cfgs[v])
-                for target, thr in thresholds[name].items():
-                    if np.isfinite(thr):
-                        ok, err = cal.hit(cal.detector_onsets(det, score, thr, cfgs[v]), row["onset"])
-                        row[f"{name}|{target}|hit"] = ok
-                        row[f"{name}|{target}|err_h"] = err
-        rows.append(row)
-        if (i + 1) % 100 == 0:
-            print(f"  {i + 1}/{n} ({time.time() - t_start:.0f} s)", flush=True)
-    inj = pd.DataFrame(rows)
+    inj = injection_hits(h, cfg, cfgs, thresholds, args)
     inj.to_csv(tables / f"{out_name}_injections.csv", index=False)
     rec = recall_rows(inj, thr_tab, args.targets)
     rec.to_csv(tables / f"{out_name}_recall.csv", index=False)

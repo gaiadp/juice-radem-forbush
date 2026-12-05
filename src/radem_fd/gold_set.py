@@ -34,7 +34,13 @@ LEVELS = {"certain": ("certain",), "probable+": ("certain", "probable"), "all": 
 
 # ---------------------------------------------------------------------------------------------- answers
 def read_key(path) -> pd.DataFrame:
-    """Key file of the quiz: panel code -> dates (t0 = panel start, [label_t0, label_t1) = labelled part)."""
+    """Key file of the quiz: panel code -> dates.
+
+    Args:
+        path: label_quiz_<version>_key.csv (scripts/06_label_quiz.py).
+    Returns:
+        One row per panel: panel_id, t0 (panel start, UTC) and [label_t0, label_t1) (labelled part).
+    """
     k = pd.read_csv(path)
     for c in ("t0", "label_t0", "label_t1", "t1"):
         k[c] = pd.to_datetime(k[c], utc=True)
@@ -42,11 +48,15 @@ def read_key(path) -> pd.DataFrame:
 
 
 def answer_tables(answers: pd.DataFrame, key: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Last submission of each annotator -> (marks, panels).
+    """Last submission of each annotator as tables of marks and of panels.
 
-    marks : annotator, panel_id, onset, t_min, depth_pct, confidence, two_step, sep_before, note (absolute UTC times;
-            marks with the onset outside the labelled part of their panel are dropped)
-    panels: annotator, panel_id, status (fd_marked / no_fd / not_checked), checked (bool)
+    Args:
+        answers: answer table of the quiz (`quiz_answers`).
+        key: `read_key`.
+    Returns:
+        marks : annotator, panel_id, onset, t_min, depth_pct, confidence, two_step, sep_before, note (absolute UTC
+                times; marks with the onset outside the labelled part of their panel are dropped);
+        panels: annotator, panel_id, status (fd_marked / no_fd / not_checked), checked (bool).
     """
     last = qa.latest_submissions(answers)
     who = last["annotator"].map(lambda s: " ".join(str(s).split()))
@@ -84,9 +94,16 @@ def answer_tables(answers: pd.DataFrame, key: pd.DataFrame) -> tuple[pd.DataFram
 
 
 def exclude_annotators(marks: pd.DataFrame, panels: pd.DataFrame, names) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Marks and panels of `answer_tables` without the annotators in `names` (config `gold.exclude_annotators`,
-    e.g. team members who are not blind to the detectors): their marks do not vote and their panels do not count
-    as checked. Names are compared with the same whitespace normalisation as `answer_tables`."""
+    """Marks and panels without some annotators (config `gold.exclude_annotators`, e.g. team members who are not blind
+    to the detectors): their marks do not vote and their panels do not count as checked. Names are compared with
+    the same whitespace normalisation as `answer_tables`.
+
+    Args:
+        marks, panels: `answer_tables`.
+        names: annotators to leave out (empty = none).
+    Returns:
+        marks, panels without them.
+    """
     ex = {" ".join(str(s).split()) for s in names or []}
     if not ex:
         return marks, panels
@@ -96,9 +113,16 @@ def exclude_annotators(marks: pd.DataFrame, panels: pd.DataFrame, names) -> tupl
 
 # -------------------------------------------------------------------------------------------- consensus
 def cluster_marks(onsets, t_mins, tol_h: float) -> np.ndarray:
-    """Cluster id of every mark (any order). Marks sorted by onset; a mark joins the current event if its onset
-    is within tol_h of the previous onset, or before the earliest minimum marked in the event (annotators who
-    put the onset of the same decrease at different points of its main phase)."""
+    """Cluster id of every mark. Marks sorted by onset; a mark joins the current event if its onset is within tol_h of
+    the previous onset, or before the earliest minimum marked in the event (annotators who put the onset of the
+    same decrease at different points of its main phase).
+
+    Args:
+        onsets, t_mins: onset and minimum of every mark (any order).
+        tol_h: chaining distance (hours).
+    Returns:
+        Cluster ids in input order.
+    """
     on = pd.Series(pd.to_datetime(pd.Series(onsets), utc=True).to_numpy())
     mn = pd.Series(pd.to_datetime(pd.Series(t_mins), utc=True).to_numpy())
     order = np.argsort(on.to_numpy(), kind="stable")
@@ -116,7 +140,13 @@ def cluster_marks(onsets, t_mins, tol_h: float) -> np.ndarray:
 
 
 def panel_of(times, key: pd.DataFrame) -> np.ndarray:
-    """Panel code whose labelled part contains each time ('' if none)."""
+    """Panel whose labelled part contains each time.
+
+    Args:
+        times: times; key: `read_key`.
+    Returns:
+        Panel codes ('' if none).
+    """
     t = pd.DatetimeIndex(times)
     out = np.full(len(t), "", dtype=object)
     for _, r in key.iterrows():
@@ -126,7 +156,19 @@ def panel_of(times, key: pd.DataFrame) -> np.ndarray:
 
 def consensus(marks: pd.DataFrame, panels: pd.DataFrame, key: pd.DataFrame, cluster_tol_h: float = 24,
               min_annotators: int = 2) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Gold events (one row per cluster of marks) and the marks with their `event_id` and `vote` flag."""
+    """Gold events from the marks of all annotators (module docstring, step 2).
+
+    Args:
+        marks, panels: `answer_tables` (after `exclude_annotators`).
+        key: `read_key`.
+        cluster_tol_h: chaining distance of `cluster_marks` (hours).
+        min_annotators: smallest number of eligible annotators of a certain event.
+    Returns:
+        gold: one row per cluster of marks: event_id, onset, panel_id, level (certain / probable / uncertain),
+        n_marked, n_eligible, frac (soft label), n_<confidence>, onset_spread_h, t_min, depth_pct, <tag>_frac,
+        extra_marks, annotators;
+        marks: the marks with their event_id and vote flag (one vote per annotator and event).
+    """
     m = marks.copy()
     if m.empty:
         return pd.DataFrame(columns=["event_id", "onset", "level", "frac"]), m.assign(event_id=[], vote=[])
@@ -168,8 +210,15 @@ def consensus(marks: pd.DataFrame, panels: pd.DataFrame, key: pd.DataFrame, clus
 
 
 def agreement(marks: pd.DataFrame, panels: pd.DataFrame, tol_h: float = 24) -> pd.DataFrame:
-    """Pairwise agreement on the panels both annotators checked: event F1 (one-to-one onsets within tol_h) and
-    Cohen's kappa of the panel answer "at least one FD here"."""
+    """Pairwise agreement of the annotators on the panels both checked.
+
+    Args:
+        marks, panels: `answer_tables`.
+        tol_h: matching tolerance of the onsets (hours).
+    Returns:
+        One row per pair: annotator_a, annotator_b, panels_both, fd_a, fd_b, fd_matched, event_f1 (one-to-one onsets
+        within tol_h), panel_agreement and panel_kappa (Cohen's kappa of the panel answer "at least one FD here").
+    """
     ann = sorted(panels["annotator"].unique())
     st = panels[panels["checked"]].set_index(["annotator", "panel_id"])["status"]
     rows = []
@@ -194,13 +243,28 @@ def agreement(marks: pd.DataFrame, panels: pd.DataFrame, tol_h: float = 24) -> p
 
 # ------------------------------------------------------------------------------------------- comparison
 def labelled_mask(times, key: pd.DataFrame, panels: pd.DataFrame) -> np.ndarray:
-    """True for times inside the labelled part of a panel checked by at least one annotator."""
+    """Times inside the labelled part of a panel checked by at least one annotator (only there can a candidate be
+    compared with the gold set).
+
+    Args:
+        times: times; key: `read_key`; panels: `answer_tables`.
+    Returns:
+        Boolean array.
+    """
     ok = set(panels.loc[panels["checked"], "panel_id"])
     return np.isin(panel_of(times, key), list(ok))
 
 
 def classify_candidates(onsets, gold: pd.DataFrame, tol_h: float) -> pd.DataFrame:
-    """Every candidate: nearest gold event within tol_h (any level) and its class agreed / minority / none."""
+    """Class of every candidate against the gold set (module docstring, step 3).
+
+    Args:
+        onsets: candidate onsets; gold: gold events (`consensus`).
+        tol_h: matching tolerance (hours).
+    Returns:
+        onset, gold_event_id, gold_level, lag_h of the nearest gold event within tol_h (any level), class: agreed
+        (certain / probable event), minority (uncertain event) or none.
+    """
     t = pd.DatetimeIndex(onsets)
     g = gold.sort_values("onset")
     gt = pd.DatetimeIndex(g["onset"])
@@ -228,7 +292,19 @@ def _ci(values: np.ndarray, rng, n_boot: int) -> tuple[float, float]:
 
 def compare_catalogue(name: str, onsets, gold: pd.DataFrame, key: pd.DataFrame, panels: pd.DataFrame,
                       tol_h: float = 48, n_boot: int = 2000, seed: int = 0) -> tuple[dict, pd.DataFrame]:
-    """Metrics of one catalogue against the gold set + one row per gold event (matched or not, lag)."""
+    """Metrics of one catalogue against the gold set, with the candidates inside the labelled parts only.
+
+    Args:
+        name: catalogue name; onsets: its onsets.
+        gold: gold events; key: `read_key`; panels: `answer_tables`.
+        tol_h: matching tolerance (hours).
+        n_boot, seed: bootstrap of the 95 % intervals.
+    Returns:
+        res: detector, n_candidates, tol_h, per level n_gold_<level>, recall_<level> with its interval, onset lag
+        median and MAE (certain + probable events), n_agreed / n_minority / n_none, precision strict and lenient
+        with their intervals;
+        per_event: one row per gold event (all levels) with matched, det_onset and lag_h.
+    """
     rng = np.random.default_rng(seed)
     t = pd.DatetimeIndex(pd.to_datetime(pd.Series(onsets), utc=True)).sort_values()
     t = t[labelled_mask(t, key, panels)]

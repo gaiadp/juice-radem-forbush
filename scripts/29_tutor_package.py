@@ -28,10 +28,20 @@ DETECTORS = {"B1": "B1_gcr", "B2": "B2_gcr"}
 
 
 def fmt_time(s: pd.Series) -> pd.Series:
+    """UTC times as "YYYY-MM-DD HH:MM" strings ("" for missing values)."""
     return pd.to_datetime(s, utc=True).dt.strftime("%Y-%m-%d %H:%M").fillna("")
 
 
 def detectors_summary(tables: Path, names: dict) -> pd.DataFrame:
+    """One row per detector (and the gold set as NASA reference) for the tutors: candidates, gold-set recall /
+    precision / onset error, Impact groups matched vs chance and median NASA lag, synthetic recall.
+
+    Args:
+        tables: results/tables (summary_comparison.csv of scripts/21, nasa_lags_tol24h_stats.csv of scripts/27).
+        names: {label: catalogue name}.
+    Returns:
+        The summary table (detectors_summary.csv).
+    """
     summ = pd.read_csv(tables / "summary_comparison.csv").set_index("detector")
     lag = pd.read_csv(tables / "nasa_lags_tol24h_stats.csv")
     lag = lag[lag["set"] == "Impact"].set_index("catalogue")
@@ -60,6 +70,13 @@ def detectors_summary(tables: Path, names: dict) -> pd.DataFrame:
 
 
 def impact_matches(tables: Path) -> pd.DataFrame:
+    """Impact groups of NASA predictions matched by at least one detector or the gold set, with each onset and lag.
+
+    Args:
+        tables: results/tables (nasa_good_matches_Impact_tol24h.csv of scripts/27).
+    Returns:
+        The table for the tutors (nasa_impact_matches.csv).
+    """
     m = pd.read_csv(tables / "nasa_good_matches_Impact_tol24h.csv")
     dets = [c[:-len("_lag_h")] for c in m.columns if c.endswith("_lag_h")]
     m = m[m[[f"{d}_lag_h" for d in dets]].notna().any(axis=1)].copy()

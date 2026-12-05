@@ -38,6 +38,15 @@ def auc(pos: np.ndarray, neg: np.ndarray) -> float:
 
 
 def check(a: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
+    """Every feature alone: how well it separates positive from negative anchors (AUC, overall, per fold and against
+    the negatives of the SEP-only windows) and its NaN rate per class. An AUC near 0 or 1 alone points to leakage,
+    a NaN rate that differs between classes to a feature the model could exploit for the wrong reason.
+
+    Args:
+        a: anchors with label, fold, type and the features; cols: features to check.
+    Returns:
+        One row per feature (results/tables/m1_feature_check.csv), with separation = 2 |AUC - 0.5| and a note.
+    """
     fam = {c: f for f, cs in ft.families(cols).items() for c in cs}
     pos, neg = a["label"] == 1, a["label"] == 0
     sep_neg = neg & (a["type"] == "sep")
@@ -61,6 +70,11 @@ def check(a: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
 
 
 def histograms(a: pd.DataFrame, chk: pd.DataFrame, f_out: Path):
+    """Histogram of every feature for positive and negative anchors (1-99 % range), with its AUC and NaN rates.
+
+    Args:
+        a: anchors; chk: output of `check`; f_out: PNG file.
+    """
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt

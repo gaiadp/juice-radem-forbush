@@ -26,14 +26,15 @@ from radem_fd import noise  # noqa: E402
 from radem_fd.calibration import PHI, group_of  # noqa: E402
 from radem_fd.config import load_config, path  # noqa: E402
 from radem_fd.detection import matched_filter_scan  # noqa: E402
+from radem_fd.preprocessing import robust_std as pp_robust_std  # noqa: E402
 
 SEP_FLAGS = ("sep_flag", "sep_gcr", "sep_tail")
 
 
 def robust_std(a) -> float:
+    """preprocessing.robust_std of the finite values of `a` (inf dropped too)."""
     a = np.asarray(a, dtype=float)
-    a = a[np.isfinite(a)]
-    return float(1.4826 * np.median(np.abs(a - np.median(a))))
+    return pp_robust_std(a[np.isfinite(a)])
 
 
 def main():

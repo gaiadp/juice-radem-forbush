@@ -41,10 +41,17 @@ def daily_values(h: pd.DataFrame, channel: str = "ch8", mode: str = "literal",
                  min_coverage: float = 0.8) -> pd.DataFrame:
     """Daily values of `channel` from the hourly table (data/README.md), on a regular UTC day grid.
 
-    Columns: value (counts per day: the sum in `literal`, rate x 1440 in `gaps`), counts (sum of the
-    counts of the hours with data), n_valid (valid minutes in those hours), coverage (n_valid / 1440).
-    literal: as Adel, days without data between the first and the last day with data are 0 (a gap
-    looks like a -100% day); NaN only outside that span. gaps: NaN when coverage < min_coverage.
+    literal: as Adel, days without data between the first and the last day with data are 0 (a gap looks like a
+    -100% day); NaN only outside that span. gaps: NaN when coverage < min_coverage.
+
+    Args:
+        h: hourly table with {channel}_counts and the n_valid column of the channel's group.
+        channel: channel name, e.g. "ch8".
+        mode: "literal" or "gaps".
+        min_coverage: smallest valid fraction of the day (mode gaps).
+    Returns:
+        Daily table with value (counts per day: the sum in `literal`, rate x 1440 in `gaps`), counts (sum of the
+        counts of the hours with data), n_valid (valid minutes in those hours), coverage (n_valid / 1440).
     """
     _check_mode(mode)
     cnt = h[f"{channel}_counts"]
@@ -65,8 +72,13 @@ def daily_values(h: pd.DataFrame, channel: str = "ch8", mode: str = "literal",
 
 
 def peakless_mean(values) -> float:
-    """Adel's "average ... no peak": mean of the finite values below their mean (all of them if they
-    are all equal). NaN without finite values."""
+    """Adel's "average ... no peak": mean of the finite values below their mean (all of them if they are all equal).
+
+    Args:
+        values: daily values.
+    Returns:
+        The mean, NaN without finite values.
+    """
     v = np.asarray(values, dtype="float64")
     v = v[np.isfinite(v)]
     if v.size == 0:
@@ -96,6 +108,14 @@ def event_view(h: pd.DataFrame, t_pred, channel: str = "ch8", mode: str = "liter
     literal: Adel's positional rule (module docstring). gaps: baseline from the valid days among
     D-baseline_days .. D-1, NaN if fewer than min_baseline_days; deviation on the days after D, NaN on
     days with coverage < min_coverage (including a partial last day).
+
+    Args:
+        h: hourly table; t_pred: predicted arrival time (D = its day).
+        channel, mode, min_coverage: as in `daily_values`.
+        window_days: half-width of the plot window (days).
+        baseline_days, min_baseline_days: days before D used for the baseline, and the minimum (mode gaps).
+    Returns:
+        EventView with the window, the baseline days, the baseline and the daily deviation after D.
     """
     _check_mode(mode)
     t0 = pd.Timestamp(t_pred)
@@ -118,9 +138,16 @@ def event_view(h: pd.DataFrame, t_pred, channel: str = "ch8", mode: str = "liter
 
 
 def b0_deviation(daily: pd.Series, baseline_days: int = 13, min_baseline_days: int = 7) -> pd.DataFrame:
-    """Detector form of B0: for every day d, baseline = `peakless_mean` of the days d-baseline_days ..
-    d-1 (by date, NaN days skipped; NaN with fewer than min_baseline_days values) and
-    x_rel = value / baseline - 1. Causal: day d never enters its own baseline."""
+    """Detector form of B0: for every day d, baseline = `peakless_mean` of the days d-baseline_days .. d-1 (by
+    date, NaN days skipped) and x_rel = value / baseline - 1. Causal: day d never enters its own baseline.
+
+    Args:
+        daily: daily values (`daily_values`, column value).
+        baseline_days: days before d in the baseline.
+        min_baseline_days: fewer valid days -> NaN baseline.
+    Returns:
+        Daily table with value, baseline, x_rel.
+    """
     s = daily.asfreq("1D")
     base = s.shift(1).rolling(baseline_days, min_periods=min_baseline_days).apply(peakless_mean, raw=True)
     return pd.DataFrame({"value": s, "baseline": base, "x_rel": s / base - 1})
@@ -133,8 +160,16 @@ def detect_b0(dev: pd.DataFrame, threshold: float = -0.05, min_days: int = 2, wi
     As in Adel's plots the baseline is frozen before the drop: day d is an onset day when the values
     of d .. d+min_days-1, relative to the baseline of d, are all below `threshold` (a missing day
     breaks the run). Consecutive onset days, and onsets closer than merge_gap_d days, are one candidate.
-    Columns: onset (start of the first onset day), t_min and depth (minimum of value / baseline(onset)
-    - 1 over onset .. onset+window_days-1), baseline (frozen at the onset).
+
+    Args:
+        dev: output of `b0_deviation`.
+        threshold: relative deviation below which a day counts (e.g. -0.05).
+        min_days: consecutive days needed below the threshold.
+        window_days: days after the onset searched for the minimum.
+        merge_gap_d: onsets closer than this (days) are merged.
+    Returns:
+        Catalogue with onset (start of the first onset day), t_min and depth (minimum of
+        value / baseline(onset) - 1 over onset .. onset+window_days-1), baseline (frozen at the onset).
     """
     v, base = dev["value"].to_numpy(dtype="float64"), dev["baseline"].to_numpy(dtype="float64")
     days = dev.index
@@ -159,10 +194,17 @@ def detect_b0(dev: pd.DataFrame, threshold: float = -0.05, min_days: int = 2, wi
 def run_b0(h: pd.DataFrame, channel: str = "ch8", mode: str = "literal", threshold: float = -0.05,
            min_days: int = 2, window_days: int = 14, merge_gap_d: int = 2, baseline_days: int = 13,
            min_baseline_days: int = 7, min_coverage: float = 0.8) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Whole B0 chain on the hourly table. Returns (daily table with value / baseline / x_rel,
-    candidate catalogue). The baseline uses all the loaded days (warm-up included); if the table has
-    `in_scope`, only candidates with the onset on a day in scope are kept. The catalogue has the
-    column `onset` read by scripts/05_nasa_comparison.py."""
+    """Whole B0 chain on the hourly table (`daily_values`, `b0_deviation`, `detect_b0`). The baseline uses all the
+    loaded days (warm-up included); if the table has `in_scope`, only candidates with the onset on a day in
+    scope are kept.
+
+    Args:
+        h: hourly table.
+        Other arguments: as in `daily_values`, `b0_deviation` and `detect_b0`.
+    Returns:
+        The daily table (value / baseline / x_rel) and the candidate catalogue (column `onset`, read by
+        scripts/05_nasa_comparison.py).
+    """
     d = daily_values(h, channel, mode, min_coverage)
     dev = b0_deviation(d["value"], baseline_days, min_baseline_days)
     d = d.join(dev[["baseline", "x_rel"]])

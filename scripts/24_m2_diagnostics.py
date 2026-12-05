@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from radem_fd import models as mdl  # noqa: E402
 from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
 from radem_fd.evaluation import depth_matched_sample  # noqa: E402
 
@@ -35,6 +36,7 @@ DEPTH = "gcr_min_rel"
 
 
 def held_out(d: Path) -> pd.DataFrame:
+    """Held-out scores of a model run (scores-fold-*.parquet of scripts/16 or 23), all folds."""
     s = pd.concat([pd.read_parquet(f, columns=["window_id", "fold", "type", "time", "score"])
                    for f in sorted(d.glob("scores-fold-*.parquet"))], ignore_index=True)
     s["time"] = pd.to_datetime(s["time"], utc=True)
@@ -42,11 +44,20 @@ def held_out(d: Path) -> pd.DataFrame:
 
 
 def null_scores(d: Path) -> pd.Series:
+    """Cross-fitted scores of the real series of a model run (null_scores.parquet), as a time-indexed series."""
     s = pd.read_parquet(d / "null_scores.parquet", columns=["time", "score"])
     return s.set_index(pd.to_datetime(s["time"], utc=True))["score"].astype(float).sort_index()
 
 
 def consistency(name: str, ho: pd.DataFrame, real: pd.Series) -> dict:
+    """Same model, same hours: score of the plain held-out windows vs score of the real series at those hours. A large
+    difference means the model scores a window differently from the continuous series (edge effects of the crops).
+
+    Args:
+        name: model name; ho: `held_out`; real: `null_scores`.
+    Returns:
+        hours, windows, correlation and absolute differences per hour and of the maximum per window.
+    """
     p = ho[ho["type"] == "plain"][["window_id", "time", "score"]].rename(columns={"score": "window"})
     p["series"] = real.reindex(pd.DatetimeIndex(p["time"])).to_numpy()
     p = p.dropna()
@@ -60,20 +71,15 @@ def consistency(name: str, ho: pd.DataFrame, real: pd.Series) -> dict:
 
 
 def max_near(real: pd.Series, onsets, tol_h: float) -> np.ndarray:
+    """Largest real-series score within +-tol_h of each onset."""
     return np.array([real.loc[t - tol_h * H:t + tol_h * H].max() for t in onsets], dtype=float)
 
 
 def max_near_synthetic(ho: pd.DataFrame, ev: pd.DataFrame, tol_h: float) -> pd.Series:
+    """Largest held-out score within +-tol_h of each injected onset (one value per event, index ev_row)."""
     m = ho[["window_id", "time", "score"]].merge(ev[["ev_row", "window_id", "onset"]], on="window_id")
     m = m[((m["time"] - m["onset"]) / H).abs() <= tol_h]
     return m.groupby("ev_row")["score"].max()
-
-
-def auc(y, s) -> float:
-    from sklearn.metrics import roc_auc_score
-    y, s = np.asarray(y), np.asarray(s, dtype=float)
-    ok = np.isfinite(s)
-    return float(roc_auc_score(y[ok], s[ok])) if len(np.unique(y[ok])) == 2 else np.nan
 
 
 def main():
@@ -132,7 +138,7 @@ def main():
         rows.append({"model": k, "threshold": thr[k], "n_real": int(np.isfinite(r).sum()), "n_synthetic": int(np.isfinite(s).sum()),
                      "median_real": float(np.nanmedian(r)), "median_synthetic": float(np.nanmedian(s)),
                      "above_thr_real": float(np.nanmean(r > thr[k])), "above_thr_synthetic": float(np.nanmean(s > thr[k])),
-                     "auc_real_vs_synthetic": auc(y, np.r_[r, s])})
+                     "auc_real_vs_synthetic": mdl.roc_auc(y, np.r_[r, s])})
     rs = pd.DataFrame(rows)
     rs.to_csv(tab / "m2_diagnostics_real_vs_synthetic.csv", index=False, float_format="%.4f")
     print(f"\n2) Maximum score within +-{args.tol_h:g} h of the onset: gold certain + probable (real) vs depth-matched "

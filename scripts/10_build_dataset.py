@@ -24,14 +24,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from radem_fd import dataset as dsm  # noqa: E402
 from radem_fd import synthetic as syn  # noqa: E402
 from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
 from radem_fd.detection import threshold_detector  # noqa: E402
-from radem_fd.preprocessing import robust_std  # noqa: E402
 
 H = pd.Timedelta("1h")
 
@@ -68,14 +66,8 @@ def main():
     out = args.out or path(cfg, "processed_dir") / dc["version"]
     t0 = time.time()
     h = pd.read_parquet(path(cfg, "psa_hourly"))
-    quiet = h["in_scope"].astype(bool) & ~h["sep_flag"].astype(bool)
-    sigma = robust_std(h["gcr_z"][quiet])
-    ep_file = path(cfg, "tables_dir") / "injector_sep_episodes.csv"
-    if ep_file.exists():
-        episodes = pd.read_csv(ep_file, parse_dates=["start"])
-    else:
-        episodes = syn.sep_episodes(h)
-        episodes.to_csv(ep_file, index=False)
+    sigma = syn.quiet_gcr_sigma(h)
+    episodes = syn.load_sep_episodes(h, path(cfg, "tables_dir") / "injector_sep_episodes.csv")
     ref = cfg["channel_selection"]["reference_fds"]
     if cfg["synthetic"]["sep"].get("exclude_gold", True):
         episodes = syn.sep_pool(episodes, [pd.Timestamp(e["start"], tz="UTC") for e in ref], days=14)
