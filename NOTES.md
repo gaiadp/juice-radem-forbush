@@ -958,6 +958,15 @@ NASA predictions ─────────────────────
   - Figure fixes after the check on the articles: ch1 = protons ~4–10 MeV (PSD bin 1 with the cruise matrix, Hajdas et
     al. 2025, Tables 3 and 11; the label said ~6–9 MeV, also in `plot_psa_event`); the GCR panel is x_rel vs the 14-day
     baseline with the pre-event level drawn (it was shifted to the pre-event level with a "baseline" label).
+- **All M1 FDs with a NASA forecast (06/12, `scripts/28_fd_details.py --catalogue M1`):** the 18 onsets of
+  `m1_v4_far1` (26 candidates) with at least one NASA prediction of any type within ±24 h (they confirm 21 groups:
+  some FDs fall between two groups), same figure as the chosen events with the M1 onset as reference and the gold-set
+  onset as an extra line; `results/figures/fd_details_M1/` split in `in_gold_set/` (13) and `not_in_gold_set/` (5, to check), `results/tables/fd_details_M1.csv`. 13 of the 18 are in
+  the gold set (4 certain, 5 probable, 4 uncertain); the 5 others are mostly shallow (−0.5 to −8.5 %). Depth from
+  `fd_profile`, now with `measurable` = False when the 72 h before or the 48 h after the onset are mostly missing
+  (02/11/2025: onset just before the gap of 02–07/11, depth not measured). The NASA reference prediction is now the
+  strongest type among the predictions within ±24 h (before: within the whole 48 h group, e.g. an Impact 42 h away);
+  the four chosen events are unchanged.
 - **Graded validation (better than yes/no):** for each prediction take the max detector score in the window → probability-like confidence, with a null distribution from random windows without predictions.
 - **Superposed epoch analysis (cheap and robust, good for the report):** **median** x_rel with SEPs masked (the mean is dominated by SEP peaks, §3), aligned on `t_pred`, separately for *Impact* and *Minor+Glancing*, with a null from random times. Shows the mean FD profile and the mean lag even if single events are buried in noise.
   **Done 03/12** (`src/radem_fd/epoch.py`, `scripts/25_superposed_epoch.py`, config `evaluation.epoch`, `tests/test_epoch.py`;

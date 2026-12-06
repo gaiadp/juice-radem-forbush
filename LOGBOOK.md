@@ -16,6 +16,18 @@ Template (copy it):
 
 ---
 
+## 2026-12-06 — Gaia — detail figures of every M1 FD matched with NASA
+**Done:** `scripts/28_fd_details.py --catalogue M1` (script 28 rewritten in short functions: events from the gold set
+or from a catalogue), `plot_fd_detail(onset_label=…)` with the gold-set onset as extra line, `fd_profile` flag
+`measurable` (data gap around the onset), NASA reference prediction chosen within ±24 h. Output
+`results/figures/fd_details_M1/` (18 figures: `in_gold_set/` 13, `not_in_gold_set/` 5; gold level in the titles), `results/tables/fd_details_M1.csv`; default run (4 chosen events)
+unchanged (depth, lags, main phase checked equal). README, NOTES §6.4.
+**Results:** 18 of the 26 `m1_v4_far1` onsets have a NASA prediction within ±24 h (21 groups); 13 are gold-set events
+(4 certain, 5 probable, 4 uncertain), 5 are not (16/12/2024 −3 %, 24/12/2024 −8.5 %, 08/10/2025 −0.5 %, 02/11/2025
+not measurable: data gap, 06/04/2026 −4.5 %).
+**Next:** look at the 5 M1 FDs not in the gold set (false alarms or events missed by the quiz?).
+**AI usage:** Claude: generalised script 28, added the data-gap check, ran it, updated README / NOTES / LOGBOOK.
+
 ## 2026-12-05 — Gaia — docstrings, script 23 split, default of script 27 (branch `gaia/code-cleanup`)
 **Done:** second part of the checklist (open points of the entry below).
 - Docstrings with Args/Returns on every public function of `src/radem_fd/` (167 rewritten from the prose style,
