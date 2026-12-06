@@ -9,8 +9,11 @@ Sometimes a NASA prediction and the RADEM data disagree:
 
 With RADEM alone we cannot tell what happened in these cases. If another spacecraft was on the same
 radial line from the Sun as JUICE, its in-situ data can show whether the CME really passed there.
-A CME travels radially away from the Sun, so two spacecraft on the same radial line meet the same part
-of it; the one closer to the Sun meets it first.
+Beyond a few solar radii, CMEs propagate approximately radially away from the Sun. This is also the
+assumption of the cone model used in NASA's WSA-ENLIL+Cone simulations. Two spacecraft on the same
+radial line are therefore likely to meet the same part of the CME, and the one closer to the Sun meets it
+first. CMEs can however be deflected by several tens of degrees. An alignment therefore indicates where
+to look; it does not guarantee that the same CME was seen.
 
 ## How the alignment is computed
 
