@@ -16,6 +16,39 @@ Template (copy it):
 
 ---
 
+## 2026-12-06 — Claudia — Solar-MACH check of the NASA Impact predictions without an FD (PLAN phase 3)
+**Done:**
+- Selection: NASA Impact groups (48 h groups, ±24 h, as in `scripts/05_nasa_comparison.py`) with no FD
+  for any of B1 `gcr`, B2 `gcr`, M1 `m1_v4_far1` → 25 of 44; groups without usable data excluded. Split:
+  no FD within 72 h (19) / FD 40–70 h from the prediction (6). Opposite case: reliable FDs (≥ 2 detectors,
+  or gold set tutors only certain / probable) with no NASA prediction of any type within ±24 h → 4.
+- Positions: JPL Horizons (the source of Solar-MACH), Stonyhurst longitude / latitude of JUICE and of the
+  spacecraft available in Solar-MACH (Earth/L1, STEREO-A, Solar Orbiter, Parker Solar Probe, BepiColombo,
+  Mars, Europa Clipper, Psyche), at the predicted arrival (median of the group) or at the FD onset.
+  Checked against the Solar-MACH tables on 10/12/2024 and 17/05/2025: identical to 0.1°.
+- Criterion: |Δlon| ≤ 10° aligned, 10–30° weak, Δlat shown when > 5°. Longitude only: the CME propagates
+  radially; the Parker-spiral connection of Solar-MACH matters for particles, not for the CME.
+- Output: `results/solar_mach/` (`impact_predictions_without_fd.csv`, `fd_without_nasa_prediction.csv`,
+  `README.md` with every column explained, Solar-MACH link per row); `.gitignore` exception for its CSVs.
+  Email draft for the tutors (only alignments, no data suggestions: the tutors choose the data).
+**Results:** spacecraft within 10° of JUICE for 4 of the 25: 10/12/2024 Mars +0.1°, BepiColombo +0.8°,
+STEREO-A +8.0°; 31/03/2025 Solar Orbiter −8.0° (Δlat −10.6°); 17/05/2025 Parker Solar Probe +8.3°;
+24/05/2026 STEREO-A +10.0°. 9 more only within 10–30°, 12 none. Earth/L1 is never within 20° of JUICE on
+these dates. Opposite case: the 4 FDs all have a NASA prediction 25–40 h away (3 Glancing Blows); best
+aligned 03/07/2026, Parker Solar Probe +4.9°.
+**Problems / doubts:**
+- The tables are not made by a script of the repository: Horizons is not reachable from our shell, so the
+  positions were queried from the browser and the tables built in the Claude session. To regenerate them
+  from the repository: a script with `solarmach` or `astroquery` (needs internet).
+- 24/05/2026: our NASA list gives an Impact at 11:19, the only DONKI simulation of this CME
+  (WSA-ENLIL/46282/1) a Minor Impact at 15:00. Not in the email (we stick to the tutors' data): ask at the
+  call of 11 Dec.
+- Hera left out (not in Solar-MACH, no field / plasma / particle instruments); Juno not checked (5 AU).
+**Next:** send the email (Mon 7 Dec); then wait for the tutors' choice of spacecraft data; if nothing
+arrives before 17 Dec → future work in the report. Optional: script to regenerate the tables.
+**AI usage:** Claude: selection of the mismatches from our tables, positions from JPL Horizons, alignment
+tables, README and email draft; values checked against Solar-MACH.
+
 ## 2026-12-06 — Gaia — detail figures of every M1 FD matched with NASA
 **Done:** `scripts/28_fd_details.py --catalogue M1` (script 28 rewritten in short functions: events from the gold set
 or from a catalogue), `plot_fd_detail(onset_label=…)` with the gold-set onset as extra line, `fd_profile` flag
