@@ -320,7 +320,7 @@ def sign_test_p(x) -> float:
 
 
 def fd_profile(h: pd.DataFrame, onset, channel: str = "gcr", smooth_h: int = 24, after_d: float = 8,
-               pre_h: int = 72, mask: str = "sep_gcr") -> dict:
+               pre_h: int = 72, mask: str = "sep_gcr", min_valid: float = 0.5) -> dict:
     """Shape of an FD from the hourly table, for the detailed event figures and table.
 
     Args:
@@ -331,13 +331,17 @@ def fd_profile(h: pd.DataFrame, onset, channel: str = "gcr", smooth_h: int = 24,
         after_d: search window for the minimum (days after the onset).
         pre_h: hours before the onset for the pre-event level and the SEP peaks.
         mask: hourly flag of the hours where the GCR channel is SEP-contaminated.
+        min_valid: minimum share of hours with data in the pre_h hours before and in the 48 h after the onset;
+            below it the shape is not measured (an onset just before a data gap would give a minimum days later).
     Returns:
         pre_level (median x_rel of the pre_h hours before the onset, mask hours left out), depth (minimum of the
         smoothed x_rel minus pre_level, < 0), t_min, main_phase_h (t_min - onset), recovery_half_h (hours from
         t_min until half of the depth is recovered; NaN if not within the window), recovery_masked_frac (share
-        of `mask` hours between t_min and that time: close to 1 = the recovery is not observed), ch1_peak / hi2_peak (maximum
+        of `mask` hours between t_min and that time: close to 1 = the recovery is not observed), ch1_peak / hi2_peak
+        (maximum
         rate in [onset - pre_h, onset + 24 h] over the median of the quiet hours of the table: SEP strength),
-        sep_flag_h_before (hours with sep_flag in the pre_h hours before the onset).
+        sep_flag_h_before (hours with sep_flag in the pre_h hours before the onset), measurable (False if the data
+        before or right after the onset are mostly missing: then depth, t_min, main phase and recovery are NaN).
     """
     t0 = pd.Timestamp(onset)
     x = h[f"{channel}_xrel"].where(~h[mask].astype(bool)) if mask in h else h[f"{channel}_xrel"]
@@ -345,8 +349,13 @@ def fd_profile(h: pd.DataFrame, onset, channel: str = "gcr", smooth_h: int = 24,
     pre = x.loc[t0 - pd.Timedelta(hours=pre_h):t0 - pd.Timedelta("1h")]
     level = float(pre.median()) if pre.notna().any() else 0.0
     w = sm.loc[t0:t0 + pd.Timedelta(days=after_d)] - level
-    out = {"pre_level": level, "depth": np.nan, "t_min": pd.NaT, "main_phase_h": np.nan, "recovery_half_h": np.nan}
-    if w.notna().any():
+    has_data = h[f"{channel}_xrel"].notna()
+    post_frac = has_data.loc[t0:t0 + pd.Timedelta("47h")].mean()
+    pre_frac = has_data.loc[t0 - pd.Timedelta(hours=pre_h):t0 - pd.Timedelta("1h")].mean()
+    measurable = bool(post_frac >= min_valid and pre_frac >= min_valid)
+    out = {"pre_level": level, "depth": np.nan, "t_min": pd.NaT, "main_phase_h": np.nan, "recovery_half_h": np.nan,
+           "recovery_masked_frac": np.nan, "measurable": measurable}
+    if measurable and w.notna().any():
         tm = w.idxmin()
         d = float(w.min())
         after = w.loc[tm:]

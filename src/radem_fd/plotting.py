@@ -578,7 +578,9 @@ def plot_median_lags(labels, median, lo, hi, onset_bias=None, title: str = ""):
 # ------------------------------------------------------------------------------------------------
 # One FD in detail (scripts/28_fd_details.py)
 # ------------------------------------------------------------------------------------------------
-DETECTOR_STYLE = {"B1": ("#eb6834", (0, (1, 1.5))), "B2": ("#6250d6", (0, (5, 2))), "M1": ("#008300", (0, (3, 1, 1, 1)))}
+DETECTOR_STYLE = {"B1": ("#eb6834", (0, (1, 1.5))), "B2": ("#6250d6", (0, (5, 2))), "M1": ("#008300", (0, (3, 1, 1, 1))),
+                  "Gold": ("#8a8780", (0, (6, 2, 1, 2)))}
+DETECTOR_LABEL = {"Gold": "gold-set onset (annotators)"}
 
 
 def _fd_detail_axes():
@@ -616,12 +618,17 @@ def _panel_gcr_detail(ax, w: pd.DataFrame, t0: pd.Timestamp, a, b, profile: dict
     ax.plot([t0 - pd.Timedelta("72h"), t0], [lev, lev], color=_INK, lw=1.2, ls=":", zorder=4)
     # y range from the 6 h mean (the hourly points are too noisy to set it), keeping the minimum in view
     core = x6.loc[a:b].dropna()
-    dmin = lev + 100 * profile.get("depth", -0.05)
+    depth = profile.get("depth", np.nan)
+    if not np.isfinite(depth):          # shape not measured (data gap around the onset, `fd_profile`)
+        ax.text(0.5, 0.06, "data gap around the onset: depth not measured", transform=ax.transAxes,
+                ha="center", color=_INK, fontsize=9)
+        depth = -0.05
+    dmin = lev + 100 * depth
     lo = min(float(core.min()) if len(core) else -5, dmin) - 3
     hi = max(float(core.max()) if len(core) else 5, 5) + 4
     ax.set_ylim(lo, hi)
     ax.set_ylabel(f"{channel} relative to 14-day baseline [%]", color=_INK, fontsize=9)
-    if pd.notna(profile.get("t_min")):
+    if pd.notna(profile.get("t_min")) and np.isfinite(profile.get("depth", np.nan)):
         ax.plot([profile["t_min"]], [dmin], "o", ms=7, color=_INK, mec=_SURFACE, zorder=6)
         ax.annotate(f"{100 * profile['depth']:+.1f} % below the pre-event level",
                     (profile["t_min"], dmin), xytext=(7, -4), textcoords="offset points", fontsize=9,
@@ -629,7 +636,7 @@ def _panel_gcr_detail(ax, w: pd.DataFrame, t0: pd.Timestamp, a, b, profile: dict
 
 
 def _mark_onsets_and_forecasts(ax, t0, a, b, detector_onsets: dict, forecasts: pd.DataFrame):
-    """Vertical lines on both panels: gold onset, detector onsets in the window, NASA forecasts (the matched group
+    """Vertical lines on both panels: reference onset, other onsets in the window, NASA forecasts (the matched group
     in black and labelled with its impact types, the others in grey)."""
     for x in ax:
         x.axvline(t0, color=_INK, lw=2, zorder=5)
@@ -648,7 +655,7 @@ def _mark_onsets_and_forecasts(ax, t0, a, b, detector_onsets: dict, forecasts: p
                            fontsize=8, color=_INK, rotation=90, va="top")
 
 
-def _fd_detail_legend(fig, ax, detector_onsets: dict):
+def _fd_detail_legend(fig, ax, detector_onsets: dict, onset_label: str):
     """Figure legend of `plot_fd_detail` below the panels (one entry per line style actually drawn)."""
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
@@ -656,8 +663,9 @@ def _fd_detail_legend(fig, ax, detector_onsets: dict):
         Line2D([], [], color=_BLUE, lw=1.6, label="gcr, 6 h mean"),
         Line2D([], [], color=_INK, lw=1.4, label="gcr, 24 h running mean"),
         Line2D([], [], color=_INK, lw=1.2, ls=":", label="pre-event level (median of 72 h)"),
-        Line2D([], [], color=_INK, lw=2, label="onset (annotators, gold set)")]
-    handles += [Line2D([], [], color=DETECTOR_STYLE[d][0], ls=DETECTOR_STYLE[d][1], lw=1.6, label=f"{d} onset")
+        Line2D([], [], color=_INK, lw=2, label=onset_label)]
+    handles += [Line2D([], [], color=DETECTOR_STYLE[d][0], ls=DETECTOR_STYLE[d][1], lw=1.6,
+                       label=DETECTOR_LABEL.get(d, f"{d} onset"))
                 for d, t in detector_onsets.items() if t is not None and d in DETECTOR_STYLE]
     handles += [Line2D([], [], color=_INK, lw=1, ls=(0, (4, 3)), label="NASA forecasts of the matched group"),
                 Line2D([], [], color="#b5b3ad", lw=0.8, ls=(0, (4, 3)), label="other NASA forecasts"),
@@ -669,22 +677,23 @@ def _fd_detail_legend(fig, ax, detector_onsets: dict):
 
 def plot_fd_detail(h: pd.DataFrame, onset: pd.Timestamp, profile: dict, forecasts: pd.DataFrame,
                    detector_onsets: dict, channel: str = "gcr", before_d: float = 4, after_d: float = 8,
-                   title: str = ""):
+                   title: str = "", onset_label: str = "onset (annotators, gold set)"):
     """One FD in detail: (1) SEP channels ch1 and hi2 relative to their typical level, log scale; (2) the GCR
     channel relative to its baseline (hourly, 6 h mean, 24 h running mean without SEP-contaminated hours), with
-    the pre-event level (dotted) and the minimum. Vertical lines: onset of the annotators (gold set, solid), onsets
-    of the detectors (coloured, dashed), NASA forecasts (black dashed for the group matched within ±24 h, grey for
+    the pre-event level (dotted) and the minimum. Vertical lines: reference onset (solid), the other onsets
+    (detectors or gold set, coloured, dashed), NASA forecasts (black dashed for the group matched within ±24 h, grey for
     the others).
 
     Args:
         h: whole hourly PSA table.
-        onset: gold-set onset.
+        onset: reference onset of the event (gold set, or the detector whose events are shown).
         profile: output of `evaluation.fd_profile` (pre_level, depth below it, t_min).
         forecasts: NASA predictions in the window: predicted_impact_time, impact_type, matched (bool).
         detector_onsets: {"B1": onset or None, ...} (styles from DETECTOR_STYLE).
         channel: GCR channel.
         before_d, after_d: plot window around the onset (days).
         title: figure title.
+        onset_label: legend label of the reference onset (solid black line).
     Returns:
         The matplotlib figure.
     """
@@ -701,7 +710,7 @@ def plot_fd_detail(h: pd.DataFrame, onset: pd.Timestamp, profile: dict, forecast
     ax[1].xaxis.set_major_locator(mdates.DayLocator(interval=1))
     ax[1].xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
     ax[1].set_xlabel("UTC", color=_MUTED, fontsize=8.5)
-    _fd_detail_legend(fig, ax, detector_onsets)
+    _fd_detail_legend(fig, ax, detector_onsets, onset_label)
     fig.suptitle(title, x=0.08, ha="left", fontsize=11.5, color=_INK)
     fig.subplots_adjust(left=0.09, right=0.98, top=0.93, bottom=0.2)
     return fig

@@ -155,7 +155,9 @@ python scripts/27_nasa_lag_distribution.py  # good matches + lag histograms per 
 python scripts/28_fd_details.py            # relevant FDs in detail for the tutors (events of config
                                            #   evaluation.fd_details: gold-set onsets with a NASA forecast): SEP channels,
                                            #   gcr vs baseline, onsets of annotators / B1 / B2 / M1, NASA forecasts, depth,
-                                           #   main phase, recovery -> results/figures/fd_details/, results/tables/fd_details.csv
+                                           #   main phase, recovery -> results/figures/fd_details/, results/tables/fd_details.csv;
+                                           #   --catalogue M1: every M1 FD with a NASA forecast within ±24 h (18 with m1_v4_far1)
+                                           #   -> results/figures/fd_details_M1/{in_gold_set,not_in_gold_set}/, results/tables/fd_details_M1.csv
 python scripts/29_tutor_package.py         # folder for the tutors (after 21, 27, 28): selected figures, two summary
                                            #   tables (detectors_summary.csv, nasa_impact_matches.csv), README with
                                            #   captions -> results/for_tutors/ (not versioned)
