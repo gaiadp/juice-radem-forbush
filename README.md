@@ -162,6 +162,11 @@ python scripts/29_tutor_package.py         # folder for the tutors (after 21, 27
                                            #   tables (detectors_summary.csv, nasa_impact_matches.csv), README with
                                            #   captions -> results/for_tutors/ (not versioned)
 
+python scripts/30_report_figures.py         # figures of the report at their printed size, from the outputs of scripts
+                                           #   01, 18, 21, 25 and the catalogues of config `report` (~10 s; --only NAME)
+                                           #   -> report/figures/fig_{overview,detectors,epoch}.{pdf,png}
+cd report && latexmk -pdf main.tex && cd ..  # report PDF (IEEEtran.cls / .bst of the course template are in report/)
+
 # older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
 python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl
 
