@@ -16,6 +16,38 @@ Template (copy it):
 
 ---
 
+## 2026-12-08 — Claudia — report draft v0, report figures, EDAC data, repository review (branch `claudia/report-draft`)
+**Done:**
+- `report/main.tex`: first full draft (abstract, introduction, data and preprocessing, labels and methods, results,
+  discussion; ethics section, Situation 1; appendices: hyper-parameters with search ranges, NASA tolerance, AI usage).
+  Project 1 feedback applied: every channel-selection rule written, search ranges of every tuned parameter (no
+  optimum at a grid edge), train vs validation section, short captions without footnotes. Open points are red
+  `\todo{}` in the PDF. `references.bib` completed (Cane 2000, Riley et al. 2018, Hajdas et al. 2025, DONKI,
+  scikit-learn, PyTorch, Barocas et al., Digital Ethics Canvas, Viet et al. 2024); `IEEEtran.cls/.bst` of the course
+  template copied into `report/` so that the report compiles locally.
+- `scripts/30_report_figures.py` + config `report`: three figures redrawn at printed size from existing outputs only
+  (`fig_overview`: whole scope + FD of 23/10/2025 in detail; `fig_detectors`: synthetic recall by depth, gold
+  recall / precision, NASA Impact vs chance; `fig_epoch`: superposed epoch with / without a detected FD). Needs
+  `scripts/25_superposed_epoch.py --no-figure` run first (curves table). README: script 30 and LaTeX build.
+- PLAN: EDAC data and SWEET method from the tutors (07–08/12) as a timeboxed extra item; open points of the
+  repository review; report tasks and proposed split of the review.
+**Results:** draft body fits 4 pages. Numbers from `summary_comparison.csv` (tutors-only gold set, 03/12), same
+number of real candidates (17 B1, 18 others): gold certain + probable B1 11/12, B2 9/12, LR 9/12, M1 8/12, M2 7/12
+(intervals overlap); onset MAE M1 4.8 h vs 10.6–13.6 h; NASA Impact 15–22/77 confirmed vs 6–7 % by chance.
+EDAC first look: CST10721 is 0 in 99.7 % of the hours in scope (41 hours with counts, median daily sum 0) → an FD of
+5–10 % cannot be resolved; the SWEET FD rule (≥ 3 days at 0) does not apply.
+Repository review of `main` (after the clean-up of 05/12): `m1_cv_metrics.csv`, `m1_importance.csv`,
+`m2_cv_metrics.csv` are overwritten by every model run (now the logistic one, so train vs held-out AP of `m1_v4`
+is lost); README out of date; `_num` / `_flag` copied in `features.py` and `m2.py`; 6 functions > 80 lines; 3 stale
+TODOs; legacy CSV script (full list in PLAN, phase 3).
+**Problems / doubts:** B0 is not in the summary table (catalogue at −2 % never run through 19 / 05 / 21);
+synthetic recall of B0–B2 (script 11 injections) and of M1 / M2 (held-out windows) come from different sets;
+channel rule (c) of the report to check with Gaia (NOTES §2.4).
+**Next:** version the metrics files of scripts 16 / 23 and rerun 16 for `m1_v4`; B0 row of Table I; script 17 on
+`m1_v4`; everyone reviews the draft before the call of Fri 11 Dec; EDAC quick-look (≤ 2 h).
+**AI usage:** Claude: drafted the report text, bibliography and script 30, reviewed the repository, first look at the
+EDAC file, updated PLAN / README / LOGBOOK.
+
 ## 2026-12-06 — Claudia — Solar-MACH check of the NASA Impact predictions without an FD (PLAN phase 3)
 **Done:**
 - Selection: NASA Impact groups (48 h groups, ±24 h, as in `scripts/05_nasa_comparison.py`) with no FD

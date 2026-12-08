@@ -387,3 +387,35 @@ b0:
 tutors:
   matching_out: data/processed/tutors_matching.parquet
   catalogue_out: data/processed/tutors_catalogue.parquet
+
+report:
+  # Figures of the report (scripts/30_report_figures.py): read only outputs of earlier steps, drawn at printed size.
+  gold_events: results/label_quiz/gold/gold_events.csv
+  sep_mask: [sep_gcr]          # hours left out of the GCR curves (SEP contamination of the GCR channels, NOTES §2.5)
+  overview_bin_h: 6            # means of the overview panel
+  overview_ylim: [-21, 13]     # % (SEP hours are masked, so nothing larger is left)
+  event:                       # FD shown in detail: certain gold event with a NASA Impact arrival within +-24 h
+    onset: "2025-10-23 15:00"  # gold-set onset (median of the annotators)
+    before_d: 3
+    after_d: 5
+    ylim: [-20, 6]
+    title: "One FD: SEP first, then a 13 % decrease"
+  depth_bins: ["2-3%", "3-5%", "5-8%"]   # synthetic recall columns of summary_comparison.csv
+  detectors:                   # rows of summary_comparison.csv (same number of candidates, ~0.9 per month)
+    B1: {color: "#8c8c8c", marker: "^", summary_row: B1_gcr,
+         catalogue: results/tables/candidates_B1_gcr.csv, event_marker: true}
+    B2: {color: "#009e73", marker: "s", summary_row: B2_gcr,
+         catalogue: results/tables/candidates_B2_gcr.csv, event_marker: true}
+    LR: {color: "#cc79a7", marker: "P", summary_row: M1_m1_v4_logreg_n18_as_B2_gcr,
+         catalogue: results/tables/candidates_M1_m1_v4_logreg_n18_as_B2_gcr.csv, event_marker: false}
+    M1: {color: "#0072b2", marker: "D", summary_row: M1_m1_v4_n18_as_B2_gcr,
+         catalogue: results/tables/candidates_M1_m1_v4_n18_as_B2_gcr.csv, event_marker: true}
+    M2: {color: "#d55e00", marker: "o", summary_row: M2_m2_v1_n18_as_B2_gcr,
+         catalogue: results/tables/candidates_M2_m2_v1_n18_as_B2_gcr.csv, event_marker: false}
+  epoch:
+    band_set: "Impact without B1_gcr"
+    ylim: [-9.5, 2.2]
+    sets:                      # set of results/tables/superposed_epoch_curves.csv: [label, colour]
+      "Impact with B1_gcr": ["Impact, FD within ±72 h (B1)", "#0072b2"]
+      "Impact without B1_gcr": ["Impact, no FD detected", "#d55e00"]
+      "Glancing Blow": ["Glancing Blow", "#8c8c8c"]

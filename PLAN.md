@@ -5,6 +5,7 @@ Tick `[x]` when done and write the details in [`LOGBOOK.md`](LOGBOOK.md).
 
 **Key dates:** lab registration form 12 Nov · team of 3 by 18 Nov · calls 9 and 23 Nov, 4 Dec, **next call Fri 11 Dec, 17:00** (after the freeze: everything shown is ready by Thu 10 Dec; tutors contacted by email during the week) · models from 24 Nov (synthetic data, no need to wait for the quiz) · freeze Thu 10 Dec ·
 **final submission Thu 17 Dec 2026, 16:00** (report PDF + link to the final GitHub commit).
+**07–08 Dec:** tutors sent the JUICE EDAC counters (Adel) and the SWEET method (Olivier): extra data, low priority (phase 3).
 
 **Scope:** all of Config 2 covered by the PSA data, from 01/12/2024 to 06/07/2026, the last day with only
 `CONFIGURATION_ID` 2 (decision 21/11, replaces the 2025-only scope of 17/11; NOTES §1.4); data from
@@ -83,8 +84,38 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
 - [ ] A/B — **2–3 relevant FDs in detail** (e.g. certain gold events with a NASA match): GCR channel, SEP channels, NASA arrival, detected onset; one-line physical reading in the caption (SEP before the FD, two-step, recovery), physics only from Cane 2000 / the RADEM article. *04/12 (Gaia): figures and table done* (`scripts/28_fd_details.py`, `evaluation.fd_profile`, `plotting.plot_fd_detail`, config `evaluation.fd_details`; `results/figures/fd_details/`, `results/tables/fd_details.csv`): 05/01/2025 (SEP before, sharp, fast recovery), 23/10/2025 (deep, SEP before, partial recovery + plateau), 27/04/2026 (no SEP, best NASA timing), 25/02/2025 (deepest, onset in the SEP peak) (NOTES §6.4). Captions checked on Cane 2000 and Hajdas et al. 2025 (`results/figures/fd_details/captions.md`, NOTES §6.4). Everything for the email in `results/for_tutors/` (`scripts/29_tutor_package.py`: 10 figures, `detectors_summary.csv`, `nasa_impact_matches.csv`, README with captions). *Still to do: write the email (all 4 FDs)*
 - [ ] B — **Solar Mach check of the Impact predictions without an FD at JUICE** (https://solar-mach.streamlit.app/): on the date of each prediction, is JUICE aligned (small longitude difference) with another spacecraft? Table: date, spacecraft, longitude difference. First a few dates by hand, to see whether it is worth doing for all. Where there are alignments: list the spacecraft/data that could be used and email the tutors early in the week to ask for them (BepiColombo: access to be requested); if nothing arrives in time, "future work" in the report. *06/12 (Claudia): check done* (`results/solar_mach/`, README with every column, LOGBOOK 06/12): 25 of the 44 Impact groups have no FD at JUICE within ±24 h (B1, B2, M1); 19 have no FD within 72 h, 6 an FD 40–70 h away (timing error?). Spacecraft within 10° of JUICE for 4 of them (10/12/2024 Mars, BepiColombo, STEREO-A; 31/03/2025 Solar Orbiter, Δlat −10.6°; 17/05/2025 PSP; 24/05/2026 STEREO-A, at the threshold), 10–30° for 9 more. Opposite case: 4 reliable FDs without a NASA prediction within ±24 h, all with one 25–40 h away; best aligned 03/07/2026 (PSP +4.9°). Only spacecraft available in Solar-MACH. *Still to do: send the email (Mon 7 Dec), then wait for the tutors' choice of data*
   - Earth neutron monitors (NMDB: https://www.nmdb.eu/data/, https://www.nmdb.eu/nest/): only to check FDs at Earth when JUICE and Earth are aligned; Olivier is not familiar with these data
-- [ ] A — **Error-rate idea (to clarify with the tutor):** is there an error-detection counter (EDAC-like) in the PSA housekeeping? Hypothesis, not verified: fewer GCR during an FD → fewer errors → indirect hint of an FD/impact. The tutor is not sure it helps. Only check whether the data exist; no further work if they do not
+- [ ] A — **EDAC counters of JUICE (extra data, timebox ≤ 2 h, do not spend more):** was the "error-rate idea".
+  **07–08/12 emails:** Adel sent the EDAC data (`EDAC_forward_diff.xls`, in fact a CSV: hourly count rates from the
+  cumulative counters by forward differences, 19/05/2023 → 21/10/2026, three counters CST10720, **CST10721**, CST01577;
+  no cleaning, spikes of different origins still in). CST10721 is the most relevant (earlier analysis: possible
+  correlation with GCR), but Adel warns that the counts may be too few to resolve an FD. Olivier sent the SWEET paper
+  (Viet et al., IAC 2024: MEX EDAC daily rates, Savitzky–Golay detrending over 1095 d, SEP = detrended rate > 2.5 /
+  day, FD = ≥ 3 consecutive days with 0 counts) and said: only an extra file, in case it shows a signature easy to
+  see during an event detected with RADEM; **do not spend too much time on it.**
+  *First look (08/12, Claudia, in scope 01/12/2024 → 06/07/2026):* CST10721 is 0 in 99.7 % of the hours (41 hours
+  with counts, a few counts per month apart from 4 spikes of > 10 counts, max 4,369 in one hour); median daily sum 0.
+  An FD of 5–10 % cannot be seen in such counts, and the SWEET FD rule (days with 0 counts) does not apply when
+  almost every day is 0 → expected outcome: no FD signature; possibly SEP spikes.
+  - [ ] Copy the file to `data/raw/edac/` (not versioned; `data/README.md`: where it comes from)
+  - [ ] One quick-look figure in a notebook (`notebooks/03_edac_quicklook.ipynb`): the hours with counts of the 3
+    counters over the scope, with the SEP flags and the gold / B1 FDs of RADEM; check the 4 FDs of
+    `evaluation.fd_details`. No new module in `src/`, no detector
+  - [ ] Outcome in one sentence in the report (future work or "no signature") + short thank-you email to Adel and Olivier
 - [ ] All — **Repository review (last step before the report), checklist from the Project 1 feedback:** no duplicated helpers across scripts (one function in `src/radem_fd`, scripts only call it); long functions split per step; docstrings with Args/Returns on every public function; comments explain WHY; every selection rule, threshold and search range used is written in the report; tables and figures readable in print (font size, short captions, no cryptic footnotes); train vs validation scores for M1/M2. Then the same on the report
+  - *05/12 (Gaia, merged):* shared helpers in `utils.py` and in the modules, long functions split, Args/Returns docstrings
+  - *08/12 (Claudia, review of `main`):* still open, in order of importance for the grade:
+    (1) train vs held-out AP of `m1_v4` lost: scripts 16 / 23 write `m1_cv_metrics.csv`, `m1_importance.csv`,
+    `m2_cv_metrics.csv` without the model version, so every run overwrites them (today they hold the logistic run) →
+    version in the file name, rerun 16 for `m1_v4`; (2) README out of date (scope "2025", structure tree without 13 modules,
+    scripts 06–09b and 22–24 missing from Reproduce, "will be added here", Team TODO, "provisional" packages; no
+    runtimes, no table "figure / table of the report → script"; pre-trained models not included, `models/m1_v4` is
+    5 × 1.1 MB, `m2_v1` 5 × 0.13 MB); (3) `_num` / `_flag` copied in `features.py` and `m2.py`; trivial wrappers
+    `normal_mask` in script 11 and `robust_std` in script 26; (4) functions > 80 lines: `detection.poisson_fd_fit` (122),
+    `detection.matched_filter_scan` (118), `plotting.plot_b2_event` (104), `preprocessing.derive_hourly` (93),
+    script 25 `plot` (82), script 00 `main` (82); (5) 83 of 470 functions without a docstring (private / nested
+    helpers), `preprocessing.flag_reference` without Args/Returns; (6) stale TODOs in `detection.py:12`,
+    `synthetic.py:59`, `synthetic.py:82`; (7) legacy CSV path (`scripts/01_preprocess.py`): remove or move;
+    (8) `report/figures/`: keep only the figures the report uses
 - [ ] All — **Prepare the call of Fri 11 Dec, 17:00:** only frozen results (freeze Thu 10 Dec); last questions on the report draft
 - [ ] **Ideas to improve the results (if time, after the call):** (1) more realistic injector from the realism check (slower recovery, falling level before the onset, larger SEPs) and retrain M1 / M2; (2) M2 with a less unbalanced loss or soft labels around the onset (scores saturated near 1); (3) average of the M1 and M2 scores; (4) superposed epoch analysis: done 03/12 (Paolo); (5) mirror test for M1 / M2 as their false-alarm estimate (open, see the false-alarm item of phase 2 and NOTES §7.4); (6) trade-off curves: gold recall, NASA confirmed fraction and chance vs false alarms per month (or number of candidates), for every detector, instead of the two operating points 0.5 and 1 per month
 - [ ] B — Once the gold set exists: recall on the gold set (certain / uncertain separately) and precision@k for B0–M2, bootstrap CIs (§6.3, §8) — *recall per level, precision agreed / minority / none and bootstrap CIs done 01/12 (`scripts/19_gold_comparison.py`, `21_summary_table.py`); gold events still to add to the builder as ignore labels (`labels_only`) + retrain, and `scripts/10_build_dataset.py --gold` should only check (today it rebuilds the dataset); 98 % of the windows are within 14 d of a gold event, so cross-fitting (done) instead of host exclusion;* B1 recall vs depth on real FDs vs V5 synthetic FDs (check only, never tune the injector on it)
@@ -97,6 +128,15 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
 ### Phase 4 · 10 Dec → **Thu 17 Dec 16:00** — final results, report, submission
 - [ ] Final tables/figures with bootstrap CIs (§8): synthetic numbers out-of-fold, real performance on the gold set (never used for tuning)
 - [ ] Report draft complete, incl. ethics section and AI-usage appendix (§9); send it to the tutors by Mon 14 Dec (after the call of Fri 11 Dec)
+  - *08/12 (Claudia, branch `claudia/report-draft`):* draft v0 of `report/main.tex` (all sections, 4 pages + references,
+    ethics, appendices: hyper-parameters and search ranges, NASA tolerance, AI usage); figures redrawn at printed size by
+    `scripts/30_report_figures.py` (config `report`; needs script 25 run locally first); numbers from
+    `summary_comparison.csv` (tutors-only gold set, 03/12). Open points are red `\todo{}` in the PDF: B0 row of Table I
+    (B0 catalogue at −2 % through scripts 19, 05, 21), B0–B2 synthetic recall on the held-out windows (same set as M1),
+    M1 train vs held-out AP (review item (1)) and script 17 on `m1_v4`, LR search over C, channel rule (c), EDAC
+    sentence, final catalogue, e-mails and tutors' names, AI-usage appendix (each member)
+  - Division of the review (proposal): Gaia → Data, labels; Paolo → B2, NASA, superposed epoch; Claudia → M1 / M2,
+    figures, ethics; everyone reads the whole draft once before the call of Fri 11 Dec
 - [ ] README reproducibility: run everything from a clean clone
   - `environment.yml`: fix the pytest crash on a fresh install (`platformdirs` plugin not found: pin a working `platformdirs` or add `variables: {PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"}`); check it installs on Windows and Linux
   - `requirements.txt`: exact versions exported from the working environment (course: "including version numbers")
