@@ -14,7 +14,9 @@ Input : <processed_dir>/<dataset.version>/<features.version>/ (scripts/15_m1_fea
 Output: .../<features.version>/<m1.version>/scores-fold-<k>.parquet (window_id, fold, type, time, label, train,
         ev_row, ev_dt_h, ev_depth_gcr, score), null_scores.parquet (time, block, fold, near_real, score),
         config_used.yaml; <models_dir>/<m1.version>/fold-<k>.joblib;
-        results/tables/m1_cv_metrics.csv, m1_importance.csv; results/figures/m1_score_examples.png
+        results/tables/m1_cv_metrics_<m1.version>.csv, m1_importance_<m1.version>.csv;
+        results/figures/m1_score_examples_<m1.version>.png (one file per model version: runs of other versions,
+        e.g. the logistic baseline, do not overwrite it)
 """
 import argparse
 import sys
@@ -42,7 +44,7 @@ def fold_metrics(k, model, cols, tr, va):
         k: held-out fold; model: the fitted model; cols: input features.
         tr: training anchors; va: held-out hours with their `score` (only the anchors are used).
     Returns:
-        Dict of metrics (one row of m1_cv_metrics.csv).
+        Dict of metrics (one row of m1_cv_metrics_<m1.version>.csv).
     """
     from sklearn.metrics import roc_auc_score
     va = va[va["train"] & (va["label"] >= 0)]
@@ -99,6 +101,7 @@ def example_figure(scores: pd.DataFrame, f_out: Path, seed: int = 0):
 
 
 def parse_args():
+    """Command-line options: held-out folds, importance, output version, model, feature families."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--folds", type=int, nargs="*", default=None, help="held-out folds (default: all)")
     ap.add_argument("--no-importance", action="store_true")
@@ -165,13 +168,14 @@ def fold_importance(model, va, cols, mc, k) -> pd.DataFrame:
     return imp.assign(fold=k)
 
 
-def report_importance(imps: list, tab: Path):
-    """Mean importance over the folds (with the fold min / max) -> m1_importance.csv, and the console summary."""
+def report_importance(imps: list, f_out: Path):
+    """Mean importance over the folds (with the fold min / max) -> f_out (m1_importance_<m1.version>.csv), and the
+    console summary."""
     imp = pd.concat(imps)
     s = (imp.groupby("group").agg(ap_drop=("ap_drop", "mean"), ap_drop_fold_min=("ap_drop", "min"),
                                   ap_drop_fold_max=("ap_drop", "max"), n_cols=("n_cols", "first"))
          .sort_values("ap_drop", ascending=False).reset_index())
-    s.to_csv(tab / "m1_importance.csv", index=False, float_format="%.4f")
+    s.to_csv(f_out, index=False, float_format="%.4f")
     fam = s[s["group"].str.startswith("family:")]
     print("\nPermutation importance (drop of the held-out AP when shuffled), families:")
     print(fam.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
@@ -181,6 +185,7 @@ def report_importance(imps: list, tab: Path):
 
 
 def main():
+    """Train M1 on every held-out fold; write the scores, the models, the metrics and the importance."""
     args = parse_args()
     cfg = load_config()
     mc = m1_config(cfg, args)
@@ -222,16 +227,17 @@ def main():
     tab = path(cfg, "tables_dir")
     tab.mkdir(parents=True, exist_ok=True)
     met = pd.DataFrame(metrics)
-    met.to_csv(tab / "m1_cv_metrics.csv", index=False, float_format="%.4f")
+    f_met, f_imp = tab / f"m1_cv_metrics_{mc['version']}.csv", tab / f"m1_importance_{mc['version']}.csv"
+    met.to_csv(f_met, index=False, float_format="%.4f")
     pd.set_option("display.width", 200)
     print("\n" + met[["fold", "ap_train", "ap_val", "pos_frac_val", "ap_val_depth_ge_5pct", "roc_auc_val",
                       "null_score_p99", "null_score_p999"]].to_string(index=False, float_format=lambda v: f"{v:.3f}"))
     if imps:
-        report_importance(imps, tab)
+        report_importance(imps, f_imp)
     sc = pd.concat([pd.read_parquet(out / f"scores-fold-{k}.parquet") for k in folds], ignore_index=True)
-    f_fig = path(cfg, "figures_dir") / "m1_score_examples.png"
+    f_fig = path(cfg, "figures_dir") / f"m1_score_examples_{mc['version']}.png"
     example_figure(sc, f_fig, seed=mc["seed"])
-    print(f"\n-> {out}\n-> {tab / 'm1_cv_metrics.csv'}, {tab / 'm1_importance.csv'}\n-> {f_fig}"
+    print(f"\n-> {out}\n-> {f_met}" + (f", {f_imp}" if imps else "") + f"\n-> {f_fig}"
           f"  [{time.time() - t0:.0f} s]")
 
 

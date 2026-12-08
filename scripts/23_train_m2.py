@@ -15,7 +15,7 @@ Usage (from the repo root):
 Input : <processed_dir>/<dataset.version>/ (scripts/10_build_dataset.py), data/interim/radem_psa_hourly.parquet
 Output: <processed_dir>/<dataset.version>/m2/<m2.version>/scores-fold-<k>.parquet (window_id, fold, type, time,
         label, train, ev_depth_gcr, score), null_scores.parquet (time, block, fold, near_real, score),
-        config_used.yaml; <models_dir>/<m2.version>/fold-<k>.pt; results/tables/m2_cv_metrics.csv
+        config_used.yaml; <models_dir>/<m2.version>/fold-<k>.pt; results/tables/m2_cv_metrics_<m2.version>.csv
 Next: python scripts/20_m1_catalogue.py --detector M2 --far 0.5 1, then scripts 05, 19, 21.
 """
 import argparse
@@ -83,6 +83,7 @@ def metrics(y: np.ndarray, s: np.ndarray, depth: np.ndarray) -> dict:
 
 
 def parse_args():
+    """Command-line options: held-out folds, epochs, output version, real series, stride of the real crops."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--folds", type=int, nargs="*", default=None, help="held-out folds (default: all)")
     ap.add_argument("--epochs", type=int, default=None, help="instead of config m2.epochs")
@@ -142,7 +143,7 @@ def train_fold(k: int, data: dict, n_folds: int, cfg: dict, masks, out: Path, m_
     (scores-fold-<k>.parquet) and compute the train vs held-out metrics (a gap = overfitting).
 
     Returns:
-        The trained model and its row of m2_cv_metrics.csv.
+        The trained model and its row of m2_cv_metrics_<m2.version>.csv.
     """
     mc = cfg["m2"]
     rel, zone, sub = masks
@@ -205,6 +206,7 @@ def score_real(models: dict, n_folds: int, h: pd.DataFrame, refs: dict, span: in
 
 
 def main():
+    """Train M2 on every held-out fold, score the real series; write the scores, the models and the metrics."""
     args = parse_args()
     cfg = load_config()
     mc = m2_config(cfg, args)
@@ -262,7 +264,7 @@ def main():
     tab = path(cfg, "tables_dir")
     tab.mkdir(parents=True, exist_ok=True)
     if len(met):
-        met.to_csv(tab / "m2_cv_metrics.csv", index=False, float_format="%.4f")
+        met.to_csv(tab / f"m2_cv_metrics_{mc['version']}.csv", index=False, float_format="%.4f")
         pd.set_option("display.width", 200)
         print("\n" + met.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
     print(f"\n-> {out}\n-> {m_dir}\nNext: python scripts/20_m1_catalogue.py --detector M2 --far 0.5 1  "
