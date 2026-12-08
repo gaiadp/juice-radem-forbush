@@ -202,11 +202,16 @@ dominate: B1 finds 7\pct\ of the FDs of 2--3\pct\ and 27\pct\ of those of 3--5\p
 (Fig.~\ref{fig:detectors}a, Table~\ref{tab:main}). The two sets of injections differ, so this gap is indicative only
 \todo{recompute B0--B2 on the held-out windows of the cross-validation}. Average precision on the held-out folds is
 0.863 for M1 (0.83--0.92 per fold), 0.867 for M2 and 0.785 for LR, which is lower in every fold.
-% m1_v4 / m2_v1 / m1_v4_logreg: PLAN phase 3, results/tables/m2_cv_metrics.csv, m1_cv_metrics.csv
+% m1_v4 / m2_v1 / m1_v4_logreg: results/tables/m1_cv_metrics_<version>.csv, m2_cv_metrics_m2_v1.csv (scripts 16, 23)
 \textbf{Over- or underfitting.} For LR the training and validation scores are equal (AP 0.79--0.81 vs
 0.73--0.81): it underfits. M2 reaches AP 0.95--0.96 on the training folds and 0.83--0.93 on the held-out ones, a
-moderate gap with no early stopping. \todo{M1: training vs held-out AP per fold (rerun script 16 for m1\_v4) and the
-learning curves of script 17.}
+moderate gap with no early stopping. M1 reaches AP 0.97 on the training folds (0.965--0.974) and 0.83--0.92 on the
+held-out ones, a gap of 0.05--0.14. This gap does not cost held-out accuracy. On the learning curves of script 17, the
+held-out AP is highest after 150 iterations (0.866), 0.863 at the 300 we keep and 0.859 at 600. The five
+configurations differ by at most 0.005 at 300 iterations: stronger regularisation (15 leaves, minimum leaf 500)
+lowers the training AP to 0.94 with the same held-out AP, and a learning rate of 0.1 raises it to 0.99 and lowers
+the held-out AP to 0.860. M1 overfits mildly, and its held-out score does not depend on these settings.
+% m1_v4: results/tables/m1_cv_metrics_m1_v4.csv, m1_hyperparams_summary_m1_v4.csv (scripts 16, 17)
 
 \textbf{Gold set.} On the 12 certain or probable events the detectors cannot be ranked: all their intervals overlap (Fig.~\ref{fig:detectors}b). B1 has the highest recall (11/12) and precision (0.65), but
 with 12 events the 95\pct\ interval of a recall of 0.75 is 0.50--1.00. The clearest difference is in timing: M1
@@ -301,8 +306,8 @@ training needs a few CPU-hours, so its environmental impact is small.
     B2 template bank & 12 vs 9 templates & 9 (recall) \\
     M1 boosting & 5 configurations, each changing one setting on the same folds: leaves 15, 31; min.\ leaf 100, 500; learning rate 0.05, 0.1; class
     weight balanced or none; up to 600 iterations & 31 leaves, min.\ leaf 100, lr 0.05, 300 iterations, L2 1.0,
-    balanced \todo{script 17 on m1\_v4} \\
-    LR & $C=1$ only & \todo{search $C$} \\
+    balanced (held-out AP; the five configurations within 0.005) \\
+    LR & $C=1$ only & $C=1$ (not tuned; training AP equal to held-out AP) \\
     M2 & none (one run, 15 epochs) & width 32, kernel 3, dropout 0.1, AdamW lr $2\cdot10^{-3}$, weight decay
     $10^{-4}$, batch 64 \\
     \bottomrule
