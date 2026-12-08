@@ -16,6 +16,20 @@ Template (copy it):
 
 ---
 
+## 2026-12-08 — Claudia — JUICE EDAC counters: timeboxed check, no-go (branch `claudia/edac-check`)
+**Done:** read the SWEET paper (Viet et al. 2024); `notebooks/03_edac_quicklook_cb.ipynb` (power, SEP coincidence with a
+shifted-times null, counts after the gold onsets, figures `results/figures/edac/`); `paths.edac_csv` in `config/local.yaml`;
+NOTES §3 "JUICE EDAC counters", `data/README.md` (source of the file), PLAN EDAC item, EDAC sentence in `report/main.tex`
+(Discussion).
+**Results:** CST10721 0.112 counts/day outside spikes and gap sums (MEX: 1.375); 12 gold FDs × 4 d → 5.4 counts, minimum
+visible drop 87 % (3 counters: 47 %) vs depths 3–18 % → no FD signature; SWEET FD rule inapplicable (94 % of days at 0).
+SEP: 16 tests, smallest p 0.014 (driven by Dec 2024; 0.38 from 2025), strongest SEPs give ≤ 1 count. Largest values in
+the file are sums over gaps (12 gaps, not 2). Outcome: no-go, no module, no test.
+**Problems / doubts:** none for the project; open question for Adel: which memory each counter protects (shielding).
+**Next:** thank-you email to Adel and Olivier; check the report still fits 4 pages with the EDAC sentence.
+**AI usage:** Claude: read the SWEET paper, wrote the EDAC notebook and figures, ran the power and SEP checks, drafted the
+report sentence, NOTES / README / LOGBOOK text and the email, updated PLAN.
+
 ## 2026-12-08 — Claudia — report draft v0, report figures, EDAC data, repository review (branch `claudia/report-draft`)
 **Done:**
 - `report/main.tex`: first full draft (abstract, introduction, data and preprocessing, labels and methods, results,

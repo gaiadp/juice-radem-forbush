@@ -539,6 +539,35 @@ group and the days of the event. Main points:
 - ±24 h windows around all 2025 predictions cover **58% of the year** → the null rate (§6.4) is essential.
 - B1 with −3% on the 24 h-smoothed x_rel: 15% of the 2025 hours are below the threshold → too many false alarms.
 
+### JUICE EDAC counters (extra data, check of 08/12: no-go)
+**Data.** `EDAC_forward_diff.xls` (Adel, 07/12; a CSV despite the extension): hourly counts of CST10720, CST10721,
+CST01577 = forward differences of the cumulative EDAC counters, 19/05/2023 00 h → 21/10/2026 14 h, 27,726 rows, all
+non-negative integers. 12 gaps (3 before the scope, 163–899 h; 9 in scope, 4–257 h, 657 hours missing). The first
+hour after a gap holds the counts of the whole gap (23/01/2026 03 h: 308 / 4,369 / 633 after 257 h; 09/11/2025 06 h:
+66 / 117 / 165 after 229 h): left out everywhere.
+**SWEET** (Viet et al. 2024, §3–5, checked in the paper): daily rate of one MEX EDAC (mean 1.375 / day),
+Savitzky–Golay trend (1095 d, order 3) subtracted, SEP = detrended rate > 2.5 / day, FD = ≥ 3 consecutive days at 0;
+FDs to be used "with caution", thresholds specific to that EDAC.
+**Power** (`notebooks/03_edac_quicklook_cb.ipynb` §1). Background without the hours > 10 counts in any counter and the
+first hour after a gap: CST10721 62 counts in 555.0 days = 0.112 / day (CST10720 0.186, CST01577 0.081, sum 0.378);
+daily var / mean 1.7–3.7 (over-dispersed: Poisson is optimistic). N = n·b·T expected counts; minimum relative drop
+whose median outcome is below the one-sided 2σ Poisson quantile (background known): one FD, T = 4 d → N = 0.45, not even
+0 counts would be significant (needs N ≥ 3.8); the 12 certain / probable gold FDs × 4 d → N = 5.36, drop ≥ 87 %
+(3 counters summed: N = 18.2, ≥ 47 %); same when also ±24 h around `sep_flag` / `sep_tail` are left out (84 %, 46 %).
+Gold depths 3.2–17.7 % → no FD signature is possible. Observed in [onset, onset + 4 d) of the 12 FDs: CST10721 8
+counts vs 5.36 expected, 3 counters 29 vs 18.2 (no deficit). SWEET FD rule: 93.6 % of the 548 full days at 0; runs
+≥ 3 d cover 92.5 % of them.
+**SEP** (§2). EDAC events (hours with counts, merged when < 6 h apart) vs RADEM flags; null = event list shifted by
+±7–60 d (`evaluation.nasa`: 1000 shifts, seed 0, as script 25). 16 tests (3 counters + any; `sep_flag` or any SEP
+flag; k = 0 or ±24 h), none below the Bonferroni level 0.0031; smallest p 0.014 (CST10721 within ±24 h of `sep_flag`:
+11 of 35 events vs null median 0.18), but 5 of the 11 are in December 2024 and p = 0.38 for the events from 2025.
+The 6 in-data hours > 10 counts hit one counter at a time and none is in a SEP hour (CST01577, 67 counts on 04/03/2025
+01 h, is 20 h after the Feb–Mar SEP). Reverse: 14 of 21 `sep_flag` episodes have an EDAC count within ±24 h (null
+median 0.62, p 0.33); the three strongest SEPs (Jan, Feb–Mar, Oct 2025; ch1 up to ×500–1500, §2.5) give 1, 0, 0
+counts of CST10721.
+Hypothesis (not checked): the memories of these EDACs are more shielded or less sensitive than the MEX one.
+**Decision:** no-go (no loader, no `paths.edac` in `default.yaml`, no test); one sentence in the Discussion.
+
 ---
 
 ## 4. Data difficulties

@@ -84,7 +84,7 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
 - [ ] A/B — **2–3 relevant FDs in detail** (e.g. certain gold events with a NASA match): GCR channel, SEP channels, NASA arrival, detected onset; one-line physical reading in the caption (SEP before the FD, two-step, recovery), physics only from Cane 2000 / the RADEM article. *04/12 (Gaia): figures and table done* (`scripts/28_fd_details.py`, `evaluation.fd_profile`, `plotting.plot_fd_detail`, config `evaluation.fd_details`; `results/figures/fd_details/`, `results/tables/fd_details.csv`): 05/01/2025 (SEP before, sharp, fast recovery), 23/10/2025 (deep, SEP before, partial recovery + plateau), 27/04/2026 (no SEP, best NASA timing), 25/02/2025 (deepest, onset in the SEP peak) (NOTES §6.4). Captions checked on Cane 2000 and Hajdas et al. 2025 (`results/figures/fd_details/captions.md`, NOTES §6.4). Everything for the email in `results/for_tutors/` (`scripts/29_tutor_package.py`: 10 figures, `detectors_summary.csv`, `nasa_impact_matches.csv`, README with captions). *Still to do: write the email (all 4 FDs)*
 - [ ] B — **Solar Mach check of the Impact predictions without an FD at JUICE** (https://solar-mach.streamlit.app/): on the date of each prediction, is JUICE aligned (small longitude difference) with another spacecraft? Table: date, spacecraft, longitude difference. First a few dates by hand, to see whether it is worth doing for all. Where there are alignments: list the spacecraft/data that could be used and email the tutors early in the week to ask for them (BepiColombo: access to be requested); if nothing arrives in time, "future work" in the report. *06/12 (Claudia): check done* (`results/solar_mach/`, README with every column, LOGBOOK 06/12): 25 of the 44 Impact groups have no FD at JUICE within ±24 h (B1, B2, M1); 19 have no FD within 72 h, 6 an FD 40–70 h away (timing error?). Spacecraft within 10° of JUICE for 4 of them (10/12/2024 Mars, BepiColombo, STEREO-A; 31/03/2025 Solar Orbiter, Δlat −10.6°; 17/05/2025 PSP; 24/05/2026 STEREO-A, at the threshold), 10–30° for 9 more. Opposite case: 4 reliable FDs without a NASA prediction within ±24 h, all with one 25–40 h away; best aligned 03/07/2026 (PSP +4.9°). Only spacecraft available in Solar-MACH. *Still to do: send the email (Mon 7 Dec), then wait for the tutors' choice of data*
   - Earth neutron monitors (NMDB: https://www.nmdb.eu/data/, https://www.nmdb.eu/nest/): only to check FDs at Earth when JUICE and Earth are aligned; Olivier is not familiar with these data
-- [ ] A — **EDAC counters of JUICE (extra data, timebox ≤ 2 h, do not spend more):** was the "error-rate idea".
+- [x] A — **EDAC counters of JUICE (extra data, timebox ≤ 2 h, do not spend more):** was the "error-rate idea".
   **07–08/12 emails:** Adel sent the EDAC data (`EDAC_forward_diff.xls`, in fact a CSV: hourly count rates from the
   cumulative counters by forward differences, 19/05/2023 → 21/10/2026, three counters CST10720, **CST10721**, CST01577;
   no cleaning, spikes of different origins still in). CST10721 is the most relevant (earlier analysis: possible
@@ -92,15 +92,21 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
   (Viet et al., IAC 2024: MEX EDAC daily rates, Savitzky–Golay detrending over 1095 d, SEP = detrended rate > 2.5 /
   day, FD = ≥ 3 consecutive days with 0 counts) and said: only an extra file, in case it shows a signature easy to
   see during an event detected with RADEM; **do not spend too much time on it.**
-  *First look (08/12, Claudia, in scope 01/12/2024 → 06/07/2026):* CST10721 is 0 in 99.7 % of the hours (41 hours
-  with counts, a few counts per month apart from 4 spikes of > 10 counts, max 4,369 in one hour); median daily sum 0.
-  An FD of 5–10 % cannot be seen in such counts, and the SWEET FD rule (days with 0 counts) does not apply when
-  almost every day is 0 → expected outcome: no FD signature; possibly SEP spikes.
-  - [ ] Copy the file to `data/raw/edac/` (not versioned; `data/README.md`: where it comes from)
-  - [ ] One quick-look figure in a notebook (`notebooks/03_edac_quicklook.ipynb`): the hours with counts of the 3
-    counters over the scope, with the SEP flags and the gold / B1 FDs of RADEM; check the 4 FDs of
-    `evaluation.fd_details`. No new module in `src/`, no detector
-  - [ ] Outcome in one sentence in the report (future work or "no signature") + short thank-you email to Adel and Olivier
+  *08/12 (Claudia): check done, outcome no-go* (`notebooks/03_edac_quicklook_cb.ipynb`, figures in
+  `results/figures/edac/`, NOTES §3 "JUICE EDAC counters", LOGBOOK 08/12). Scope 01/12/2024 → 06/07/2026:
+  CST10721 is 0 in 99.7 % of the hours; without the hours > 10 counts and the first hour after each gap it records
+  62 counts in 555 days (0.11 / day; MEX in SWEET: ~1.4 / day). The largest values (4,369 on 23/01/2026, 117 on
+  09/11/2025, all three counters at once) are the first hour after a gap of the file, i.e. sums over the gap (12 gaps
+  in the file, 9 in scope, 657 hours missing in scope). **FD:** for the 12 certain / probable gold FDs stacked over
+  4 days, 5.4 counts are expected and only a drop of ≥ 87 % would be seen at 2σ (3 counters summed: 47 %), against
+  depths of 3–18 % → no FD signature is possible; the SWEET FD rule does not apply (94 % of the days are at 0).
+  **SEP:** no counter has more counts in the RADEM SEP hours than the shifted-times null (16 tests; smallest p 0.014,
+  CST10721 within ±24 h of `sep_flag`, 5 of its 11 hits in Dec 2024, p 0.38 from 2025 on); the three strongest
+  SEPs of the scope (Jan, Feb–Mar, Oct 2025) give at most 1 count of CST10721 within ±24 h. No module, no test.
+  - [x] Copy the file to `data/raw/edac/` (not versioned); `data/README.md` entry (where it comes from)
+  - [x] Quick-look notebook (`notebooks/03_edac_quicklook_cb.ipynb`, paths from config: `paths.edac_csv` in
+    `config/local.yaml`) with the SEP flags, gold / B1 FDs and the 4 FDs of `evaluation.fd_details`; no module in `src/`
+  - [x] Outcome in the report (Discussion, end of Future work) · [ ] short thank-you email to Adel and Olivier
 - [ ] All — **Repository review (last step before the report), checklist from the Project 1 feedback:** no duplicated helpers across scripts (one function in `src/radem_fd`, scripts only call it); long functions split per step; docstrings with Args/Returns on every public function; comments explain WHY; every selection rule, threshold and search range used is written in the report; tables and figures readable in print (font size, short captions, no cryptic footnotes); train vs validation scores for M1/M2. Then the same on the report
   - *05/12 (Gaia, merged):* shared helpers in `utils.py` and in the modules, long functions split, Args/Returns docstrings
   - *08/12 (Claudia, review of `main`):* still open, in order of importance for the grade:
