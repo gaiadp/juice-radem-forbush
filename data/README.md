@@ -17,10 +17,9 @@ data/
 │   │                                 #   searches data/raw/psa/ recursively)
 │   ├── edac/EDAC_forward_diff.xls    # JUICE EDAC counters (CSV despite the .xls extension), see Sources
 │   └── tutors/                       # tutors' previous work (Adel): matching table + FD catalogue
-├── interim/                          # produced by scripts/: radem_psa_minutes.parquet, radem_psa_hourly.parquet
-│                                     #   (PSA pipeline), radem_hourly.pkl (older CSV version)
+├── interim/                          # produced by scripts/00 and 01: radem_psa_minutes.parquet, radem_psa_hourly.parquet
 └── processed/                        # windows, features, synthetic datasets
-    └── synthetic_v2/                   # scripts/10_build_dataset.py (NOTES §6.3 "Dataset builder"); read with radem_fd.dataset.load
+    └── synthetic_v4/                 # scripts/10_build_dataset.py (NOTES §6.3 "Dataset builder"); read with radem_fd.dataset.load
 ```
 
 ## Sources
