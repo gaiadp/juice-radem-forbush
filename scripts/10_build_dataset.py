@@ -53,6 +53,7 @@ def b1_recall(hours: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
 
 
 def main():
+    """Build (or only check) the synthetic dataset of config `dataset`."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--scale", type=float, default=1.0, help="fraction of config dataset.n_windows")
     ap.add_argument("--out", type=Path, default=None)

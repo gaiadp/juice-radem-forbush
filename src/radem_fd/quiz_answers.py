@@ -27,6 +27,7 @@ def annotator_key(name) -> str:
 
 
 def _check(df: pd.DataFrame, source: str) -> pd.DataFrame:
+    """The table, if it has every REQUIRED column (ValueError otherwise)."""
     missing = [c for c in REQUIRED if c not in df.columns]
     if missing:
         raise ValueError(f"{source}: missing columns {missing}")

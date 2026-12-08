@@ -30,6 +30,7 @@ from radem_fd.psa_download import KINDS, day_ranges, download_file, find_remote,
 
 
 def main():
+    """Download the missing sc and hk files of the period (or list them with --dry-run)."""
     cfg = load_config()
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default=cfg["period"]["warmup_start"], help="first day (default: period.warmup_start)")

@@ -5,7 +5,7 @@ Usage (from the repo root):  python scripts/01_preprocess_psa.py
 Input : data/interim/radem_psa_minutes.parquet (scripts/00_psa_to_interim.py)
 Output: data/interim/radem_psa_hourly.parquet
 
-Differences from scripts/01_preprocess.py (CSV version, kept for now):
+Differences from the first CSV version (RADEM_data.csv, ch1-ch8 only, removed on 08/12):
 - all PSA channels (config `psa.gcr_candidates`), not only ch8;
 - quality mask from the housekeeping (RADEM_MODE, detector heads), applied per detector head;
 - per-channel masks for anomalous counters (config `psa.channel_masks`): the hourly values of the
@@ -37,6 +37,7 @@ from radem_fd.io import PSA_HEADS, psa_count_columns  # noqa: E402
 
 
 def main():
+    """Hourly table of the PSA minutes: quality mask, channel masks, gcr, baselines and SEP flags."""
     cfg = load_config()
     pc, per, psa = cfg["preprocessing"], cfg["period"], cfg["psa"]
     rule = pc["resample"]

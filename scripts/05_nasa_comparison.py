@@ -180,6 +180,7 @@ def compare_at_tolerance(cand, nasa, tol, bad, ev, type_list, nulls, span, table
 
 
 def main():
+    """Match one FD catalogue with the NASA predictions at every tolerance and write the tables."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--candidates", default=None,
                     help="FD catalogue with an `onset` column (default results/tables/candidates_B1_gcr.csv)")

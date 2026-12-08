@@ -1,7 +1,7 @@
 """Summary of scripts/09_injector_study.py (called with --summary): table and figures.
 
-Output: results/tables/injector_study_summary.csv, report/figures/injector_study_recall.{png,pdf},
-        report/figures/injector_study_coverage.{png,pdf}, report/figures/injector_examples.{png,pdf}
+Output: results/tables/injector_study_summary.csv, results/figures/injector_study_recall.{png,pdf},
+        results/figures/injector_study_coverage.{png,pdf}, results/figures/injector_examples.{png,pdf}
 """
 import sys
 from pathlib import Path
@@ -46,7 +46,8 @@ def _style(ax):
 
 
 def _save(fig, cfg, name):
-    save_figure(fig, path(cfg, "report_figures_dir") / name, dpi=170, facecolor=BG)
+    """Save a figure of the summary in results/figures (PNG + PDF)."""
+    save_figure(fig, path(cfg, "figures_dir") / name, dpi=170, facecolor=BG)
 
 
 def _load_runs(tables: Path) -> dict:

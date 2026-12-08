@@ -36,6 +36,7 @@ def set_credentials(user: str | None, password: str | None) -> None:
 
 
 def _get(url: str, timeout: float = 60, tries: int = 4) -> bytes:
+    """Body of a URL, retried on server and network errors (not on client errors)."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **_AUTH})
     for i in range(tries):
         try:
@@ -111,6 +112,7 @@ MIN_BYTES = 1024  # a daily CDF is ~0.3-0.5 MB; anything smaller is an error
 
 
 def _is_html(head: bytes) -> bool:
+    """True if the downloaded bytes start like an HTML page (login or error page instead of a CDF)."""
     return head.lstrip().lower().startswith((b"<", b"<!doctype", b"<html"))
 
 

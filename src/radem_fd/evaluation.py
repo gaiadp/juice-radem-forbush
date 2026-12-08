@@ -64,6 +64,7 @@ def _seconds(times) -> np.ndarray:
 
 
 def _times(seconds) -> pd.DatetimeIndex:
+    """UTC timestamps from seconds since 1970 (inverse of `_seconds`)."""
     return pd.to_datetime(np.asarray(seconds, dtype="int64"), unit="s", utc=True)
 
 
@@ -177,6 +178,7 @@ def group_table(per_pred: pd.DataFrame) -> pd.DataFrame:
         any prediction is confirmed, else not_observed if any has a usable window, else undeterminable.
     """
     def one(d):
+        """Summary of one group of predictions: first / last time, size, strongest impact type, status."""
         st = set(d["status"])
         status = ("confirmed" if "confirmed" in st else
                   "not_observed" if "not_observed" in st else "undeterminable")

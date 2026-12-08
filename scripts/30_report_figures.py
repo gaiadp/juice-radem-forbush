@@ -262,6 +262,7 @@ FIGURES = {"overview": fig_overview, "detectors": fig_detectors, "epoch": fig_ep
 
 
 def main():
+    """Draw the requested report figures into report/figures (PDF + PNG)."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="+", choices=list(FIGURES), default=list(FIGURES))
     args = ap.parse_args()

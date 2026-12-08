@@ -13,7 +13,7 @@ paths:
   interim_dir: data/interim
   processed_dir: data/processed
   figures_dir: results/figures
-  report_figures_dir: report/figures              # figures used in the report (versioned)
+  report_figures_dir: report/figures              # figures of the report only (scripts/30_report_figures.py, versioned)
   tables_dir: results/tables
   models_dir: models
 

@@ -22,6 +22,7 @@ from radem_fd.io import load_nasa_predictions  # noqa: E402
 
 
 def main():
+    """The tutors' matching table and FD catalogue, linked to the NASA list, as Parquet files (config `tutors`)."""
     cfg = load_config()
     out_cfg = cfg["tutors"]
     with warnings.catch_warnings():

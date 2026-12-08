@@ -23,16 +23,10 @@ import pandas as pd
 import torch
 from torch import nn
 
+from .features import flag_col, num_col
+
 CHANNELS = ("gcr", "ch8", "elec", "ch1", "hi2", "valid_gcr", "valid_ch", "sep_flag", "sep_gcr", "sep_tail")
 FLAGS = ("sep_flag", "sep_gcr", "sep_tail")
-
-
-def _num(df: pd.DataFrame, c: str) -> np.ndarray:
-    return df[c].to_numpy(dtype="float64", na_value=np.nan) if c in df else np.full(len(df), np.nan)
-
-
-def _flag(df: pd.DataFrame, c: str) -> np.ndarray:
-    return np.nan_to_num(_num(df, c), nan=0.0) > 0
 
 
 def crop_inputs(df: pd.DataFrame, refs: dict, clip: float = 1.0) -> np.ndarray:
@@ -47,12 +41,12 @@ def crop_inputs(df: pd.DataFrame, refs: dict, clip: float = 1.0) -> np.ndarray:
         float32 array (len(CHANNELS), len(df)).
     """
     n = len(df)
-    sep_gcr = _flag(df, "sep_gcr")
+    sep_gcr = flag_col(df, "sep_gcr", missing_ok=True)
     x = np.zeros((len(CHANNELS), n), dtype=np.float32)
-    nv_g, nv_c = _num(df, "n_valid_gcr"), _num(df, "n_valid_ch")
+    nv_g, nv_c = num_col(df, "n_valid_gcr", missing_ok=True), num_col(df, "n_valid_ch", missing_ok=True)
     valid = {}
     for j, (c, nv) in enumerate((("gcr_counts", nv_g), ("ch8_counts", nv_c), ("elec_counts", nv_g))):
-        C = _num(df, c)
+        C = num_col(df, c, missing_ok=True)
         ok = np.isfinite(C) & np.isfinite(nv) & (nv > 0) & ~sep_gcr
         r = np.where(ok, C / np.where(ok, nv, 1.0), np.nan)
         med = np.nanmedian(r) if ok.any() else np.nan
@@ -61,13 +55,13 @@ def crop_inputs(df: pd.DataFrame, refs: dict, clip: float = 1.0) -> np.ndarray:
             x[j] = np.where(ok, np.clip(v, -clip, clip), 0.0)
         valid[c] = ok
     for j, c in ((3, "ch1"), (4, "hi2")):
-        r = _num(df, f"{c}_rate")
+        r = num_col(df, f"{c}_rate", missing_ok=True)
         ok = np.isfinite(r)
         x[j] = np.where(ok, np.clip(np.log10(np.maximum(r, 1e-9) / refs[f"{c}_ref"]), -2, 4), 0.0)
     x[5] = valid["gcr_counts"]
     x[6] = valid["ch8_counts"]
     for j, c in zip((7, 8, 9), FLAGS):
-        x[j] = _flag(df, c)
+        x[j] = flag_col(df, c, missing_ok=True)
     return x
 
 
@@ -87,6 +81,7 @@ class M2Net(nn.Module):
 
     def __init__(self, in_ch: int = len(CHANNELS), width: int = 32, dilations=(1, 2, 4, 8, 16, 32, 64),
                  kernel: int = 3, dropout: float = 0.1):
+        """Layers of the network (kernel must be odd for the same padding)."""
         super().__init__()
         if kernel % 2 == 0:
             raise ValueError("kernel must be odd (same padding)")

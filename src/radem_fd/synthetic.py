@@ -19,6 +19,7 @@ def fd_profile(t_h: np.ndarray, onset_h: float, amplitude: float, fall_h: float,
         f(t), same shape as t_h (decrease clipped at 95 %).
     """
     def one(t0, a, fall):
+        """Depth profile of one step: linear fall over `fall` hours, then exponential recovery."""
         dt = t_h - t0
         depth = np.where(dt < 0, 0.0, np.where(dt < fall, a * dt / fall,
                          a * np.exp(-np.maximum(dt - fall, 0.0) / (tau_d * 24.0))))
@@ -56,7 +57,8 @@ def inject(counts: pd.DataFrame, onset: pd.Timestamp, params: dict,
     """Inject a first-version FD into hourly COUNTS by binomial thinning: Binomial(N, f) keeps the data exactly
     Poisson with mean f*lambda (f <= 1), so noise stays realistic.
 
-    TODO: scale the amplitude per channel as P_i^-gamma (rigidity dependence, NOTES.md §2.4).
+    Same amplitude in every channel: the depths of the GCR channels are equal within ~3 % (NOTES §2.4, §6.3), so
+    no P^-gamma scaling.
 
     Args:
         counts: hourly counts (NaN = missing, left unchanged).
@@ -79,7 +81,8 @@ def inject(counts: pd.DataFrame, onset: pd.Timestamp, params: dict,
     return out
 
 
-# TODO: hard negatives -> CIR-like slow decreases, SEP spikes alone, configuration jumps.
+# Hard negatives: mirror windows and SEP-only windows in the dataset builder (dataset.py, NOTES §6.3); CIR-like
+# slow decreases are out of scope (decision 23/11, NOTES §1.2b).
 
 
 # =====================================================================================================
@@ -93,6 +96,7 @@ V2_CHANNELS = ("ch1", "ch2", "ch8", "hi2", "gcr")
 
 
 def _logu(rng, lo, hi):
+    """Log-uniform sample in [lo, hi]."""
     return float(np.exp(rng.uniform(np.log(lo), np.log(hi))))
 
 
@@ -230,6 +234,7 @@ def inject_v2(w: pd.DataFrame, onset: pd.Timestamp, fd: dict | None, sep: dict |
     f_rest = 1 - ratio.get("electrons", 1.0) * d
 
     def thin(n, fac):
+        """Binomial thinning of counts n by the factor fac (NaN kept)."""
         n = np.asarray(n, dtype=float)
         ok = np.isfinite(n)
         res = n.copy()
@@ -237,6 +242,7 @@ def inject_v2(w: pd.DataFrame, onset: pd.Timestamp, fd: dict | None, sep: dict |
         return res
 
     def sep_add(c, n):
+        """Poisson SEP counts added to channel c (zeros without an SEP)."""
         if sep is None:
             return np.zeros(len(n))
         q = _quiet_rate(w, c, onset).to_numpy() * out[nvc[c]].to_numpy()

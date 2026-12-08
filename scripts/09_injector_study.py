@@ -7,7 +7,7 @@ Usage (from the repo root; one variant per run, ~1 min each, then the summary):
     python scripts/09_injector_study.py --summary
 Input : data/interim/radem_psa_hourly.parquet, results/tables/candidates_B1_gcr.csv, config `synthetic`
 Output: results/tables/injector_study_<variant>.csv, injector_study_summary.csv,
-        injector_sep_episodes.csv; report/figures/injector_study_*.{png,pdf}
+        injector_sep_episodes.csv; results/figures/injector_study_*.{png,pdf} (scripts/09b_injector_summary.py)
 
 Variants (all inject into the hourly counts of ch8, the electron part of gcr, hi2, ch1, ch2 and then
 recompute baselines, x_rel, z and the SEP flags with the code of the real pipeline,
@@ -218,6 +218,7 @@ def run_real(cfg, h, sigma):
 
 
 def main():
+    """One injector variant (or the real FDs, or only the summary) -> results/tables/injector_study_<variant>.csv."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", choices=list(VARIANTS) + ["REAL"])
     ap.add_argument("--n", type=int, default=300)

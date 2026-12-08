@@ -114,6 +114,7 @@ def m1_synthetic(scores: pd.DataFrame, events: pd.DataFrame, thr: float, seed: i
     ab = {w: g["th"].to_numpy() for w, g in s[s["score"] > thr].groupby("window_id")}
 
     def hit(w, th):
+        """True if window w has an hour scored above thr within -48 / +72 h of the onset th (hours)."""
         x = ab.get(w)
         return x is not None and bool(((x - th >= -48) & (x - th <= 72)).any())
 
@@ -167,6 +168,7 @@ def m1_data(src: str, cache: dict):
 
 
 def main():
+    """One row per catalogue: gold set, NASA and synthetic recall -> summary_comparison.csv."""
     cfg = load_config()
     gc = cfg["gold"]
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])

@@ -203,7 +203,8 @@ def compare_with_csv(psa: pd.DataFrame, csv: pd.DataFrame, shifts: list[int]) ->
     return pd.DataFrame(rows)
 
 
-def main():
+def parse_args():
+    """Command-line options: CSV comparison, configuration ids only, period, output file."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-compare", action="store_true", help="skip the comparison with RADEM_data.csv")
     ap.add_argument("--config-ids-only", action="store_true",
@@ -211,8 +212,54 @@ def main():
     ap.add_argument("--from", dest="date_from", default=None, help="first day (default period.warmup_start)")
     ap.add_argument("--to", dest="date_to", default=None, help="last day (default period.end)")
     ap.add_argument("--out", default=None, help="output Parquet (default paths.psa_minutes)")
-    args = ap.parse_args()
+    return ap.parse_args()
 
+
+def print_anomalies(anom: pd.DataFrame) -> None:
+    """Console summary of `anomaly_report`: anomalous minutes per channel and whether the masks cover them."""
+    if anom.empty:
+        print("  none")
+    for c, a in anom.groupby("channel", sort=False):
+        cov = (a["covered_by_masks"] * a["anomalous_minutes"]).sum() / a["anomalous_minutes"].sum()
+        flag = "covered by psa.channel_masks" if cov >= 0.999 else \
+            f"NOT covered by psa.channel_masks ({cov:.0%}): add a mask in the config"
+        print(f"  {c:5s} {a['anomalous_minutes'].sum():7d} min in {len(a)} month(s) "
+              f"{a['month'].iloc[0]} -> {a['month'].iloc[-1]}, {a['first'].min()} -> {a['last'].max()}, "
+              f"max {a['max_count'].max():.3g} -> {flag}")
+        bad_months = a.loc[a["covered_by_masks"] < 0.999, "month"]
+        if len(bad_months):
+            print(f"        months not fully covered: {', '.join(bad_months)}")
+
+
+def compare_report(df: pd.DataFrame, cfg: dict, tables: Path) -> None:
+    """PSA PROTONS vs ch1..ch8 of RADEM_data.csv (`compare_with_csv`) -> psa_vs_csv_shifts.csv, best shift and the
+    days with minutes in only one of the two files."""
+    print("\nComparison with RADEM_data.csv (PROTONS = ch1..ch8?) ...")
+    csv = load_radem(path(cfg, "radem_csv"))
+    lo, hi = df.index.min(), df.index.max()
+    csv = csv[(csv.index >= lo) & (csv.index <= hi)]
+    tab = compare_with_csv(df, csv, cfg["psa"]["compare_shifts_min"])
+    tab.to_csv(tables / "psa_vs_csv_shifts.csv", index=False)
+    print(tab[["shift_min", "common_minutes", "all_8_equal"]].to_string(index=False))
+    best = tab.loc[tab["all_8_equal"].idxmax()]
+    s = int(best["shift_min"])
+    p = df[[f"ch{i}" for i in range(1, 9)]].dropna()
+    p_idx = p.index + pd.Timedelta(minutes=s)
+    only_psa, only_csv = p_idx.difference(csv.index), csv.index.difference(p_idx)
+    print(f"  best shift: PSA time {s:+d} min -> {best['all_8_equal']:.2%} of {int(best['common_minutes']):,} "
+          f"common minutes identical on all 8 channels")
+    print("  per channel: " + ", ".join(f"ch{i} {best[f'ch{i}_equal']:.2%}" for i in range(1, 9)))
+    print(f"  minutes only in PSA: {len(only_psa):,}; only in CSV: {len(only_csv):,}")
+    for name, idx in [("only in PSA", only_psa), ("only in CSV", only_csv)]:
+        if len(idx):
+            top = pd.Series(1, index=idx).groupby(idx.floor("D")).size().sort_values(ascending=False)
+            print(f"    days with most minutes {name}: " + ", ".join(
+                f"{d:%d/%m/%Y} ({n})" for d, n in top.head(8).items()))
+
+
+def main():
+    """Minute table of the period from the PSA files, with the configuration, channel, anomaly and CSV checks."""
+    args = parse_args()
     cfg = load_config()
     per = cfg["period"]
     start, end = args.date_from or per["warmup_start"], args.date_to or per["end"]
@@ -249,42 +296,9 @@ def main():
     anom.to_csv(tables / "psa_anomalies.csv", index=False)
     print(f"\nAnomalous counters among the {len(checked)} candidate GCR channels "
           f"(minutes > {psa['anomaly_factor']} x monthly median + {psa['anomaly_offset']}):")
-    if anom.empty:
-        print("  none")
-    for c, a in anom.groupby("channel", sort=False):
-        cov = (a["covered_by_masks"] * a["anomalous_minutes"]).sum() / a["anomalous_minutes"].sum()
-        flag = "covered by psa.channel_masks" if cov >= 0.999 else \
-            f"NOT covered by psa.channel_masks ({cov:.0%}): add a mask in the config"
-        print(f"  {c:5s} {a['anomalous_minutes'].sum():7d} min in {len(a)} month(s) "
-              f"{a['month'].iloc[0]} -> {a['month'].iloc[-1]}, {a['first'].min()} -> {a['last'].max()}, "
-              f"max {a['max_count'].max():.3g} -> {flag}")
-        bad_months = a.loc[a["covered_by_masks"] < 0.999, "month"]
-        if len(bad_months):
-            print(f"        months not fully covered: {', '.join(bad_months)}")
-
-    if args.no_compare:
-        return
-    print("\nComparison with RADEM_data.csv (PROTONS = ch1..ch8?) ...")
-    csv = load_radem(path(cfg, "radem_csv"))
-    lo, hi = df.index.min(), df.index.max()
-    csv = csv[(csv.index >= lo) & (csv.index <= hi)]
-    tab = compare_with_csv(df, csv, cfg["psa"]["compare_shifts_min"])
-    tab.to_csv(tables / "psa_vs_csv_shifts.csv", index=False)
-    print(tab[["shift_min", "common_minutes", "all_8_equal"]].to_string(index=False))
-    best = tab.loc[tab["all_8_equal"].idxmax()]
-    s = int(best["shift_min"])
-    p = df[[f"ch{i}" for i in range(1, 9)]].dropna()
-    p_idx = p.index + pd.Timedelta(minutes=s)
-    only_psa, only_csv = p_idx.difference(csv.index), csv.index.difference(p_idx)
-    print(f"  best shift: PSA time {s:+d} min -> {best['all_8_equal']:.2%} of {int(best['common_minutes']):,} "
-          f"common minutes identical on all 8 channels")
-    print("  per channel: " + ", ".join(f"ch{i} {best[f'ch{i}_equal']:.2%}" for i in range(1, 9)))
-    print(f"  minutes only in PSA: {len(only_psa):,}; only in CSV: {len(only_csv):,}")
-    for name, idx in [("only in PSA", only_psa), ("only in CSV", only_csv)]:
-        if len(idx):
-            top = pd.Series(1, index=idx).groupby(idx.floor("D")).size().sort_values(ascending=False)
-            print(f"    days with most minutes {name}: " + ", ".join(
-                f"{d:%d/%m/%Y} ({n})" for d, n in top.head(8).items()))
+    print_anomalies(anom)
+    if not args.no_compare:
+        compare_report(df, cfg, tables)
 
 
 if __name__ == "__main__":

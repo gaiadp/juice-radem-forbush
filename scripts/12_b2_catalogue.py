@@ -120,6 +120,7 @@ def print_phase2_summary(out: pd.DataFrame):
 
 
 def main():
+    """B2 catalogue of one channel: phase 1 candidates, phase 2 onset fit, CSV."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--channel", default="gcr", choices=["gcr", "ch8"])
     ap.add_argument("--threshold", type=float, default=None, help="B2 score threshold (overrides --target-far)")

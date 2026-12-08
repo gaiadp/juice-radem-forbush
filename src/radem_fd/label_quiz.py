@@ -69,6 +69,7 @@ def _hours(index: pd.DatetimeIndex, t0: pd.Timestamp, rule: str) -> list[float]:
 
 
 def _clean(values, ndigits: int = 2) -> list:
+    """Values rounded to ndigits, None for non-finite ones (JSON of the quiz page)."""
     return [None if not np.isfinite(v) else round(float(v), ndigits) for v in np.asarray(values, dtype=float)]
 
 

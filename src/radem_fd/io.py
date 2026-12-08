@@ -82,6 +82,7 @@ def _psa_minutes(cdf) -> pd.DatetimeIndex:
 
 
 def _read_psa_sc(path: Path) -> pd.DataFrame:
+    """Count columns (fill values -> NaN), configuration id and integration time of one PSA science file."""
     import cdflib  # imported here so that the rest of the package works without it
 
     c = cdflib.CDF(str(path))
@@ -99,6 +100,7 @@ def _read_psa_sc(path: Path) -> pd.DataFrame:
 
 
 def _read_psa_hk(path: Path) -> pd.DataFrame:
+    """Housekeeping columns of one PSA hk file: mode, detector heads on / ASIC status, error bit fields."""
     import cdflib
 
     c = cdflib.CDF(str(path))
@@ -115,6 +117,7 @@ def _read_psa_hk(path: Path) -> pd.DataFrame:
 
 
 def _concat_days(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    """Concatenate daily tables in time order, keeping the first record of a duplicated minute."""
     df = pd.concat(frames).sort_index()
     return df[~df.index.duplicated(keep="first")]  # rare clock jitter: 2 records in the same minute
 
@@ -171,12 +174,14 @@ def psa_count_columns(columns) -> list[str]:
 
 # ---------------------------------------------------------------- NASA predictions
 def _read_any(f: Path) -> pd.DataFrame:
+    """Read an .xlsx / .xls or a CSV file (separator detected)."""
     if f.suffix.lower() in {".xlsx", ".xls"}:
         return pd.read_excel(f)
     return pd.read_csv(f, sep=None, engine="python")  # sniffs ',' vs ';'
 
 
 def _parse_time(s: pd.Series) -> pd.Series:
+    """UTC times from ISO 8601 or dd/mm/YYYY HH:MM strings (NaT otherwise)."""
     s = s.astype(str).str.strip()
     iso = pd.to_datetime(s, utc=True, errors="coerce", format="ISO8601")
     dmy = pd.to_datetime(s, utc=True, errors="coerce", format="%d/%m/%Y %H:%M")

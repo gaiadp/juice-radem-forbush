@@ -53,6 +53,7 @@ def calibration_script():
 
 
 def main():
+    """Thresholds on the null data vs the mirror test, and optionally the recall at them."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--targets", type=float, nargs="+", default=[0.25, 0.5, 1.0], help="false alarms per month")
     ap.add_argument("--catalogues", nargs="+", default=CATALOGUES, help="known real events (column onset)")
