@@ -16,6 +16,13 @@ Template (copy it):
 
 ---
 
+## 2026-12-08 — Claudia — repository review: code, README, report numbers (branch `claudia/edac-check`)
+**Done:** metrics files named by model version (scripts 16, 17, 23); `features.num_col`/`flag_col` shared with `m2.py`; wrappers in scripts 11 and 26 removed; `detection`, `preprocessing`, `plotting`, scripts 00 and 25 split into functions < 80 lines; docstring on every function; stale TODOs replaced; `scripts/01_preprocess.py`, `notebooks/01_eda.ipynb`, unused report figures and a stray draft PDF removed; figures of scripts 03, 09, 09b, 11 and 25 in `results/figures`; models `m1_v4` and `m2_v1` versioned; README rewritten; `scripts/hash_outputs.py` added; M1 training vs held-out AP and hyper-parameter rows in `report/main.tex`.
+**Results:** rerun of the whole pipeline: 349 of 353 files identical (sha256); the 4 others come from inputs newer than the old outputs (checked against the backup and by running the old and the new code on the same inputs), and `candidates_B2_gcr_low.csv` is identical. 155 tests pass. M1 AP 0.97 on training vs 0.83–0.92 held-out; held-out AP flat across the five boosting configurations (≤ 0.005).
+**Problems / doubts:** LR: C was not searched (training AP = held-out AP); B0 row of Table I and the final catalogue sentence are still open in the report.
+**Next:** open the PR to `main`; fill the remaining `\todo` of the report (B0 row, tutors' full names, AI-usage lines, canvas).
+**AI usage:** Claude: wrote the code clean-up (helpers, function splits, docstrings), the hash-equivalence script, the README and the M1 over/underfitting text; checked the outputs against the backup and compiled the report.
+
 ## 2026-12-08 — Claudia — JUICE EDAC counters: timeboxed check, no-go (branch `claudia/edac-check`)
 **Done:** read the SWEET paper (Viet et al. 2024); `notebooks/03_edac_quicklook_cb.ipynb` (power, SEP coincidence with a
 shifted-times null, counts after the gold onsets, figures `results/figures/edac/`); `paths.edac_csv` in `config/local.yaml`;
