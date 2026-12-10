@@ -6,17 +6,21 @@ Usage (from the repo root, after script 05 and the B1 / B2 / M1 catalogues):
 Input : results/solar_mach/{impact_predictions_without_fd,fd_without_nasa_prediction}.csv (Solar-MACH alignments),
         results/tables/nasa_vs_*_tol24h.csv (predicted arrival of every CME, script 05),
         data/interim/radem_psa_hourly.parquet, catalogues of config evaluation.fd_details;
-        STEREO-A data, downloaded to data/raw/stereo_a/ on the first run (STEREO Science Center, ~150 MB, ~1 min)
+        STEREO-A data, downloaded to data/raw/stereo_a/ on the first run (STEREO Science Center, ~150 MB, ~1 min);
+        Solar Orbiter and Parker Solar Probe hourly data (NASA SPDF COHOWeb, ~170 kB per month) to data/raw/
+        solar_orbiter/ and data/raw/psp/
 Output: results/solar_mach/aligned_spacecraft_check.csv,
-        results/figures/other_instruments/<YYYYMMDD>_STEREO-A.png
+        results/figures/other_instruments/<YYYYMMDD>_<spacecraft>.png
 
-For every spacecraft within 10° of JUICE (and STEREO-A within 30°) on the dates of the two Solar-MACH tables:
+For every spacecraft within 10° of JUICE (and the spacecraft with data, other_instruments.weak_spacecraft, within
+30°) on the dates of the two Solar-MACH tables:
 - expected arrival window at that spacecraft (config other_instruments): NASA prediction rows -> each CME of the row
   keeps the mean speed from the Sun to JUICE of its own predicted arrival (`insitu.expected_arrival`), window = earliest
   to latest estimate ± arrival_margin_h; FD rows (no CME launch time) -> radial transit from JUICE at fd_speed_kms
   (`insitu.radial_transit_window`);
-- STEREO-A: hourly field and proton moments ± half_window_d days around the window, one figure, and the maximum of
-  |B| and V in the window against the median of the quiet_d days before it;
+- spacecraft with data (STEREO-A, Solar Orbiter, Parker Solar Probe: `insitu.spacecraft_hourly`): hourly field and
+  proton moments ± half_window_d days around the window, one figure, and the maximum of |B| and V in the window
+  against the median of the quiet_d days before it;
 - the signature read by eye from the figures (config other_instruments.assessment).
 """
 import sys
@@ -33,7 +37,6 @@ from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
 from radem_fd.plotting import plot_insitu_check  # noqa: E402
 from radem_fd.utils import save_figure  # noqa: E402
 
-STA = "STEREO-A"
 REFERENCE = {"prediction": "NASA Impact prediction without FD", "fd": "FD without NASA prediction"}
 
 
@@ -97,25 +100,27 @@ def juice_context(cfg: dict) -> tuple[pd.DataFrame, dict]:
     return pd.read_parquet(path(cfg, "psa_hourly")), cats
 
 
-def check_stereo_a(r: pd.Series, win: dict, h: pd.DataFrame, cats: dict, arrivals: pd.Series, cfg: dict) -> dict:
-    """STEREO-A data around the expected window: figure and numbers of the table row."""
-    oi = cfg["other_instruments"]
+def check_spacecraft(r: pd.Series, win: dict, h: pd.DataFrame, cats: dict, arrivals: pd.Series, cfg: dict) -> dict:
+    """Data of the spacecraft of row r around the expected window: figure and numbers of the table row."""
+    oi, sc = cfg["other_instruments"], r["spacecraft"]
     w0, w1 = win["window_start_utc"], win["window_end_utc"]
     mid, half = w0 + (w1 - w0) / 2, pd.Timedelta(days=oi["half_window_d"])
-    sw, source = insitu.stereo_a_hourly(mid - half, mid + half, oi["stereo_a"], REPO_ROOT / oi["raw_dir"],
-                                        oi["min_valid_frac"])
+    sw, source = insitu.spacecraft_hourly(sc, mid - half, mid + half, oi, REPO_ROOT)
+    if not sw[["B", "V"]].notna().any().any():      # e.g. a COHOWeb month published before its data
+        return {"data_used": f"{source}: no values in {mid - half:%d/%m/%Y}-{mid + half:%d/%m/%Y} yet"}
     # FD rows: the nearest NASA prediction is drawn too (its CME may be the one behind the FD, see the README)
     marks = [(r["reference_time_utc"], "-", "FD onset at JUICE")] if r["kind"] == "fd" else []
     marks += [(pd.Timestamp(arrivals[c]), (0, (4, 3)), "NASA predicted arrival at JUICE (each CME)")
               for c in r["cme_ids"] if c in arrivals]
-    title = (f"{r['reference_time_utc']:%d/%m/%Y} ({r['reference']}): {STA} {r['dlon_deg']:+.1f}° from JUICE, "
+    title = (f"{r['reference_time_utc']:%d/%m/%Y} ({r['reference']}): {sc} {r['dlon_deg']:+.1f}° from JUICE, "
              f"{r['distance_au']:.2f} AU (JUICE {r['juice_distance_au']:.2f} AU)")
-    fig = plot_insitu_check(sw, h, mid - half, mid + half, (w0, w1), marks, cats, STA, title,
+    fig = plot_insitu_check(sw, h, mid - half, mid + half, (w0, w1), marks, cats, sc, title,
                             f"Data: {source}. Shaded: " + (
                                 f"radial transit from JUICE at {win['speed_kms']} km/s." if r["kind"] == "fd" else
                                 f"same mean speed from the Sun as to JUICE ({win['speed_kms']} km/s), "
                                 f"±{oi['arrival_margin_h']} h."))
-    save_figure(fig, path(cfg, "figures_dir") / oi["figures_subdir"] / f"{r['reference_time_utc']:%Y%m%d}_{STA}",
+    name = f"{r['reference_time_utc']:%Y%m%d}_{sc.replace(' ', '_')}"
+    save_figure(fig, path(cfg, "figures_dir") / oi["figures_subdir"] / name,
                 dpi=150, exts=("png",))
     return {"data_used": source, **window_numbers(sw, w0, w1, oi["quiet_d"])}
 
@@ -136,7 +141,7 @@ def main():
     out = []
     for _, r in rows.iterrows():
         win = expected_window(r, arrivals, oi)
-        extra = (check_stereo_a(r, win, h, cats, arrivals, cfg) if r["spacecraft"] == STA
+        extra = (check_spacecraft(r, win, h, cats, arrivals, cfg) if insitu.has_reader(r["spacecraft"], oi)
                  else {"data_used": oi["data_used"].get(r["spacecraft"], "none")})
         out.append({**r.drop(["kind", "cme_ids"]).to_dict(), **win, **extra, **assessment(r, oi)})
         print(f"{r['reference_time_utc']:%Y-%m-%d} {r['spacecraft']:<16} window {win['window_start_utc']:%d/%m %H:%M}"

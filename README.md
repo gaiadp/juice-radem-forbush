@@ -45,20 +45,20 @@ logistic regression as its baseline) and M2 (1D CNN). M1 and M2 are trained only
 │   ├── evaluation.py         # event matching, NASA comparison, summary metrics, paired onset errors
 │   ├── epoch.py              # superposed epoch analysis around the NASA predictions
 │   ├── plotting.py           # quick-look figures (tutors' layout) and B2 event figures
-│   ├── insitu.py             # spacecraft aligned with JUICE: expected CME arrival, STEREO-A field + plasma
+│   ├── insitu.py             # spacecraft aligned with JUICE: expected CME arrival, field + plasma of STEREO-A, Solar Orbiter, Parker Solar Probe
 │   └── utils.py              # helpers shared by the scripts (load a script as a module, save a figure)
 ├── scripts/                  # pipeline steps NN_*.py, run in order (see Reproduce); hash_outputs.py = equivalence check
 ├── notebooks/                # exploration: 02 tutors' plots, 03 / 03b EDAC counters (negative result)
 ├── results/{figures,tables}/ # generated outputs (tables and figures are not versioned, except the report figures)
 ├── models/                   # pre-trained fold models of M1 and M2 (m1_v4, m2_v1), versioned
 ├── report/                   # LaTeX report (4 pages + references, ethics, appendices) and its figures
-└── tests/                    # pytest, 167 tests, no real data needed
+└── tests/                    # pytest, 171 tests, no real data needed
 ```
 
 ## Setup
 
 Use the conda environment: it pins every library, including PyTorch (CUDA build if an NVIDIA GPU is found, CPU
-build otherwise; no GPU is needed). The code was run with Python 3.14 and all 167 tests pass in this environment.
+build otherwise; no GPU is needed). The code was run with Python 3.14 and all 171 tests pass in this environment.
 Run the commands from the repository root.
 
 ```bash
@@ -119,10 +119,10 @@ rounded; "–" means short (a few seconds) or not measured.
 | 26 | `python scripts/26_b2_noise_model.py` (values copied into `detection.b2_noise`) | `results/tables/b2_noise_*.csv` | – |
 | 27–29 | NASA lags (27), FD details (28), folder for the tutors (29) | `results/figures/`, `results/for_tutors/` | – |
 | 30 | `python scripts/30_report_figures.py` | `report/figures/fig_{overview,detectors,epoch}.{pdf,png}` | ~10 s |
-| 31 | `python scripts/31_other_instruments.py` (spacecraft aligned with JUICE, Solar-MACH tables of `results/solar_mach/`; STEREO-A field + plasma downloaded the first time, ~200 MB; signature read by eye, config `other_instruments.assessment`) | `results/solar_mach/aligned_spacecraft_check.csv`, `results/figures/other_instruments/<date>_STEREO-A.png` | ~3 min (first run), then ~1 min |
+| 31 | `python scripts/31_other_instruments.py` (spacecraft aligned with JUICE, Solar-MACH tables of `results/solar_mach/`; STEREO-A, Solar Orbiter and Parker Solar Probe field + plasma downloaded the first time, ~200 MB; signature read by eye, config `other_instruments.assessment`) | `results/solar_mach/aligned_spacecraft_check.csv`, `results/figures/other_instruments/<date>_<spacecraft>.png` | ~3 min (first run), then ~1 min |
 | 32 | `python scripts/32_onset_paired.py` (onset errors of the detectors of `report.detectors` on the same certain + probable gold events: bias, SD, MAE, bias measured on synthetic FDs, paired differences with bootstrap interval and sign test) | `results/tables/gold_onset_{errors,paired,events}.csv` | – |
 | report | `cd report && latexmk -pdf main.tex` | `report/main.pdf` | – |
-| tests | `pytest -q` | 167 tests | ~30 s |
+| tests | `pytest -q` | 171 tests | ~30 s |
 
 Scripts 05, 19, 20, 21 and 27 to 29 take the catalogue to use on the command line; their docstrings list the options
 and the inputs they expect. The model-comparison table of the report is built by script 21 from the outputs of 05, 11,

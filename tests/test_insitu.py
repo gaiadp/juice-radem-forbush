@@ -61,3 +61,56 @@ def test_read_plastic_hourly(tmp_path):
     p = insitu.read_plastic_hourly(f)
     assert list(p.index) == [T("2026-05-24 00:00"), T("2026-05-24 01:00")]
     assert p["V"].tolist() == [409.0, 416.0] and p["Np"].iloc[0] == 4.98 and np.isnan(p["Np"].iloc[1])
+
+
+class _FakeCDF:
+    """Stand-in for cdflib.CDF with the COHOWeb variables (no real file needed)."""
+
+    def __init__(self, path):
+        import cdflib
+        self.epoch = cdflib.cdfepoch.compute_epoch([[2025, 3, 1, h, 0, 0, 0] for h in range(3)])
+        self.vars = {"BR": [1.0, -2.0, -1e31], "BT": [0.5, 0.5, 0.5], "BN": [0.0, 1.0, 0.0], "B": [5.0, 6.0, -1e31],
+                     "ProtonSpeed": [400.0, 410.0, 420.0], "protonDensity": [5.0, 6.0, 7.0],
+                     "protonTemp": [1e5, 2e5, 3e5]}
+
+    def varget(self, name):
+        return np.array(self.epoch) if name == "Epoch" else np.array(self.vars[name])
+
+
+def test_read_coho_hourly_maps_columns_and_fill(monkeypatch):
+    import cdflib
+    monkeypatch.setattr(cdflib, "CDF", _FakeCDF)
+    df = insitu.read_coho_hourly(Path("x.cdf"))
+    assert list(df.columns) == insitu.COLUMNS and len(df) == 3
+    assert df.index[0] == T("2025-03-01 00:00") and df.index[2] == T("2025-03-01 02:00")
+    assert df["B_R"].iloc[1] == -2 and np.isnan(df["B_R"].iloc[2]) and np.isnan(df["B"].iloc[2])
+    assert df["V"].tolist() == [400, 410, 420]
+
+
+def test_coho_hourly_full_index_and_missing_month(monkeypatch, tmp_path):
+    def fake_fetch(url, dest):
+        return None if "202504" in url else dest            # April has no file: a gap
+
+    def fake_read(path):
+        t = pd.date_range("2025-03-31 20:00", periods=4, freq="1h", tz="UTC")
+        return pd.DataFrame({c: 1.0 for c in insitu.COLUMNS}, index=t)
+
+    monkeypatch.setattr(insitu, "fetch", fake_fetch)
+    monkeypatch.setattr(insitu, "read_coho_hourly", fake_read)
+    co = {"url": "https://x/{year}/f_{year}{month:02d}01.cdf", "raw_dir": "raw", "label": "test"}
+    df, label = insitu.coho_hourly(T("2025-03-31 18:00"), T("2025-04-01 06:00"), co, tmp_path)
+    assert label == "test" and len(df) == 12 and list(df.columns) == insitu.COLUMNS
+    assert df["B"].notna().sum() == 4 and df.loc[T("2025-03-31 18:00"), "B"] != df.loc[T("2025-03-31 18:00"), "B"]
+
+
+def test_has_reader():
+    oi = {"coho": {"Solar Orbiter": {}, "Parker Solar Probe": {}}}
+    assert insitu.has_reader("STEREO-A", oi) and insitu.has_reader("Solar Orbiter", oi)
+    assert not insitu.has_reader("Mars", oi) and not insitu.has_reader("Solar Orbiter", {})
+
+
+def test_outside_mars_bow_shock():
+    # nose of the nominal shock: x0 + L / (1 + e) = 0.64 + 2.04 / 2.03 = 1.645 R_M
+    pos = [[2.0, 0, 0], [1.5, 0, 0], [-3.0, 0, 0], [0.23, 2.32, 0], [0.23, 3.0, 0]]
+    assert insitu.outside_mars_bow_shock(pos).tolist() == [True, False, False, False, True]
+    assert not insitu.outside_mars_bow_shock([[1.8, 0, 0]], margin=1.2)[0]

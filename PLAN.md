@@ -87,7 +87,14 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
   - [ ] **MAVEN for Mars (10/12, to assign):** same check as STEREO-A on December 2024 (10/12/2024 prediction, Mars
     +0.1°): MAVEN in-situ key parameters from NASA SPDF, upstream solar-wind intervals only, figure over all of
     December 2024 next to the tutors' MEX plot (which stays a visual comparison only). How and caveats: NOTES §6.4
-    "Aligned spacecraft". BepiColombo: wait for the tutors' data
+    "Aligned spacecraft". BepiColombo: wait for the tutors' data.
+    *10/12 (Paolo): checked, not usable* — in the window (11–14/12) MAVEN's apoapsis (2.3 R_M, near the terminator)
+    is inside the Martian bow shock: no upstream solar wind (NOTES §6.4); Mars stays at the MEX plot
+  - [x] *10/12 (Paolo, branch `paolo/onset-paired`):* Solar Orbiter and Parker Solar Probe in script 31 (NASA SPDF
+    COHOWeb hourly field + plasma, `insitu.spacecraft_hourly`), weak alignments of both kept: 15 rows; first by-eye
+    reading in config `other_instruments.assessment` (to be checked by the team): no clear CME at the aligned
+    spacecraft for any Impact group without an FD. Parker Solar Probe 03/07/2026: no public values yet
+  - [ ] Report Future-work sentence with Solar Orbiter / Parker Solar Probe (to agree in the team)
 - [x] A — **EDAC counters of JUICE (extra data, timebox ≤ 2 h, do not spend more):** was the "error-rate idea".
   **07–08/12 emails:** Adel sent the EDAC data (`EDAC_forward_diff.xls`, in fact a CSV: hourly count rates from the
   cumulative counters by forward differences, 19/05/2023 → 21/10/2026, three counters CST10720, **CST10721**, CST01577;

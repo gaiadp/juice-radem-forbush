@@ -441,7 +441,7 @@ other_instruments:
   raw_dir: data/raw/stereo_a                 # STEREO-A downloads (~150 MB, git-ignored)
   aligned_deg: 10                            # |Δlon| of the "aligned" class of the Solar-MACH tables
   weak_deg: 30                               # |Δlon| of the "weak" class
-  weak_spacecraft: [STEREO-A]                # weak alignments kept only for spacecraft with data
+  weak_spacecraft: [STEREO-A, Solar Orbiter, Parker Solar Probe]   # weak alignments kept only for spacecraft with data
   arrival_margin_h: 24                       # ± around the constant-speed estimates: NASA arrival errors at JUICE
                                              # have SD 15-20 h (NOTES §6.4), and CMEs do not keep a constant speed
   fd_speed_kms: [300, 800]                   # FD rows (no CME launch time): radial transit JUICE -> spacecraft
@@ -455,8 +455,18 @@ other_instruments:
                                                  # 30/04/2026, before our 2026 dates -> PLASTIC + beacon below
     plastic_url: https://stereo-ssc.nascom.nasa.gov/data/ins_data/plastic/level2/Protons/Derived_from_1D_Maxwellian/ASCII/1hr/A/{year}/STA_L2_PLA_1DMax_1hr_{ymd}_{doy:03d}_V01.txt
     beacon_mag_url: https://stereo-ssc.nascom.nasa.gov/data/beacon/ahead/impact/{year}/{month:02d}/STA_LB_IMPACT_{ymd}_V02.cdf
+  coho:                                      # NASA SPDF COHOWeb merged hourly field + proton moments (public, no
+                                             # account; one CDF of ~170 kB per month), from the level 2 data
+    Solar Orbiter:
+      url: https://spdf.gsfc.nasa.gov/pub/data/solar-orbiter/coho1hr_magplasma/{year}/solo_coho1hr_merged_mag_plasma_{year}{month:02d}01_v01.cdf
+      raw_dir: data/raw/solar_orbiter
+      label: "Solar Orbiter MAG + SWA/PAS, COHOWeb hourly (NASA SPDF)"
+    Parker Solar Probe:
+      url: https://spdf.gsfc.nasa.gov/pub/data/psp/coho1hr_magplasma/cdf/{year}/psp_coho1hr_merged_mag_plasma_{year}{month:02d}01_v01.cdf
+      raw_dir: data/raw/psp
+      label: "Parker Solar Probe FIELDS + SWEAP, COHOWeb hourly (NASA SPDF)"
   data_used:                                 # spacecraft without a downloadable data set here
-    Mars: "Mars Express summary plot of total and background counts (sent by the tutors, 08/12/2026)"
+    Mars: "Mars Express summary plot of total and background counts (sent by the tutors, 08/12/2026); MAVEN: no upstream solar wind in the window (see NOTES §6.4)"
     BepiColombo: "requested; the tutors will send it"
   # By-eye reading of the figures of script 31 and of the MEX plot (PLAN, NOTES §6.4): signature yes / no /
   # unclear of a CME (shock: jump of speed, field and density; ejecta: strong smooth field, low temperature).
@@ -481,3 +491,32 @@ other_instruments:
       spacecraft: STEREO-A
       signature: "no"
       note: "hot, moderately fast wind in the window (V 450-510 km/s, |B| 4-9 nT), no shock or low-temperature ejecta; a compression on 08/06 ~06 h, 1.4 d after the window, is followed by hot fast wind (stream interaction more likely)"
+    # 10/12 (Paolo): Solar Orbiter and Parker Solar Probe (COHOWeb hourly), first reading, to be checked by the team
+    - reference_time: "2024-12-10 00:00"
+      spacecraft: Solar Orbiter
+      signature: "no"
+      note: "trailing edge of a fast stream in the window (V 520 -> 340 km/s, Tp 2e5 -> 4e4 K, |B| 4-6 nT, Np 2-5 cm-3): rarefaction, no shock or field enhancement; a compression on 13-14/12 (Np up to 38 cm-3, |B| 17 nT, then V 300 -> 480 km/s), 2 d after the window, looks like a stream interaction"
+    - reference_time: "2025-03-31 22:43"
+      spacecraft: Solar Orbiter
+      signature: "no"
+      note: "fast hot stream through the window (V 650 -> 770 km/s, Tp 6-9e5 K, Np 35-50 cm-3), no shock or cold ejecta; field missing 29/03 17 h - 31/03 23 h (MAG gap), |B| ~50 nT before and after (0.29 AU)"
+    - reference_time: "2025-03-31 22:43"
+      spacecraft: Parker Solar Probe
+      signature: unclear
+      note: "data gap 30/03 00 h - 31/03 13 h over most of the window; before it the speed rises 380 -> 620 km/s with hot wind (start of the fast stream seen at Solar Orbiter), after it 650-700 km/s hot wind: no sign of a CME in the hours with data"
+    - reference_time: "2025-04-19 18:27"
+      spacecraft: Parker Solar Probe
+      signature: "no"
+      note: "moderately fast, hot wind in the window (V 420 -> 510 km/s, Tp 2-5e5 K, |B| 8-18 nT decreasing, Np 10-19 cm-3), no shock or cold ejecta; data gap 19/04 10 h - 20/04 06 h, then slow cool wind"
+    - reference_time: "2025-04-24 09:00"
+      spacecraft: Parker Solar Probe
+      signature: unclear
+      note: "shock-like jump on 24/04 ~06-08 h (V 330 -> 480 km/s, |B| 15 -> 44 nT, Tp x4) after a density pile-up (90 cm-3 on 24/04 00 h); |B| back to ~10 nT within ~12 h and slowly decreasing speed, no long smooth-field ejecta: CME flank / sheath or stream interaction"
+    - reference_time: "2025-05-17 03:21"
+      spacecraft: Parker Solar Probe
+      signature: unclear
+      note: "compression on 16/05 ~11-14 h (V 375 -> 455 km/s, Np 11 -> 39 cm-3, |B| 10 -> 22 nT, Tp x4) inside the window, after ~2 d of slow cool wind (Tp ~1e5 K); data gap 17/05 01 h - 19/05: a shock with ejecta cannot be told from a stream interaction"
+    - reference_time: "2025-06-13 19:29"
+      spacecraft: Parker Solar Probe
+      signature: unclear
+      note: "close to the Sun (0.27 AU; |B| grows as the distance decreases): several compressions in the window (Np up to 410 cm-3, V 310 -> 600 km/s on 11-12/06, Tp up to 7e5 K) with data gaps; a CME cannot be told from the stream structure"

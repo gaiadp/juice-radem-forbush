@@ -18,6 +18,7 @@ data/
 │   ├── edac/EDAC_forward_diff.xls    # JUICE EDAC counters (CSV despite the .xls extension), see Sources
 │   ├── tutors/                       # tutors' previous work (Adel): matching table + FD catalogue
 │   ├── stereo_a/                     # STEREO-A field and plasma, downloaded by scripts/31_other_instruments.py
+│   ├── solar_orbiter/, psp/          # Solar Orbiter and Parker Solar Probe hourly data (NASA SPDF), same script
 │   └── mex/MEX_counts.png            # Mars Express summary plot of Dec 2024 (tutors, 08/12/2026)
 ├── interim/                          # produced by scripts/00 and 01: radem_psa_minutes.parquet, radem_psa_hourly.parquet
 └── processed/                        # windows, features, synthetic datasets
@@ -57,6 +58,16 @@ data/
   2025; the 2026 file ends on 30/04/2026), otherwise PLASTIC level 2 hourly protons
   (`STA_L2_PLA_1DMax_1hr_<YYYYMMDD>_<DOY>_V01.txt`) + IMPACT beacon magnetic field (`STA_LB_IMPACT_<YYYYMMDD>_V02.cdf`).
   Browse plots of the same data: https://stereo-ssc.nascom.nasa.gov/beacon/beacon_insitu.shtml (link from the tutors).
+- **Solar Orbiter and Parker Solar Probe in-situ data** (same use): downloaded automatically by
+  `python scripts/31_other_instruments.py` from NASA SPDF (public, no account; URLs in config
+  `other_instruments.coho`) into `data/raw/solar_orbiter/` and `data/raw/psp/` (~170 kB per month): COHOWeb merged
+  hourly magnetic field (RTN) and proton moments, one CDF per month
+  (`solo_coho1hr_merged_mag_plasma_<YYYYMM>01_v01.cdf`, `psp_coho1hr_merged_mag_plasma_<YYYYMM>01_v01.cdf`), built
+  from Solar Orbiter MAG + SWA/PAS and Parker Solar Probe FIELDS + SWEAP level 2. The Parker Solar Probe files of
+  June–July 2026 have no values yet (10/12/2026).
+- **MAVEN** (Mars, checked and not used): in-situ key parameters
+  https://spdf.gsfc.nasa.gov/pub/data/maven/insitu/kp-4sec/cdfs/2024/12/ (~3.7 MB per day); in the window of the
+  10/12/2024 prediction MAVEN is inside the Martian bow shock (NOTES §6.4).
 - **Mars Express**: `MEX_counts.png`, summary plot of total and background counts in December 2024 sent by the tutors
   (email of 08/12/2026; the instrument is not named). Only a picture: read by eye, not by a script. Put it in
   `data/raw/mex/`.

@@ -142,16 +142,22 @@ finds an FD onset within ±24 h. There are 25 rows, out of 44 Impact predictions
 `other_instruments`, code in `src/radem_fd/insitu.py`), not by hand, except the columns `signature` and `note`
 (read by eye from the figures, written in the config).
 
-**Rows.** From files 1 and 2: every spacecraft within 10° of JUICE, plus STEREO-A within 30° (the only one with
-data in hand). 11 rows. Data used:
+**Rows.** From files 1 and 2: every spacecraft within 10° of JUICE, plus STEREO-A, Solar Orbiter and Parker Solar
+Probe within 30° (the spacecraft with data). 15 rows. Data used:
 
 - STEREO-A (5 rows): magnetic field (IMPACT/MAG) and proton speed, density and temperature (PLASTIC) from the STEREO
   Science Center, as hourly means (an hour needs half of its samples). Level 2 merged data at 1 min where they exist
   (2024–2025); for 2026 the level 2 merged file ends on 30/04, so PLASTIC level 2 hourly + the beacon field
   (near-real-time stream, link from the tutors). Figures: `results/figures/other_instruments/<YYYYMMDD>_STEREO-A.png`.
-- Mars (1 row): the Mars Express summary plot sent by the tutors (counts only, no field or plasma moments).
+- Solar Orbiter (2 rows) and Parker Solar Probe (6 rows): hourly magnetic field (RTN) and proton speed, density and
+  temperature from NASA SPDF COHOWeb (built from Solar Orbiter MAG + SWA/PAS and Parker Solar Probe FIELDS + SWEAP
+  level 2), one file per month. The Parker Solar Probe files of June–July 2026 have no values yet, so the row of
+  03/07/2026 has no figure. Figures: `results/figures/other_instruments/<YYYYMMDD>_<spacecraft>.png`.
+- Mars (1 row): the Mars Express summary plot sent by the tutors (counts only, no field or plasma moments). MAVEN,
+  at the same longitude, was checked and cannot be used here: in the expected window (11–14/12/2024) its orbit stays
+  inside the Martian bow shock, so it does not measure the upstream solar wind.
 - BepiColombo (1 row): requested, the tutors will send the data.
-- Psyche, Solar Orbiter, Parker Solar Probe (4 rows): no data.
+- Psyche (1 row): no data.
 
 **Expected arrival window at the spacecraft** (approximation, to know where to look):
 
@@ -197,7 +203,17 @@ A compression followed by fast, hot wind is more likely a stream interaction (fa
 | 04/01/2025 | STEREO-A (−17.2°) | yes | shock on 03/01 21 h, then 1.5 days of cold, slowing plasma: a CME passed STEREO-A; at JUICE the FD comes 40–49 h after the prediction, ~2 days after STEREO-A although JUICE is closer to the Sun (0.64 vs 0.97 AU): possibly another of the 3 CMEs of the row |
 | 24/05/2026 | STEREO-A (+10.0°) | no | tail of a fast stream, no shock, no field increase |
 | 06/06/2026 | STEREO-A (+18.5°) | no | hot, moderately fast wind; a compression 1.4 days after the window looks like a stream interaction |
+| 10/12/2024 | Solar Orbiter (−27.3°) | no | trailing edge of a fast stream (speed 520 → 340 km/s, cold, weak smooth field) |
+| 31/03/2025 | Solar Orbiter (−8.0°) | no | fast hot stream (650–770 km/s) through the window; field missing 29/03 17 h – 31/03 23 h |
+| 31/03/2025 | Parker Solar Probe (+14.2°) | unclear | data gap over most of the window; fast hot wind before and after it |
+| 19/04/2025 | Parker Solar Probe (+16.7°) | no | moderately fast, hot wind, no shock or cold ejecta |
+| 24/04/2025 | Parker Solar Probe (+15.3°) | unclear | short shock-like jump on 24/04 06–08 h (speed 330 → 480 km/s, field 15 → 44 nT): CME flank or stream interaction |
+| 17/05/2025 | Parker Solar Probe (+8.3°) | unclear | compression on 16/05 11–14 h (speed 375 → 455 km/s, density ×3.5, field ×2), then a data gap |
+| 13/06/2025 | Parker Solar Probe (+17.3°) | unclear | near perihelion (0.27 AU): several compressions with data gaps |
 
-**Limits.** One spacecraft and one direction per row; STEREO-A is 8–18° from JUICE, so it can see another part of
-the CME (or miss it while JUICE is hit, and vice versa). The windows assume a constant mean speed. The signature is
+The Solar Orbiter and Parker Solar Probe rows (10/12) are a first reading, to be checked by the team.
+
+**Limits.** One spacecraft and one direction per row; the spacecraft are 5–27° from JUICE, so they can see another
+part of the CME (or miss it while JUICE is hit, and vice versa). Solar Orbiter and Parker Solar Probe are often much
+closer to the Sun than JUICE (0.27–0.70 AU), where the field and density are larger and change with distance. The windows assume a constant mean speed. The signature is
 a reading by eye, not a detector.

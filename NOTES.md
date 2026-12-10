@@ -1052,6 +1052,26 @@ NASA predictions ─────────────────────
     RADEM SEP of 16–19/12 marked, reusing `insitu.py` (a reader for MAVEN) and `plotting.plot_insitu_check`; one row
     "Mars (MAVEN)" in `aligned_spacecraft_check.csv` via config `other_instruments`. Real MEX data (ASPERA-3, ESA PSA,
     COSMOS account) only optional: particles and plasma, no field. Tell the tutors that MAVEN was used for Mars.
+  - **Update 10/12 (Paolo): Solar Orbiter, Parker Solar Probe, MAVEN.** Solar Orbiter (MAG + SWA/PAS) and Parker
+    Solar Probe (FIELDS + SWEAP) as hourly field + proton moments from NASA SPDF COHOWeb (public, one CDF of ~170 kB
+    per month; `insitu.read_coho_hourly` / `coho_hourly` / `spacecraft_hourly`, config `other_instruments.coho`);
+    script 31 now handles every spacecraft with a reader, and the weak alignments (10–30°) of Solar Orbiter and
+    Parker Solar Probe are kept too (`weak_spacecraft`): 15 rows instead of 10. First by-eye reading (config
+    `assessment`, to be checked by the team): Solar Orbiter 31/03/2025 (−8°) **no** (fast hot stream 650–770 km/s,
+    field missing 29/03 17 h – 31/03 23 h), 10/12/2024 (−27°) **no** (trailing edge of a fast stream); Parker Solar
+    Probe 17/05/2025 (+8°) **unclear** (compression on 16/05 11–14 h: V 375 → 455 km/s, Np ×3.5, |B| ×2, Tp ×4,
+    then a data gap), 24/04/2025 (+15°) **unclear** (shock-like jump 24/04 06–08 h, short), 31/03/2025 (+14°) and
+    13/06/2025 (+17°) **unclear** (data gaps; near perihelion), 19/04/2025 (+17°) **no**; 03/07/2026 (+5°, FD row): the
+    COHOWeb files of June–July 2026 have no values yet (FIELDS level 2 is public up to 30/04/2026). None of the
+    aligned (≤ 10°) Impact groups without an FD shows a clear CME at the other spacecraft.
+    **MAVEN cannot give the upstream solar wind in the window at Mars (11–14/12/2024).** In-situ key parameters
+    (SPDF `kp-4sec`): apoapsis 2.3 R_M near the terminator (X 0.23 R_M on 10/12), inside the nominal bow shock
+    (Vignes et al. 2000 conic, `insitu.outside_mars_bow_shock`): 0 % of the samples upstream on 10–11/12, 1 % on
+    12/12, 9 % on 13/12, 16 % on 14/12 (4 h with ≥ 50 % upstream samples); with a 10 % distance margin none before
+    18/12 (6 %). The apoapsis moves to the dayside during December (27 % upstream on 20/12, 34 % on 31/12). Inside
+    the magnetosheath a CME would still raise field and density, but that cannot be compared with STEREO-A or JUICE in
+    the same way; Mars stays at the MEX plot (unclear). The MSL/RAD surface dose rate (PDS) would show an FD at Mars
+    directly; its December 2024 data were not checked.
 - **Graded validation (better than yes/no):** for each prediction take the max detector score in the window → probability-like confidence, with a null distribution from random windows without predictions.
 - **Superposed epoch analysis (cheap and robust, good for the report):** **median** x_rel with SEPs masked (the mean is dominated by SEP peaks, §3), aligned on `t_pred`, separately for *Impact* and *Minor+Glancing*, with a null from random times. Shows the mean FD profile and the mean lag even if single events are buried in noise.
   **Done 03/12** (`src/radem_fd/epoch.py`, `scripts/25_superposed_epoch.py`, config `evaluation.epoch`, `tests/test_epoch.py`;

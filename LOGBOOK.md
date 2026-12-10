@@ -17,6 +17,31 @@ Template (copy it):
 ---
 
 
+
+## 2026-12-10 — Paolo — Solar Orbiter, Parker Solar Probe and MAVEN for the aligned spacecraft (branch `paolo/onset-paired`)
+**Done:** `insitu.read_coho_hourly` / `coho_hourly` / `spacecraft_hourly` / `has_reader` (NASA SPDF COHOWeb merged
+hourly field + proton moments, one CDF of ~170 kB per month; config `other_instruments.coho`), script 31 for every
+spacecraft with a reader (figures `<date>_<spacecraft>.png`, no figure when the data have no values), weak alignments
+of Solar Orbiter and Parker Solar Probe kept (`weak_spacecraft`); `insitu.outside_mars_bow_shock` (Vignes et al. 2000
+conic) to check MAVEN; first by-eye reading of the 7 new figures in config `other_instruments.assessment`; 4 tests in
+`tests/test_insitu.py` (`pytest -q` 171 passed). NOTES §6.4, PLAN, README, data/README, `results/solar_mach/README.md`.
+**Results:** 15 rows instead of 10 in `results/solar_mach/aligned_spacecraft_check.csv`. Solar Orbiter 31/03/2025
+(−8°) no (fast hot stream), 10/12/2024 (−27°) no; Parker Solar Probe 17/05/2025 (+8°) unclear (compression on 16/05,
+then a data gap), 24/04/2025 (+15°) unclear (short shock-like jump), 31/03/2025 and 13/06/2025 unclear (gaps,
+perihelion), 19/04/2025 no; 03/07/2026: no values yet in the COHOWeb files. None of the aligned Impact groups without
+an FD shows a clear CME at the other spacecraft. MAVEN: in the window at Mars (11–14/12/2024) the apoapsis (2.3 R_M,
+near the terminator) is inside the bow shock (0 % upstream samples on 10–11/12, 16 % on 14/12; with a 10 % margin
+none before 18/12): no upstream solar wind, Mars stays at the MEX plot.
+**Problems / doubts:** the by-eye readings need a second look by the team. The windows of the 10/12/2024 rows moved
+by 1.4–2.4 h compared with the table of the morning (speeds 423–682 instead of 417–666 km/s): the NASA arrivals of
+the 2024 list in the local script-05 tables are 1 h earlier (`io.NASA_TIME_OFFSETS`, keyed by the file name
+`Juice_impacts_20240101_20241231`), while the Solar-MACH table has the unshifted time (10/12 00:00): to check that
+everyone's 2024 file has that name.
+**Next:** team check of the readings; report Future-work sentence; Parker Solar Probe 03/07/2026 when its data are
+public.
+**AI usage:** Claude: found the SPDF products and checked their coverage, wrote the readers, the bow-shock check, the
+tests, the first by-eye reading of the figures and the NOTES / PLAN / README text.
+
 ## 2026-12-10 — Paolo — onset errors of the detectors on the same gold events (branch `paolo/onset-paired`)
 **Done:** `scripts/32_onset_paired.py` + config `evaluation.onset_paired`: per detector of `report.detectors` the
 signed onset errors on the certain + probable gold events (bias, SD, MAE), the onset bias measured on synthetic FDs

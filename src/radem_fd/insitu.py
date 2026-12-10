@@ -10,6 +10,9 @@ time, or CME without a measurable FD) from one another. A spacecraft close to th
 STEREO-A products (data/README.md): merged IMPACT/PLASTIC level 2 at 1 min (one file per year, preferred) where it
 covers the window; otherwise PLASTIC level 2 hourly protons (one file per day) + IMPACT beacon magnetic field (10 s,
 one file per day). The beacon is the near-real-time stream: fine for hourly means of the field.
+Solar Orbiter and Parker Solar Probe: COHOWeb merged hourly field and proton moments of NASA SPDF (public, no account;
+one CDF of ~170 kB per month), built from their level 2 data (Solar Orbiter MAG + SWA/PAS, Parker Solar Probe
+FIELDS + SWEAP).
 """
 import re
 import urllib.error
@@ -23,6 +26,8 @@ from .psa_download import download_file
 AU_KM = 1.495978707e8
 FILL_BELOW = -1e30     # fill value of the STEREO products is -1e31: anything below this is missing
 COLUMNS = ["B_R", "B_T", "B_N", "B", "V", "Np", "Tp"]
+COHO_VARS = {"BR": "B_R", "BT": "B_T", "BN": "B_N", "B": "B", "ProtonSpeed": "V", "protonDensity": "Np",
+             "protonTemp": "Tp"}   # COHOWeb variable -> COLUMNS (RTN field in nT, km/s, cm^-3, K)
 _CME_ID = re.compile(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)-CME-\d+")
 _BODY = re.compile(r"(?P<name>[^;(]+?) \((?P<dlon>[+-]?\d+(?:\.\d+)?)°, (?P<r>\d+(?:\.\d+)?) AU"
                    r"(?:, Δlat (?P<dlat>[+-]?\d+(?:\.\d+)?)°)?\)")
@@ -226,3 +231,91 @@ def stereo_a_hourly(start: pd.Timestamp, end: pd.Timestamp, sa: dict, raw_dir: P
     df = pd.concat([pd.concat(mag) if mag else pd.DataFrame(), pd.concat(pla) if pla else pd.DataFrame()], axis=1)
     df = df[~df.index.duplicated()].reindex(hours).reindex(columns=COLUMNS)
     return df, "STEREO-A PLASTIC level 2 (1 h) + IMPACT beacon field (10 s)"
+
+
+def read_coho_hourly(path: Path) -> pd.DataFrame:
+    """COHOWeb merged hourly field and proton moments of NASA SPDF (Solar Orbiter, Parker Solar Probe; one CDF per
+    month).
+
+    Args:
+        path: <spacecraft>_coho1hr_merged_mag_plasma_<YYYYMM>01_v01.cdf.
+    Returns:
+        Hourly table with COLUMNS (RTN field and |B| in nT, proton speed km/s, density cm^-3, temperature K); the index
+        is the start of the hour (UTC), as in the file.
+    """
+    import cdflib
+    f = cdflib.CDF(str(path))
+    df = pd.DataFrame({new: np.asarray(f.varget(old), dtype=float) for old, new in COHO_VARS.items()},
+                      index=_cdf_times(f, "Epoch").floor("1h"))
+    df = df[~df.index.duplicated()]
+    return df.where(df > FILL_BELOW)[COLUMNS]
+
+
+def coho_hourly(start: pd.Timestamp, end: pd.Timestamp, co: dict, root: Path) -> tuple[pd.DataFrame, str]:
+    """Hourly field and proton moments of a COHOWeb spacecraft in [start, end), monthly files downloaded on first
+    use; a month without a file is a gap.
+
+    Args:
+        start, end: period (UTC); co: config other_instruments.coho[<spacecraft>] (url with {year} and {month},
+            raw_dir, label); root: repository root (raw_dir is relative to it).
+    Returns:
+        (hourly table with COLUMNS on a full hourly index, description of the data used).
+    """
+    hours = pd.date_range(start.floor("1h"), end, freq="1h", inclusive="left")
+    months = pd.period_range(start.tz_convert(None).to_period("M"), end.tz_convert(None).to_period("M"), freq="M")
+    parts = []
+    for m in months:
+        url = co["url"].format(year=m.year, month=m.month)
+        p = fetch(url, Path(root) / co["raw_dir"] / url.rsplit("/", 1)[-1])
+        if p is not None:
+            parts.append(read_coho_hourly(p))
+    df = pd.concat(parts) if parts else pd.DataFrame(columns=COLUMNS, dtype=float)
+    return df[~df.index.duplicated()].reindex(hours)[COLUMNS], co["label"]
+
+
+def has_reader(name: str, oi: dict) -> bool:
+    """True if `spacecraft_hourly` can read data of this spacecraft (config other_instruments)."""
+    return name == "STEREO-A" or name in (oi.get("coho") or {})
+
+
+def spacecraft_hourly(name: str, start: pd.Timestamp, end: pd.Timestamp, oi: dict,
+                      root: Path) -> tuple[pd.DataFrame, str]:
+    """Hourly field and proton moments of an aligned spacecraft in [start, end), downloaded on first use.
+
+    Args:
+        name: spacecraft as in the Solar-MACH tables ("STEREO-A", "Solar Orbiter", "Parker Solar Probe");
+        start, end: period (UTC); oi: config other_instruments; root: repository root.
+    Returns:
+        (hourly table with COLUMNS on a full hourly index, description of the data used).
+    Raises:
+        KeyError if there is no reader for the spacecraft (`has_reader`).
+    """
+    if name == "STEREO-A":
+        return stereo_a_hourly(start, end, oi["stereo_a"], Path(root) / oi["raw_dir"], oi["min_valid_frac"])
+    if name in (oi.get("coho") or {}):
+        return coho_hourly(start, end, oi["coho"][name], root)
+    raise KeyError(f"no in-situ reader for {name}")
+
+
+def outside_mars_bow_shock(pos_mso_rm, x0: float = 0.64, length: float = 2.04, ecc: float = 1.03,
+                           margin: float = 1.0) -> np.ndarray:
+    """True where a spacecraft orbiting Mars (MAVEN) is upstream of the Martian bow shock, i.e. in the solar wind.
+
+    Bow shock = conic of Vignes et al. (2000, Mars Global Surveyor): r = L / (1 + e cos θ), with r and θ measured
+    from the focus (x0, 0, 0) in MSO coordinates (X towards the Sun), in Mars radii. Where 1 + e cos θ <= 0 (far
+    down the tail) the conic does not close: inside. `margin` > 1 asks for a distance margin from the nominal shock,
+    which moves with the solar-wind pressure.
+
+    Args:
+        pos_mso_rm: positions (N, 3) in MSO, Mars radii (3389.5 km).
+        x0, length, ecc: focus, semi-latus rectum and eccentricity of the conic.
+        margin: required ratio r / r_shock.
+    Returns:
+        Boolean array (N,).
+    """
+    p = np.asarray(pos_mso_rm, dtype=float).reshape(-1, 3)
+    xp = p[:, 0] - x0
+    r = np.sqrt(xp ** 2 + p[:, 1] ** 2 + p[:, 2] ** 2)
+    den = 1 + ecc * np.divide(xp, r, out=np.zeros_like(r), where=r > 0)
+    r_shock = np.divide(length, den, out=np.full_like(r, np.inf), where=den > 0)
+    return (den > 0) & (r > margin * r_shock)
