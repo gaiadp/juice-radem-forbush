@@ -16,6 +16,42 @@ Template (copy it):
 
 ---
 
+## 2026-12-10 — Gaia — new quiz answers, last-send fix, gold set and rerun (branch `main`)
+**Done:** `scripts/07_fetch_quiz_answers.py` → new answers of Miho Janvier (07/12), Marco Pinto (08/12) and revised
+ones of Beatriz and Olivier (08/12). Bug: `quiz_answers.latest_submissions` kept every row of the last
+`submission_id`, but the page re-sends under the same id, so the old and new marks were counted together (Beatriz,
+Miho, Olivier's three sends of 27/11), and Olivier's send of 08/12 under the name "Olivier test 2" was a sixth
+annotator. Fix: the last send (`received_utc`) of each annotator, `label_quiz.annotator_aliases` in the config,
+two tests in `tests/test_quiz_answers.py`. Rerun with `Claude outputs/rerun_after_quiz.bat` (02, 12, 11, 14, 10, 15,
+16, 16 logreg) and `rerun_resume.bat` (23 `--eval-saved`, 24, 20 M1 / LR / M2, 05 on every catalogue, 19, 21, 22,
+25, 27, 28, 28 M1, 30), sha256 snapshots before / after (`scripts/hash_outputs.py`), `pytest -q` 157 passed.
+New option `scripts/23_train_m2.py --eval-saved`: held-out scores and metrics of the saved M2 models without
+training (the scores are not versioned, the models are; scripts 21 and 24 need them).
+**Results:** gold set 5 tutors, 25 events (2 certain / 9 probable / 14 uncertain; 03/12: 26, 4 / 8 / 14).
+Training set, features and models equal in substance to 03/12 (dataset files differ by a few bytes after the code
+clean-up of 05–08/12; B2 catalogues too): M1 held-out AP 0.844 / 0.826 / 0.916 / 0.862 / 0.865 (mean 0.863), LR
+0.771 / 0.810 / 0.814 / 0.796 / 0.732, M2 (saved models) 0.830 / 0.840 / 0.926 / 0.887 / 0.854. At 18 candidates
+(B1: 17), `summary_comparison.csv`:
+
+| | gold certain | certain + probable | precision strict | onset MAE | NASA Impact | synthetic 2–3 / 3–5 / 5–8 % |
+|---|---|---|---|---|---|---|
+| B1 | 2/2 | 10/11 | 0.59 | 10.3 h | 22/77 | 0.07 / 0.27 / 0.67 |
+| B2 | 1/2 | 8/11 | 0.44 | 10.6 h | 17/77 | 0.10 / 0.32 / 0.76 |
+| LR | 2/2 | 8/11 | 0.44 | 9.9 h | 16/77 | 0.28 / 0.43 / 0.78 |
+| M1 | 2/2 | 8/11 | 0.44 | 7.3 h | 16/77 | 0.19 / 0.39 / 0.71 |
+| M2 | 2/2 | 7/11 | 0.39 | 11.5 h | 15/77 | 0.21 / 0.44 / 0.76 |
+
+NASA chance 6–7 %. Same ranking as on 03/12 (B1 best on the gold set, M1 best onset), intervals overlap.
+Solar-MACH selection unchanged (the same 25 Impact groups without an FD within ±24 h).
+**Problems / doubts:** the dataset builder still leaves out only the SEP episodes near the config reference FDs,
+not near the quiz events (open item "gold events as ignore labels" of phase 3). The report text has the 03/12
+numbers. Row 29/12/2024 of `results/solar_mach/fd_without_nasa_prediction.csv` matches no group of the current
+catalogues (M1 24/12, B1 25/12 and 31/12).
+**Next:** merge `main` into `gaia/edac-events` and `gaia/other-instruments` (EDAC notebooks with the new gold set,
+Solar-MACH table 2), merge them into `main`, update the report numbers.
+**AI usage:** Claude: found the duplicate sends, wrote the fix, the tests, `--eval-saved` and the two run files,
+checked the outputs (hash comparison, Solar-MACH selection), wrote NOTES / PLAN / LOGBOOK.
+
 ## 2026-12-10 — Gaia — data of the aligned spacecraft: STEREO-A and MEX (branch `gaia/other-instruments`)
 **Done:**
 - Tutors' reply to the Solar-MACH email (08/12): Mars Express summary plot of December 2024, link to the STEREO beacon
@@ -46,11 +82,38 @@ nothing distinctive in the expected window (11–14/12); background ×10 on 18�
 - 06/06/2026: at JUICE gcr goes from +5 % to ~0 % (6 h means) in the 30 h after the prediction, not detected by
   B1 / B2 / M1; it starts from a raised level, so not claimed as an FD.
 - Signatures are by eye (two criteria in the README), not a detector; the arrival windows assume a constant speed.
+*Update after the merge of `main` (catalogues and gold set of 10/12):* the 25 Impact groups of table 1 are unchanged;
+table 2 has 3 rows: the FD of 29/12/2024 is gone (the nearest B1 onset, 31/12 06 h, is 2 h from a Glancing Blow
+prediction), 05/02/2025 moves to 18:45 (median of B2 05/02 07:30 and M1 06/02 06:00), probable, Psyche +1.2°
+(positions from JPL Horizons with sunpy, the 07:30 values of 06/12 reproduced to 0.1°). Its STEREO-A row and figure
+are removed; script 31 rerun. Caveat added to 04/01/2025: STEREO-A sees the CME ~2 d before the FD at JUICE although
+JUICE is closer to the Sun, so not necessarily the same CME.
 **Next:** send the reply email to the tutors (draft in `Claude outputs/`, not versioned); when the BepiColombo data
 arrive: a reader in `insitu.py` and a row of config `other_instruments.data_used` → rerun script 31.
 **AI usage:** Claude: found the STEREO-A data products, wrote `insitu.py`, `plot_insitu_check`, script 31, the tests,
 the README / NOTES / PLAN / LOGBOOK text and the email draft; first by-eye reading of the figures (to be checked by
 the team).
+
+## 2026-12-08 — Claudia — repository review: code, README, report numbers (branch `claudia/edac-check`)
+**Done:** metrics files named by model version (scripts 16, 17, 23); `features.num_col`/`flag_col` shared with `m2.py`; wrappers in scripts 11 and 26 removed; `detection`, `preprocessing`, `plotting`, scripts 00 and 25 split into functions < 80 lines; docstring on every function; stale TODOs replaced; `scripts/01_preprocess.py`, `notebooks/01_eda.ipynb`, unused report figures and a stray draft PDF removed; figures of scripts 03, 09, 09b, 11 and 25 in `results/figures`; models `m1_v4` and `m2_v1` versioned; README rewritten; `scripts/hash_outputs.py` added; M1 training vs held-out AP and hyper-parameter rows in `report/main.tex`.
+**Results:** rerun of the whole pipeline: 349 of 353 files identical (sha256); the 4 others come from inputs newer than the old outputs (checked against the backup and by running the old and the new code on the same inputs), and `candidates_B2_gcr_low.csv` is identical. 155 tests pass. M1 AP 0.97 on training vs 0.83–0.92 held-out; held-out AP flat across the five boosting configurations (≤ 0.005).
+**Problems / doubts:** LR: C was not searched (training AP = held-out AP); B0 row of Table I and the final catalogue sentence are still open in the report.
+**Next:** open the PR to `main`; fill the remaining `\todo` of the report (B0 row, tutors' full names, AI-usage lines, canvas).
+**AI usage:** Claude: wrote the code clean-up (helpers, function splits, docstrings), the hash-equivalence script, the README and the M1 over/underfitting text; checked the outputs against the backup and compiled the report.
+
+## 2026-12-08 — Claudia — JUICE EDAC counters: timeboxed check, no-go (branch `claudia/edac-check`)
+**Done:** read the SWEET paper (Viet et al. 2024); `notebooks/03_edac_quicklook_cb.ipynb` (power, SEP coincidence with a
+shifted-times null, counts after the gold onsets, figures `results/figures/edac/`); `paths.edac_csv` in `config/local.yaml`;
+NOTES §3 "JUICE EDAC counters", `data/README.md` (source of the file), PLAN EDAC item, EDAC sentence in `report/main.tex`
+(Discussion).
+**Results:** CST10721 0.112 counts/day outside spikes and gap sums (MEX: 1.375); 12 gold FDs × 4 d → 5.4 counts, minimum
+visible drop 87 % (3 counters: 47 %) vs depths 3–18 % → no FD signature; SWEET FD rule inapplicable (94 % of days at 0).
+SEP: 16 tests, smallest p 0.014 (driven by Dec 2024; 0.38 from 2025), strongest SEPs give ≤ 1 count. Largest values in
+the file are sums over gaps (12 gaps, not 2). Outcome: no-go, no module, no test.
+**Problems / doubts:** none for the project; open question for Adel: which memory each counter protects (shielding).
+**Next:** thank-you email to Adel and Olivier; check the report still fits 4 pages with the EDAC sentence.
+**AI usage:** Claude: read the SWEET paper, wrote the EDAC notebook and figures, ran the power and SEP checks, drafted the
+report sentence, NOTES / README / LOGBOOK text and the email, updated PLAN.
 
 ## 2026-12-08 — Claudia — report draft v0, report figures, EDAC data, repository review (branch `claudia/report-draft`)
 **Done:**

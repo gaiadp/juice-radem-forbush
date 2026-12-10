@@ -1,13 +1,20 @@
 # Forbush decreases in JUICE/RADEM data vs. NASA CME arrival predictions
 
-EPFL CS-433 Machine Learning — Project 2 (ML4Science), in collaboration with the RADEM team.
+EPFL CS-433 Machine Learning, Project 2 (ML4Science), in collaboration with ESA (RADEM team).
 
-**Goal.** Detect Forbush decreases (FDs: drops of the galactic cosmic-ray rate caused by the
-passage of a coronal mass ejection) in the raw counts of the RADEM radiation monitor on board
-ESA's JUICE spacecraft, estimate their onset time, and use them to validate the CME arrival
-times predicted by NASA (CCMC/DONKI, WSA-ENLIL+Cone) at JUICE.
+**Goal.** Detect Forbush decreases (FDs: drops of the galactic cosmic-ray rate caused by the passage of a coronal
+mass ejection) in the raw counts of the RADEM radiation monitor on board ESA's JUICE spacecraft, estimate their onset
+time, and use them to check the CME arrival times predicted by NASA (CCMC/DONKI, WSA-ENLIL+Cone) at JUICE.
 
-> Team docs: [`PLAN.md`](PLAN.md) (schedule by call) · [`NOTES.md`](NOTES.md) (method, decisions, tips) ·
+**Scope.** RADEM counts from the ESA PSA, 01/12/2024 to 06/07/2026 (13,992 hourly bins in scope). There are no official
+FD labels: the detectors are compared on synthetic FDs injected into real quiet periods, on a gold set built from a
+blind labelling quiz, and against the NASA predictions.
+
+**Detectors.** B0 (the tutors' method, daily sums of one channel), B1 (threshold on the relative rate of the combined
+GCR channel), B2 (matched filter with a Poisson fit of the onset), M1 (gradient boosting on window features, with a
+logistic regression as its baseline) and M2 (1D CNN). M1 and M2 are trained only on synthetic FDs.
+
+> Team documents: [`PLAN.md`](PLAN.md) (schedule by call) · [`NOTES.md`](NOTES.md) (method and decisions) ·
 > [`LOGBOOK.md`](LOGBOOK.md) (who did what, where to restart).
 
 ## Repository structure
@@ -17,178 +24,153 @@ times predicted by NASA (CCMC/DONKI, WSA-ENLIL+Cone) at JUICE.
 │   ├── default.yaml          # all parameters + default data paths
 │   └── local.example.yaml    # copy to local.yaml (git-ignored) to point to YOUR data
 ├── data/                     # NOT versioned, see data/README.md
-├── src/radem_fd/             # importable package
-│   ├── io.py                 # load RADEM, NASA predictions, tutors' tables
-│   ├── preprocessing.py      # minute grid, exclusions, resampling, baseline, x_rel, SEP flag
+├── src/radem_fd/             # importable package (one module per step of the method)
+│   ├── config.py             # load default.yaml, overridden by local.yaml; path() helper
+│   ├── io.py                 # load RADEM (PSA and CSV), NASA predictions, tutors' tables
+│   ├── psa_download.py       # download of the ESA PSA raw files
+│   ├── preprocessing.py      # minute grid, channel masks, hourly resampling, causal baselines, relative rate, SEP flags
+│   ├── noise.py              # noise model of the GCR rate for the whitened B2
 │   ├── synthetic.py          # injection of synthetic FDs (binomial thinning)
-│   ├── detection.py          # non-ML detectors: B1 threshold, B2 matched-filter bank (phase 1)
-│   ├── calibration.py        # thresholds at a fixed false-alarm rate (mirror test) + recall on injections
-│   ├── features.py           # sliding windows + hand-crafted features
-│   ├── models.py             # ML models (GBM, 1D-CNN)
-│   ├── evaluation.py         # event matching, metrics, NASA comparison
-│   ├── plotting.py           # quick-look figures (tutors' layout): plot_event (CSV), plot_psa_event (PSA)
+│   ├── dataset.py            # synthetic training set: windows, labels, month-block CV folds
+│   ├── baseline_b0.py        # B0: the tutors' method on daily sums
+│   ├── detection.py          # B1 threshold, B2 matched-filter bank + Poisson fit of the onset
+│   ├── calibration.py        # thresholds at a fixed false-alarm rate (mirror test), recall on injections
+│   ├── features.py           # M1 window features
+│   ├── models.py             # M1 (HistGradientBoosting), logistic baseline, metrics, permutation importance
+│   ├── m2.py                 # M2: fully convolutional 1D CNN (PyTorch), scoring of the real series
+│   ├── label_quiz.py         # data of the blind labelling quiz
+│   ├── quiz_answers.py       # collection of the quiz answers
+│   ├── gold_set.py           # gold set from the quiz answers, comparison of the catalogues with it
+│   ├── tutors.py             # the tutors' previous tables in clean form
+│   ├── evaluation.py         # event matching, NASA comparison, summary metrics
+│   ├── epoch.py              # superposed epoch analysis around the NASA predictions
+│   ├── plotting.py           # quick-look figures (tutors' layout) and B2 event figures
 │   ├── insitu.py             # spacecraft aligned with JUICE: expected CME arrival, STEREO-A field + plasma
-│   └── utils.py              # helpers shared by the scripts (load another script as a module, save a figure)
-├── scripts/                  # pipeline steps, run in order (01_, 02_, ...)
-├── notebooks/                # exploration (NN_topic_initials.ipynb)
-├── results/{figures,tables}/ # generated outputs
-├── models/                   # trained models (not versioned)
-├── report/                   # LaTeX report (4 pages)
-└── tests/
+│   └── utils.py              # helpers shared by the scripts (load a script as a module, save a figure)
+├── scripts/                  # pipeline steps NN_*.py, run in order (see Reproduce); hash_outputs.py = equivalence check
+├── notebooks/                # exploration: 02 tutors' plots, 03 EDAC quick look (negative result)
+├── results/{figures,tables}/ # generated outputs (tables and figures are not versioned, except the report figures)
+├── models/                   # pre-trained fold models of M1 and M2 (m1_v4, m2_v1), versioned
+├── report/                   # LaTeX report (4 pages + references, ethics, appendices) and its figures
+└── tests/                    # pytest, 155 tests, no real data needed
 ```
 
 ## Setup
 
-> **Note:** the package lists (`requirements.txt`, `environment.yml`) are **provisional** and still
-> to be reviewed (which optional libraries we keep, PyTorch for the 1D-CNN, version pins).
-
-Python **≥ 3.10** is required (the code uses `X | None` type hints). Two options, both run from the repository root.
-**Use option B (conda, `environment.yml`)**, so that the whole team runs the same library versions
-(NOTES §10); option A is only a fallback.
-
-**Option A: pip + venv**
-
-```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate    |  macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-**Option B: conda** with [`environment.yml`](environment.yml) (conda-forge only, exact versions pinned).
-It also includes PyTorch (still commented out in `requirements.txt`): conda installs the CUDA build
-if it finds an NVIDIA GPU, the CPU build otherwise.
+Use the conda environment: it pins every library, including PyTorch (CUDA build if an NVIDIA GPU is found, CPU
+build otherwise; no GPU is needed). The code was run with Python 3.14 and all 155 tests pass in this environment.
+Run the commands from the repository root.
 
 ```bash
 conda env create -f environment.yml
 conda activate radem-fd
 python -m ipykernel install --user --name radem-fd --display-name "Python (radem-fd)"   # Jupyter kernel
-# after changes to environment.yml: conda env update -f environment.yml --prune
+nbstripout --install                                                                    # strip notebook outputs at commit time
 ```
 
-**Then, in both cases:**
-
-```bash
-nbstripout --install          # strip notebook outputs at commit time
-cp config/local.example.yaml config/local.yaml   # ONLY if your data are not in data/raw/; then edit the paths
-```
+`requirements.txt` lists the same libraries with lower bounds only (Python ≥ 3.10) for a plain `pip install -r
+requirements.txt` in a virtual environment; this route is not tested as often as the conda one.
 
 ## Data
 
-See [`data/README.md`](data/README.md). Data are not in the repository: put them in `data/raw/`
-or set your own paths in `config/local.yaml`. Besides the tutors' files, the raw RADEM files with all
-channels come from the ESA PSA (`data/raw/psa/`, how to get them in `data/README.md`).
-Main scope: 2025 (see [`NOTES.md`](NOTES.md) §1.4).
+The data are not in the repository (some files exceed GitHub's 100 MB limit and the tutors provided them). The steps
+to get them are in [`data/README.md`](data/README.md):
+
+- **RADEM raw files (all channels):** `python scripts/download_psa.py` downloads them from the ESA PSA archive into
+  `data/raw/psa/` (a free ESA COSMOS account is needed; ~0.5 GB, ~600 days).
+- **NASA predictions, tutors' tables, `RADEM_data.csv`, EDAC counters:** provided by the tutors (shared folder).
+  Put them in `data/raw/` or write their paths in `config/local.yaml` (copy `config/local.example.yaml`; the keys are
+  under `paths:`, among them `radem_csv`, `nasa_dir`, `tutors_matching_xlsx`, `tutors_catalogue_xlsx` and `edac_csv`).
+- **Labelling quiz answers** (`results/label_quiz/`, not versioned: they contain the annotators' names): needed only by
+  the steps that use the gold set (18, 19, 21, 22, 24, 27 to 30). Ask the team for them.
 
 ## Reproduce
 
-```bash
-# main pipeline for 2025 (ESA PSA raw files, all channels)
-python scripts/download_psa.py            # ESA PSA raw files (sc + hk) -> data/raw/psa/archive/
-                                          #   (period of config `period`, or --start / --end; --dry-run to list)
-python scripts/00_psa_to_interim.py        # -> data/interim/radem_psa_minutes.parquet (+ checks vs RADEM_data.csv)
-python scripts/01_preprocess_psa.py        # -> data/interim/radem_psa_hourly.parquet
-python scripts/02_baseline_detection.py    # B1, --channel ch8 by default (--channel gcr = combined channel), threshold
-                                           #   of config `detection` (calibrated, 0.5 false alarms per month)
-                                           #   -> results/tables/candidates_B1_<channel>.csv; for the dataset builder also
-                                           #   --channel gcr --threshold -0.02 --out results/tables/candidates_B1_gcr_low.csv
-python scripts/03_channel_selection.py     # -> results/tables/chsel_*.csv, report/figures/chsel_*.{pdf,png}
-python scripts/04_plot_candidates.py       # quick-look figure of each B1 candidate, --channel gcr by default;
-                                           #   --detector B2 for the B2 catalogue (after script 12)
-                                           #   -> results/figures/candidates_<B1|B2>_<channel>/*.png + index.csv
-python scripts/05_nasa_comparison.py       # FD catalogue vs NASA predictions (default candidates_B1_gcr.csv):
-                                           #   many-to-one, undeterminable, null rate from random times
-                                           #   -> results/tables/nasa_vs_<name>_{tol*h,groups_tol*h,summary,pairs}.csv
-python scripts/10_build_dataset.py         # synthetic training set (V5 injector, 5 month-block CV folds, ~5 min;
-                                           #   needs candidates_B1_gcr.csv, candidates_B1_gcr_low.csv (script 02, above)
-                                           #   and candidates_B2_gcr_low.csv (script 12 --threshold 6, below);
-                                           #   --check, --gold FILE, --scale 0.05)
-                                           #   -> data/processed/synthetic_v2/, read with radem_fd.dataset.load
-python scripts/11_threshold_calibration.py # thresholds of B0 / B1 / B2 at 0.25, 0.5, 1 false alarm per month
-                                           #   (mirror test) + recall on V5 injections (~5 min; needs
-                                           #   candidates_B1_gcr.csv) -> results/tables/threshold_calibration_*.csv,
-                                           #   report/figures/threshold_calibration.{png,pdf}
-python scripts/12_b2_catalogue.py          # B2 on the real series: phase 1 (threshold of config `detection`) + phase 2
-                                           #   (Poisson fit of the onset, ~1 min) -> results/tables/candidates_B2_<channel>.csv;
-                                           #   --threshold 6 --out results/tables/candidates_B2_gcr_low.csv for the
-                                           #   ignore labels of the dataset builder (~2 min)
-python scripts/13_b2_variants.py           # SEP-flag and B2 variants at the same false-alarm rate, same
-                                           #   injections for all (~15 min) -> results/tables/b2_variants_*.csv
-python scripts/14_null_thresholds.py       # thresholds of B0 / B1 / B2 on the null data (real series, known events
-                                           #   = catalogues of the other detectors) vs the mirror test (~10 s;
-                                           #   --recall: recall on the injections of script 11, ~6 min)
-                                           #   -> results/tables/null_{far,thresholds,recall}.csv
-python scripts/15_m1_features.py           # M1 window features (NOTES §7.2) at every usable hour of the synthetic
-                                           #   windows + null data, check of every feature alone (needs script 10)
-                                           #   -> data/processed/synthetic_v2/m1_features_v1/,
-                                           #   results/tables/m1_feature_check.csv, results/figures/m1_feature_hist.png
-python scripts/16_train_m1.py              # M1 = HistGradientBoosting, group k-fold on the 5 folds: out-of-fold scores
-                                           #   at every hour + null hours, AP, permutation importance (--folds 0 quick)
-                                           #   -> .../m1_features_v1/m1_v1/, models/m1_v1/, results/tables/m1_*.csv
-python scripts/17_m1_hyperparams.py        # M1 hyper-parameter sensitivity: learning curves of the configs of
-                                           #   m1.sweep on the same folds (~20 min) -> results/tables/m1_hyperparams*.csv,
-                                           #   results/figures/m1_hyperparams.png
-python scripts/18_gold_set.py              # gold set = consensus of the quiz answers (after script 07 for every
-                                           #   version of gold.versions) -> results/label_quiz/gold/ (gold_events.csv:
-                                           #   onset, level certain / probable / uncertain, soft label; agreement.csv)
-python scripts/19_gold_comparison.py       # catalogues (column onset) vs gold set: recall per level, precision,
-                                           #   onset lag, bootstrap CIs -> results/tables/gold_{comparison,matches}.csv
-python scripts/20_m1_catalogue.py          # M1 catalogue on the real series from the cross-fitted scores of script 16:
-                                           #   peaks (NMS 48 h), threshold at --far X per month (null hours far from
-                                           #   known events) or at the number of candidates of B1 / B2
-                                           #   -> results/tables/candidates_M1_<tag>.csv (then script 19)
-python scripts/21_summary_table.py         # one table per catalogue: gold set (as script 19), NASA (needs script 05
-                                           #   for every catalogue), synthetic recall by depth (B0-B2: script 11;
-                                           #   M1: held-out windows of script 16) -> results/tables/summary_comparison.csv
-python scripts/26_b2_noise_model.py       # noise model of gcr for the whitened B2 (red-noise kernel of the slow GCR
-                                           #   variations, calibration of T) -> results/tables/b2_noise_{acov,model}.csv,
-                                           #   results/figures/b2_noise_acov.png; values copied into config detection.b2_noise
-python scripts/25_superposed_epoch.py      # superposed epoch analysis of the gcr rate around the NASA predicted
-                                           #   arrivals (per impact type; Impact with / without a detected FD), chance
-                                           #   band from shifted prediction lists, bootstrap (~1.5 min; --strict-sep)
-                                           #   -> results/tables/superposed_epoch_{summary,curves}.csv,
-                                           #   report/figures/superposed_epoch.{png,pdf}
-python scripts/27_nasa_lag_distribution.py  # good matches + lag histograms per detector (needs script 05 on each
-                                           #   catalogue; --names B1_gcr B2_gcr M1_<tag>; gold set added as reference):
-                                           #   one lag per group of predictions, all / Impact / Minor+Glancing, misses of
-                                           #   the Impact groups, median lag per catalogue with bootstrap interval, chance
-                                           #   from shifted prediction lists -> results/figures/nasa_lags/,
-                                           #   results/tables/nasa_good_matches_Impact_tol24h.csv, nasa_lags_tol24h_stats.csv
-python scripts/28_fd_details.py            # relevant FDs in detail for the tutors (events of config
-                                           #   evaluation.fd_details: gold-set onsets with a NASA forecast): SEP channels,
-                                           #   gcr vs baseline, onsets of annotators / B1 / B2 / M1, NASA forecasts, depth,
-                                           #   main phase, recovery -> results/figures/fd_details/, results/tables/fd_details.csv;
-                                           #   --catalogue M1: every M1 FD with a NASA forecast within ±24 h (18 with m1_v4_far1)
-                                           #   -> results/figures/fd_details_M1/{in_gold_set,not_in_gold_set}/, results/tables/fd_details_M1.csv
-python scripts/29_tutor_package.py         # folder for the tutors (after 21, 27, 28): selected figures, two summary
-                                           #   tables (detectors_summary.csv, nasa_impact_matches.csv), README with
-                                           #   captions -> results/for_tutors/ (not versioned)
+Everything is run from the repository root. Run times were measured on a laptop without GPU (08/12/2026) and are
+rounded; "–" means short (a few seconds) or not measured.
 
-python scripts/30_report_figures.py         # figures of the report at their printed size, from the outputs of scripts
-                                           #   01, 18, 21, 25 and the catalogues of config `report` (~10 s; --only NAME)
-                                           #   -> report/figures/fig_{overview,detectors,epoch}.{pdf,png}
-python scripts/31_other_instruments.py      # spacecraft aligned with JUICE (Solar-MACH tables of results/solar_mach/):
-                                           #   expected arrival windows, STEREO-A field + plasma (downloaded the first time,
-                                           #   ~200 MB, ~3 min; then ~1 min), signature read by eye from config
-                                           #   other_instruments.assessment -> results/solar_mach/aligned_spacecraft_check.csv,
-                                           #   results/figures/other_instruments/<date>_STEREO-A.png
-cd report && latexmk -pdf main.tex && cd ..  # report PDF (IEEEtran.cls / .bst of the course template are in report/)
+| Step | Command | Output | Time |
+|---|---|---|---|
+| download | `python scripts/download_psa.py` | `data/raw/psa/archive/` | – |
+| 00 | `python scripts/00_psa_to_interim.py` | `data/interim/radem_psa_minutes.parquet`, checks against `RADEM_data.csv` | – |
+| 01 | `python scripts/01_preprocess_psa.py` | `data/interim/radem_psa_hourly.parquet` | – |
+| 02 | `python scripts/02_baseline_detection.py --channel gcr` (B1 catalogue); also `--threshold -0.02 --out results/tables/candidates_B1_gcr_low.csv` for the dataset builder | `results/tables/candidates_B1_gcr*.csv` | – |
+| 03 | `python scripts/03_channel_selection.py` | `results/tables/chsel_*.csv`, `results/figures/chsel_*` | – |
+| 12 | `python scripts/12_b2_catalogue.py` and `--threshold 6 --out results/tables/candidates_B2_gcr_low.csv` | `results/tables/candidates_B2_gcr*.csv` | ~1 min |
+| 04 | `python scripts/04_plot_candidates.py [--detector B2]` | `results/figures/candidates_*/` | – |
+| 05 | `python scripts/05_nasa_comparison.py --candidates FILE` | `results/tables/nasa_vs_<name>_*.csv` | – |
+| 06–08 | quiz and tutors' tables: `06_label_quiz.py`, `07_fetch_quiz_answers.py`, `08_tutor_tables.py` | `results/label_quiz/`, `data/processed/tutors_*.parquet` | – |
+| 18 | `python scripts/18_gold_set.py` | `results/label_quiz/gold/gold_events.csv` | – |
+| 09, 09b | `python scripts/09_injector_study.py --variant V0` (one run per variant, then `--summary`; `09b` is called by the summary) | `results/tables/injector_study_*.csv`, `results/figures/injector_*` | ~1 min per variant |
+| 10 | `python scripts/10_build_dataset.py` | `data/processed/synthetic_v4/`, `results/tables/dataset_synthetic_v4_summary.csv` | ~5 min |
+| 11 | `python scripts/11_threshold_calibration.py` | `results/tables/threshold_calibration_*.csv`, `results/figures/threshold_calibration.*` | ~2 min |
+| 13 | `python scripts/13_b2_variants.py` | `results/tables/b2_variants_*.csv` | ~15 min |
+| 14 | `python scripts/14_null_thresholds.py [--recall]` | `results/tables/null_*.csv` | ~10 s (`--recall` ~6 min) |
+| 15 | `python scripts/15_m1_features.py` | `data/processed/synthetic_v4/m1_features_v2/`, `results/tables/m1_feature_check.csv` | ~2.5 min |
+| 16 | `python scripts/16_train_m1.py` (`--model logreg` for the baseline) | `models/m1_v4/`, `results/tables/m1_cv_metrics_<version>.csv`, `m1_importance_<version>.csv` | ~3.5 min |
+| 17 | `python scripts/17_m1_hyperparams.py` | `results/tables/m1_hyperparams*_<version>.csv`, `results/figures/m1_hyperparams_<version>.png` | ~7 min |
+| 23 | `python scripts/23_train_m2.py` (`--score-only`: real series with the saved models; `--eval-saved`: also their held-out scores and metrics, needed by 21 and 24) | `models/m2_v1/`, `results/tables/m2_cv_metrics_m2_v1.csv` | ~45 min on CPU (`--score-only`: seconds) |
+| 20 | `python scripts/20_m1_catalogue.py --far 0.5 1` (`--detector M2` for M2) | `results/tables/candidates_M1_<tag>.csv` | – |
+| 19 | `python scripts/19_gold_comparison.py` | `results/tables/gold_{comparison,matches}.csv` | – |
+| 21 | `python scripts/21_summary_table.py` (needs 05 for every catalogue) | `results/tables/summary_comparison.csv` | – |
+| 22 | `python scripts/22_injector_realism.py` | `results/tables/injector_realism_*.csv` | – |
+| 24 | `python scripts/24_m2_diagnostics.py` | `results/tables/m2_diagnostics_*.csv` | – |
+| 25 | `python scripts/25_superposed_epoch.py [--strict-sep]` | `results/tables/superposed_epoch_*.csv`, `results/figures/superposed_epoch*` | ~35 s |
+| 26 | `python scripts/26_b2_noise_model.py` (values copied into `detection.b2_noise`) | `results/tables/b2_noise_*.csv` | – |
+| 27–29 | NASA lags (27), FD details (28), folder for the tutors (29) | `results/figures/`, `results/for_tutors/` | – |
+| 30 | `python scripts/30_report_figures.py` | `report/figures/fig_{overview,detectors,epoch}.{pdf,png}` | ~10 s |
+| 31 | `python scripts/31_other_instruments.py` (spacecraft aligned with JUICE, Solar-MACH tables of `results/solar_mach/`; STEREO-A field + plasma downloaded the first time, ~200 MB; signature read by eye, config `other_instruments.assessment`) | `results/solar_mach/aligned_spacecraft_check.csv`, `results/figures/other_instruments/<date>_STEREO-A.png` | ~3 min (first run), then ~1 min |
+| report | `cd report && latexmk -pdf main.tex` | `report/main.pdf` | – |
+| tests | `pytest -q` | 155 tests | ~30 s |
 
-# older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts
-python scripts/01_preprocess.py            # -> data/interim/radem_hourly.pkl
+Scripts 05, 19, 20, 21 and 27 to 29 take the catalogue to use on the command line; their docstrings list the options
+and the inputs they expect. The model-comparison table of the report is built by script 21 from the outputs of 05, 11,
+16, 19, 20 and 23.
 
-pytest -q
-```
+**Check that a refactoring changes no result.** `scripts/hash_outputs.py snapshot OUT.json PATH...` records the sha256 of
+every CSV, Parquet, PNG, model and YAML file under the given paths; `compare BEFORE.json AFTER.json` lists the files that
+differ (PDFs are skipped because matplotlib writes the date in them).
 
-*(Further steps — synthetic data, ML models, final evaluation — will be added here.)*
+## From the report to the code
+
+| Report | Script | File |
+|---|---|---|
+| Fig. 1 (overview, one FD in detail) | 30, from 01, 18, 02, 12, 20 | `report/figures/fig_overview.*` |
+| Fig. 2 (detectors at the same number of candidates) | 30, from 21 | `report/figures/fig_detectors.*` |
+| Fig. 3 (superposed epoch) | 30, from 25 | `report/figures/fig_epoch.*` |
+| Table I (detectors: synthetic recall, gold set, NASA) | 21, from 05, 11, 16, 19, 20, 23 | `results/tables/summary_comparison.csv` |
+| Training vs held-out AP of M1, LR and M2 | 16, 23 | `results/tables/m1_cv_metrics_<version>.csv`, `m2_cv_metrics_m2_v1.csv` |
+| Hyper-parameter search of M1 (appendix, Table II) | 17 | `results/tables/m1_hyperparams_summary_m1_v4.csv` |
+| Thresholds and search ranges of B0, B1, B2 (Table II) | 11, 13 | `results/tables/threshold_calibration_thresholds.csv`, `b2_variants_*.csv` |
+| Realism of the injected FDs (AUC) | 22 | `results/tables/injector_realism_summary.csv` |
+| NASA tolerance (appendix) | 05 | `results/tables/nasa_vs_<name>_summary.csv` |
+| Superposed epoch numbers | 25 | `results/tables/superposed_epoch_summary.csv` |
+| Cohen's kappa of the annotators | 18 | `results/label_quiz/gold/agreement.csv` |
+| EDAC counters (negative result) | notebook 03 | `notebooks/03_edac_quicklook_cb.ipynb` |
+
+## Pre-trained models
+
+The fold models of the final detectors are versioned, so that the real series can be scored without retraining:
+
+- `models/m1_v4/fold-<k>.joblib` (5 × 1.1 MB): `joblib.load` returns a dict with `model` (scikit-learn
+  `HistGradientBoostingClassifier`), `columns` (the 40 input features) and `fold`. Load them with scikit-learn 1.9.1,
+  the version of `environment.yml`, since joblib files are not guaranteed to load with other versions.
+- `models/m2_v1/fold-<k>.pt` (5 × 0.13 MB): `state_dict` of `radem_fd.m2.M2Net`; load with
+  `torch.load(path, weights_only=True)` and `radem_fd.m2.build(cfg)`. `python scripts/23_train_m2.py --score-only`
+  scores the real series with them.
+
+Fold `k` is the model trained without the month blocks of fold `k`; the real series is scored cross-fitted (each hour
+by the model that did not see its month). Other model versions are produced by scripts 16 and 23, written to `models/`
+and are not versioned (`.gitignore` keeps only these two).
 
 ## Team
 
-- Gaia TODO (full name, EPFL email)
-- TODO
-- TODO
+- Gaia Di Paolo (gaia.dipaolo@epfl.ch)
+- Paolo Cermelli (paolo.cermelli@epfl.ch)
+- Claudia Berra (claudia.berra@epfl.ch)
 
-## External libraries / data
+## Data and libraries
 
-numpy, pandas, scipy, matplotlib, scikit-learn, cdflib (PSA `.cdf` files), pyarrow (Parquet files)
-(see `requirements.txt` / `environment.yml`, provisional).
-RADEM data: ESA PSA. CME predictions: NASA CCMC DONKI.
+Data: RADEM raw counts from the ESA Planetary Science Archive (JUICE/RADEM), CME predictions from the NASA CCMC DONKI
+database, previous work and EDAC counters from the tutors. Libraries: numpy, pandas, scipy, matplotlib, scikit-learn,
+PyTorch, cdflib (PSA `.cdf` files), pyarrow (Parquet), pyyaml, openpyxl, pytest (versions in `environment.yml`).

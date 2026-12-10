@@ -111,7 +111,12 @@ finds an FD onset within ±24 h. There are 25 rows, out of 44 Impact predictions
 - Only reliable FDs are kept: found by at least 2 of the 3 detectors, or labelled certain or probable by
   the tutors in the gold set.
 - FDs found by a single detector within 48 h of each other are merged into one event.
-- There are 4 rows. All 4 have a NASA prediction 25–40 h away, outside the ±24 h tolerance.
+- There are 3 rows. All 3 have a NASA prediction 25–51 h away, outside the ±24 h tolerance.
+- Updated 10/12 with the catalogues and the gold set of 10/12 (positions recomputed from JPL Horizons, same method):
+  the FD of 29/12/2024 15:00 (B1 + M1 in the table of 06/12) is gone: today M1 has an onset there but the nearest B1
+  onset is 31/12 06:00, 2 h from a Glancing Blow prediction (31/12 04:00), so the merged event has a prediction within
+  ±24 h. 05/02/2025: B2 05/02 07:30 + M1 06/02 06:00 → median onset 18:45 (was 07:30), gold label probable (was
+  certain), Psyche +1.2° (was +1.9°).
 
 **Columns**
 
@@ -189,8 +194,7 @@ A compression followed by fast, hot wind is more likely a stream interaction (fa
 |---|---|---|---|
 | 10/12/2024 | STEREO-A (+8.0°) | unclear | small compression (field 9 → 13 nT, speed 400 → 445 km/s), then faster and hotter wind: CME flank or stream interaction |
 | 10/12/2024 | Mars (+0.1°) | unclear | counts only; nothing distinctive in the window; background ×10 on 18–20/12 together with an SEP at JUICE, 4–7 days later |
-| 29/12/2024 (FD) | STEREO-A (−11.3°) | unclear | nothing in the window; a shock 10 h after it (31/12 23 h) fits the CME of the nearest NASA prediction (Glancing Blow at JUICE on 31/12 04 h; B1 onset at JUICE 31/12 06 h) |
-| 04/01/2025 | STEREO-A (−17.2°) | yes | shock on 03/01 21 h, then 1.5 days of cold, slowing plasma: a CME passed STEREO-A; at JUICE the FD comes 40–49 h after the prediction |
+| 04/01/2025 | STEREO-A (−17.2°) | yes | shock on 03/01 21 h, then 1.5 days of cold, slowing plasma: a CME passed STEREO-A; at JUICE the FD comes 40–49 h after the prediction, ~2 days after STEREO-A although JUICE is closer to the Sun (0.64 vs 0.97 AU): possibly another of the 3 CMEs of the row |
 | 24/05/2026 | STEREO-A (+10.0°) | no | tail of a fast stream, no shock, no field increase |
 | 06/06/2026 | STEREO-A (+18.5°) | no | hot, moderately fast wind; a compression 1.4 days after the window looks like a stream interaction |
 

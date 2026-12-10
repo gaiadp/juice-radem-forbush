@@ -118,6 +118,7 @@ def boot_ci(y: np.ndarray, s: np.ndarray, n: int, seed: int) -> tuple[float, flo
 
 
 def main():
+    """Feature distributions of injected vs real FDs, summary tables and figure."""
     cfg = load_config()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--n-per-real", type=int, default=20)

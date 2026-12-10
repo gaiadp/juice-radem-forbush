@@ -195,6 +195,7 @@ def m1_figures(cand, h, nasa, args, tables: Path):
 
 
 def main():
+    """Quick-look figure of every candidate of the chosen detector, plus the index table."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--detector", default="B1", choices=["B1", "B2", "M1"], help="candidate table (default B1)")
     ap.add_argument("--channel", default="gcr", help="channel of the candidate table (default gcr; B1 / B2 only)")

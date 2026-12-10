@@ -10,6 +10,11 @@ config/local.yaml
 # ---- Generated outputs (regenerable with the scripts)
 models/**
 !models/.gitkeep
+# Final models of the report (5 folds each, ~6 MB in total; README "Pre-trained models")
+!models/m1_v4/
+!models/m1_v4/fold-*.joblib
+!models/m2_v1/
+!models/m2_v1/fold-*.pt
 results/**/*.parquet
 results/**/*.csv
 results/for_tutors/
@@ -41,6 +46,7 @@ report/*.synctex.gz
 report/*.fdb_latexmk
 report/*.fls
 report/*.toc
+report/main.pdf
 
 # ---- OS / editors
 .DS_Store

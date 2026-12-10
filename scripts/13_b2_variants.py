@@ -210,6 +210,7 @@ def injection_hits(h, cfg, cfgs: dict, thresholds: dict, args) -> pd.DataFrame:
 
 
 def main():
+    """Thresholds and recall of every SEP-flag / B2 variant on the same injections."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--n-fd", type=int, default=600)
     ap.add_argument("--n-null", type=int, default=300)

@@ -11,8 +11,9 @@ Usage (from the repo root):
     python scripts/17_m1_hyperparams.py               # all folds (~20 min on 2 CPUs)
     python scripts/17_m1_hyperparams.py --folds 0 2   # some folds
 Input : <processed_dir>/<dataset.version>/<features.version>/ (scripts/15_m1_features.py)
-Output: results/tables/m1_hyperparams.csv (config, fold, iteration, ap_train, ap_val, ap_val_shallow),
-        results/tables/m1_hyperparams_summary.csv, results/figures/m1_hyperparams.png
+Output: results/tables/m1_hyperparams_<m1.version>.csv (config, fold, iteration, ap_train, ap_val, ap_val_shallow),
+        results/tables/m1_hyperparams_summary_<m1.version>.csv, results/figures/m1_hyperparams_<m1.version>.png
+        (m1.version names the features and m1.gbm of the run)
 """
 import argparse
 import json
@@ -64,6 +65,7 @@ def figure(curves: pd.DataFrame, chosen_iter: int, f_out: Path):
 
 
 def main():
+    """Learning curves of every configuration of m1.sweep on every held-out fold, summary table and figure."""
     from sklearn.ensemble import HistGradientBoostingClassifier
     ap = argparse.ArgumentParser()
     ap.add_argument("--folds", type=int, nargs="*", default=None)
@@ -102,7 +104,8 @@ def main():
     curves = pd.DataFrame(rows)
     tab = path(cfg, "tables_dir")
     tab.mkdir(parents=True, exist_ok=True)
-    curves.to_csv(tab / "m1_hyperparams.csv", index=False, float_format="%.4f")
+    tag = mc["version"]
+    curves.to_csv(tab / f"m1_hyperparams_{tag}.csv", index=False, float_format="%.4f")
     its = np.sort(curves["iteration"].unique())
     chosen = int(its[np.argmin(np.abs(its - mc["gbm"]["max_iter"]))])   # recorded iteration closest to m1.gbm
     at = curves[curves["iteration"] == chosen].groupby("config", sort=False)
@@ -114,12 +117,13 @@ def main():
         "ap_val_fold_max": at["ap_val"].max(), f"ap_train_at_{chosen}": at["ap_train"].mean(),
         f"ap_val_shallow_at_{chosen}": at["ap_val_shallow"].mean(),
         "best_iteration": best["iteration"], "ap_val_best": best["ap_val"]}).reset_index()
-    summ.to_csv(tab / "m1_hyperparams_summary.csv", index=False, float_format="%.4f")
+    summ.to_csv(tab / f"m1_hyperparams_summary_{tag}.csv", index=False, float_format="%.4f")
     pd.set_option("display.width", 200)
     print("\n" + summ.drop(columns="params").to_string(index=False, float_format=lambda v: f"{v:.3f}"))
-    f_fig = path(cfg, "figures_dir") / "m1_hyperparams.png"
+    f_fig = path(cfg, "figures_dir") / f"m1_hyperparams_{tag}.png"
     figure(curves, chosen, f_fig)
-    print(f"\n-> {tab / 'm1_hyperparams.csv'}, {tab / 'm1_hyperparams_summary.csv'}\n-> {f_fig}  [{time.time() - t0:.0f} s]")
+    print(f"\n-> {tab / f'm1_hyperparams_{tag}.csv'}, {tab / f'm1_hyperparams_summary_{tag}.csv'}\n-> {f_fig}  "
+          f"[{time.time() - t0:.0f} s]")
 
 
 if __name__ == "__main__":

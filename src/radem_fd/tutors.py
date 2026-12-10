@@ -32,12 +32,14 @@ def donki_id(links: pd.Series) -> pd.Series:
 
 
 def _utc(s: pd.Series) -> pd.Series:
+    """Times as UTC (naive times taken as UTC; strings parsed as ISO 8601)."""
     if pd.api.types.is_datetime64_any_dtype(s):
         return s.dt.tz_localize("UTC") if s.dt.tz is None else s.dt.tz_convert("UTC")
     return pd.to_datetime(s.astype("string").str.strip(), utc=True, errors="coerce", format="ISO8601")
 
 
 def _clean_text(s: pd.Series) -> pd.Series:
+    """Strings without non-breaking spaces and outer blanks, empty -> NA."""
     return s.astype("string").str.replace("\xa0", " ").str.strip().replace("", pd.NA)
 
 
@@ -165,12 +167,14 @@ def load_catalogue(xlsx_path: Path, nasa: pd.DataFrame | None = None) -> pd.Data
 
 # ---------------------------------------------------------------- Adel's html plots
 def _plotly_array(v):
+    """Values of a Plotly array (binary `bdata` or a plain list with None as NaN)."""
     if isinstance(v, dict) and "bdata" in v:
         return np.frombuffer(base64.b64decode(v["bdata"]), dtype=np.dtype(v["dtype"]))
     return np.array([np.nan if x is None else x for x in v], dtype=object)
 
 
 def _series(trace) -> pd.Series:
+    """Time series of one Plotly trace (x = ISO times, y = values)."""
     x = pd.to_datetime(pd.Series(_plotly_array(trace["x"])).astype(str), utc=True, format="ISO8601")
     y = pd.to_numeric(pd.Series(_plotly_array(trace["y"])), errors="coerce").astype("float64")
     return pd.Series(y.to_numpy(), index=pd.DatetimeIndex(x, name="time"))

@@ -38,6 +38,7 @@ from radem_fd.detection import threshold_detector  # noqa: E402
 
 
 def main():
+    """B1 catalogue of one channel at the threshold of the config (or --threshold)."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--channel", default="ch8", help="channel with an _xrel column (default ch8)")
     ap.add_argument("--threshold", type=float, default=None,

@@ -32,51 +32,11 @@ def apply_exclusions(df: pd.DataFrame, excluded_periods: list[dict]) -> pd.DataF
     return df
 
 
-def add_configuration(df: pd.DataFrame, configurations: list[dict]) -> pd.Series:
-    """Instrument configuration id for every timestamp.
-
-    Args:
-        df: table with a UTC DatetimeIndex.
-        configurations: config `configurations` ({id, start, end, name}).
-    Returns:
-        Series "config" of configuration ids on the index of df (-1 outside every period).
-    """
-    conf = pd.Series(-1, index=df.index, name="config")
-    for c in configurations:
-        conf[pd.Timestamp(c["start"], tz="UTC"):pd.Timestamp(c["end"], tz="UTC")] = c["id"]
-    return conf
-
-
 def _add_rate_columns(out: dict, c: str, cnt: pd.Series, n_valid: pd.Series) -> None:
     """Add {c}_counts, {c}_rate (counts per valid minute) and {c}_rate_err (Poisson: sqrt(N) / n_valid) to `out`."""
     out[f"{c}_counts"] = cnt
     out[f"{c}_rate"] = cnt / n_valid
     out[f"{c}_rate_err"] = np.sqrt(cnt) / n_valid
-
-
-def resample_counts(df_min: pd.DataFrame, rule: str = "1h", min_coverage: float = 0.8) -> pd.DataFrame:
-    """SUM counts per bin (Poisson error stays sqrt(N)) and normalise by valid minutes.
-
-    A minute is valid when all the channels are present.
-
-    Args:
-        df_min: minute counts on a regular grid.
-        rule: bin length (pandas rule).
-        min_coverage: smallest valid fraction of a bin; below it the bin is NaN.
-    Returns:
-        Per channel: {c}_counts (sum), {c}_rate (counts per minute), {c}_rate_err (sqrt(counts) / n_valid); plus
-        n_valid.
-    """
-    valid = df_min.notna().all(axis=1)
-    n_valid = valid.resample(rule).sum()
-    n_total = pd.Series(1, index=df_min.index).resample(rule).sum()
-    counts = df_min.resample(rule).sum(min_count=1)
-    good = (n_valid / n_total) >= min_coverage
-    out = {}
-    for c in df_min.columns:
-        _add_rate_columns(out, c, counts[c].where(good), n_valid)
-    out["n_valid"] = n_valid
-    return pd.DataFrame(out)
 
 
 def channel_groups(columns) -> dict[str, list[str]]:
@@ -127,15 +87,15 @@ def psa_bad_minutes(df: pd.DataFrame, groups: dict[str, list[str]],
 
 def resample_counts_by_group(df_min: pd.DataFrame, groups: dict[str, list[str]], rule: str = "1h",
                              min_coverage: float = 0.8) -> pd.DataFrame:
-    """Like `resample_counts`, but valid minutes are counted PER GROUP (detector head): a head switched off (NaN in
-    its channels) does not invalidate the other groups.
+    """SUM the counts per bin (Poisson error stays sqrt(N)) and normalise by the valid minutes, counted PER GROUP
+    (detector head): a head switched off (NaN in its channels) does not invalidate the other groups.
 
     A minute is valid for a group when all its channels are present; only valid minutes are summed.
 
     Args:
         df_min: minute counts on a regular minute grid (`to_minute_grid`).
         groups: `channel_groups`.
-        rule, min_coverage: as in `resample_counts`.
+        rule: bin length (pandas rule); min_coverage: smallest valid fraction of a bin, below it the bin is NaN.
     Returns:
         Per channel: {c}_counts, {c}_rate (counts per minute), {c}_rate_err; per group: n_valid_{group}. Bins with
         coverage < min_coverage are NaN.
@@ -295,7 +255,7 @@ def causal_baseline(rate: pd.Series, days: int = 14, mask: pd.Series | None = No
         segments: e.g. configuration id -> the baseline is never computed across a config change.
         min_periods: minimum number of valid bins in the window. Pass a fixed value (e.g. 50% of the window);
             None keeps the old rule max(3, len // 1000), which depends on the length of the loaded series
-            (NOTES §5 step 8) and is kept only for scripts/01_preprocess.py.
+            (NOTES §5 step 8); the pipeline always passes a fixed value.
     Returns:
         The baseline on the index of rate (NaN where the window has too few valid bins).
     """
@@ -329,17 +289,6 @@ def poisson_zscore(counts: pd.Series, baseline_rate: pd.Series, n_valid: pd.Seri
     """
     expected = baseline_rate * n_valid
     return (counts - expected) / np.sqrt(expected)
-
-
-def anscombe(counts: pd.Series) -> pd.Series:
-    """Variance-stabilising transform: Poisson -> approx. N(., 1).
-
-    Args:
-        counts: Poisson counts.
-    Returns:
-        2 sqrt(counts + 3/8).
-    """
-    return 2.0 * np.sqrt(counts + 3.0 / 8.0)
 
 
 def robust_std(x: pd.Series) -> float:
@@ -454,6 +403,64 @@ def sep_flag(rate: pd.Series, days: int = 14, n_sigma: float = 5.0) -> pd.Series
     return (rate - med) > n_sigma * mad
 
 
+def _channel_baselines(h: pd.DataFrame, channels: list[str], group_of: dict[str, str], sep: pd.Series, days: int,
+                       segments: pd.Series | None, min_periods: int, verbose: bool) -> dict:
+    """Causal baseline, x_rel and Poisson z of every channel present in h (`derive_hourly`).
+
+    Args:
+        h: hourly table; channels, group_of, segments, verbose: as in `derive_hourly`.
+        sep: sep_flag (hours left out of the baselines); days, min_periods: baseline window and valid bins needed.
+    Returns:
+        {c}_baseline (NaN where <= 0), {c}_xrel and {c}_z for every channel.
+    """
+    out = {}
+    for c in channels:
+        if f"{c}_rate" not in h:
+            if verbose:
+                print(f"  warning: candidate channel {c} not in the data, skipped")
+            continue
+        b = causal_baseline(h[f"{c}_rate"], days, mask=sep, segments=segments, min_periods=min_periods)
+        b = b.where(b > 0)  # channels with a zero median carry no usable baseline
+        out[f"{c}_baseline"] = b
+        out[f"{c}_xrel"] = relative_deviation(h[f"{c}_rate"], b)
+        out[f"{c}_z"] = poisson_zscore(h[f"{c}_counts"], b, h[f"n_valid_{group_of[c]}"])
+    return out
+
+
+def _sep_gcr_flag(h: pd.DataFrame, extra: dict, sep: pd.Series, quiet: pd.Series, sc: dict, group_of: dict[str, str],
+                  sigma_gcr: float | None, flag_reference, fallback: bool) -> tuple[pd.Series, float]:
+    """sep_gcr of `derive_hourly`: SEP contamination of the GCR channel, extended along the SEP decay if configured.
+
+    Args:
+        h: hourly table; extra: derived columns so far (baselines, z, sep_tail); sep: sep_flag; quiet: in scope and
+            not sep_flag; sc: config `psa.sep`; group_of, sigma_gcr: as in `derive_hourly`.
+        flag_reference: reference of a channel for the SEP flags (`derive_hourly`).
+        fallback: z of the GCR channel recomputed against flag_reference (config psa.sep.fallback_reference).
+    Returns:
+        sep_gcr and the sigma of the GCR z used for it.
+    """
+    gc = sc["gcr_channel"]
+    gz = f"{gc}_z"
+    # sep_gcr only near an SEP seen by ch1/ch2 or hi2 (NOTES §2.5): outside, a GCR channel above
+    # its baseline is baseline lag or an instrumental step, not SEP contamination
+    ctx_pad = sc.get("gcr_context_pad_h")
+    ctx = None if ctx_pad is None else sep | extra.get("sep_tail", False)
+    z = poisson_zscore(h[f"{gc}_counts"], flag_reference(gc), h[f"n_valid_{group_of[gc]}"]) \
+        if fallback else extra[gz]
+    if sigma_gcr is None:  # robust std of the normal z, also when the fallback is used
+        sigma_gcr = robust_std(extra[gz][quiet.reindex(extra[gz].index, fill_value=False)])
+    flag, sigma = sep_contamination_flag(
+        z, quiet, sc["gcr_sigma"], sc["gcr_pad_h"], context=ctx,
+        context_pad_h=ctx_pad if ctx_pad is not None else 0, sigma=sigma_gcr)
+    if sc.get("decay_x") is not None:
+        dc = sc.get("decay_channel", "ch1")
+        ratio = h[f"{dc}_rate"] / flag_reference(dc)
+        wd = int(sc.get("decay_window_h", 6))
+        hot = ratio.rolling(wd, center=True, min_periods=max(1, wd // 2)).mean() > sc["decay_x"]
+        flag = extend_while(flag, hot)
+    return flag, sigma
+
+
 def derive_hourly(h: pd.DataFrame, cfg: dict, channels: list[str], group_of: dict[str, str],
                   segments: pd.Series | None = None, in_scope: pd.Series | None = None,
                   sigma_gcr: float | None = None, verbose: bool = False) -> tuple[pd.DataFrame, float | None]:
@@ -485,29 +492,23 @@ def derive_hourly(h: pd.DataFrame, cfg: dict, channels: list[str], group_of: dic
     """
     pc, psa = cfg["preprocessing"], cfg["psa"]
     sc = psa["sep"]
-    rule = pc["resample"]
-    extra = {}
     sep = pd.Series(False, index=h.index)
     for c in psa["sep_channels"]:
         sep |= sep_flag(h[f"{c}_rate"], pc["baseline_days"], pc["sep_sigma"]).fillna(False).astype(bool)
-    extra["sep_flag"] = sep
-    bins_per_day = pd.Timedelta("1D") / pd.Timedelta(rule)
+    extra = {"sep_flag": sep}
+    bins_per_day = pd.Timedelta("1D") / pd.Timedelta(pc["resample"])
     min_periods = int(pc["baseline_min_frac"] * pc["baseline_days"] * bins_per_day)
-    for c in channels:
-        if f"{c}_rate" not in h:
-            if verbose:
-                print(f"  warning: candidate channel {c} not in the data, skipped")
-            continue
-        b = causal_baseline(h[f"{c}_rate"], pc["baseline_days"], mask=sep, segments=segments,
-                            min_periods=min_periods)
-        b = b.where(b > 0)  # channels with a zero median carry no usable baseline
-        extra[f"{c}_baseline"] = b
-        extra[f"{c}_xrel"] = relative_deviation(h[f"{c}_rate"], b)
-        extra[f"{c}_z"] = poisson_zscore(h[f"{c}_counts"], b, h[f"n_valid_{group_of[c]}"])
+    extra.update(_channel_baselines(h, channels, group_of, sep, pc["baseline_days"], segments, min_periods, verbose))
     fallback = bool(sc.get("fallback_reference", False))
 
     def flag_reference(c: str) -> pd.Series:
-        """Reference of channel c for the SEP flags: its causal baseline, completed by the fallback."""
+        """Reference of a channel for the SEP flags: its causal baseline, completed by the fallback.
+
+        Args:
+            c: channel (its {c}_rate column).
+        Returns:
+            The reference rate on the index of h (NaN where neither is available).
+        """
         b = extra.get(f"{c}_baseline")
         if b is None:
             b = causal_baseline(h[f"{c}_rate"], pc["baseline_days"], mask=sep, segments=segments,
@@ -525,25 +526,8 @@ def derive_hourly(h: pd.DataFrame, cfg: dict, channels: list[str], group_of: dic
         extra["sep_tail"] = sep_tail_flag(tx, sc["tail_window_h"], sc["tail_xrel"])
     scope = in_scope if in_scope is not None else pd.Series(True, index=h.index)
     quiet = scope & ~sep
-    gc = sc["gcr_channel"]
-    gz = f"{gc}_z"
     sigma = None
-    if gz in extra:
-        # sep_gcr only near an SEP seen by ch1/ch2 or hi2 (NOTES §2.5): outside, a GCR channel above
-        # its baseline is baseline lag or an instrumental step, not SEP contamination
-        ctx_pad = sc.get("gcr_context_pad_h")
-        ctx = None if ctx_pad is None else sep | extra.get("sep_tail", False)
-        z = poisson_zscore(h[f"{gc}_counts"], flag_reference(gc), h[f"n_valid_{group_of[gc]}"]) \
-            if fallback else extra[gz]
-        if sigma_gcr is None:  # robust std of the normal z, also when the fallback is used
-            sigma_gcr = robust_std(extra[gz][quiet.reindex(extra[gz].index, fill_value=False)])
-        extra["sep_gcr"], sigma = sep_contamination_flag(
-            z, quiet, sc["gcr_sigma"], sc["gcr_pad_h"], context=ctx,
-            context_pad_h=ctx_pad if ctx_pad is not None else 0, sigma=sigma_gcr)
-        if sc.get("decay_x") is not None:
-            dc = sc.get("decay_channel", "ch1")
-            ratio = h[f"{dc}_rate"] / flag_reference(dc)
-            wd = int(sc.get("decay_window_h", 6))
-            hot = ratio.rolling(wd, center=True, min_periods=max(1, wd // 2)).mean() > sc["decay_x"]
-            extra["sep_gcr"] = extend_while(extra["sep_gcr"], hot)
+    if f"{sc['gcr_channel']}_z" in extra:
+        extra["sep_gcr"], sigma = _sep_gcr_flag(h, extra, sep, quiet, sc, group_of, sigma_gcr, flag_reference,
+                                                fallback)
     return pd.DataFrame(extra, index=h.index), sigma

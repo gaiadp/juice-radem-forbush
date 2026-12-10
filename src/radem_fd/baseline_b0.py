@@ -33,6 +33,7 @@ MODES = ("literal", "gaps")
 
 
 def _check_mode(mode: str) -> None:
+    """Raise ValueError if `mode` is not one of MODES."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, not {mode!r}")
 

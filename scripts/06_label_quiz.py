@@ -27,6 +27,7 @@ MIN_LABEL_COVERAGE = 0.1  # panels whose labelled part is almost all gap are lef
 
 
 def main():
+    """Build the quiz panels, the HTML page and the answer key."""
     cfg = load_config()
     qc, per = cfg["label_quiz"], cfg["period"]
     h = pd.read_parquet(path(cfg, "psa_hourly"))

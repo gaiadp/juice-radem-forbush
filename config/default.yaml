@@ -13,7 +13,7 @@ paths:
   interim_dir: data/interim
   processed_dir: data/processed
   figures_dir: results/figures
-  report_figures_dir: report/figures              # figures used in the report (versioned)
+  report_figures_dir: report/figures              # figures of the report only (scripts/30_report_figures.py, versioned)
   tables_dir: results/tables
   models_dir: models
 
@@ -354,6 +354,8 @@ label_quiz:
   collector_url: ""           # Apps Script web app for the answers (scripts/apps_script/label_quiz_collector.gs); "" = CSV only. Set in config/local.yaml
   submit_token: ""            # written in the page: stops random POSTs, not a secret (config/local.yaml)
   export_token: ""            # read access for scripts/07_fetch_quiz_answers.py: only in config/local.yaml, never in the page
+  annotator_aliases:          # name typed in a later send -> annotator it stands for (only the last send counts)
+    "Olivier test 2": "Olivier"   # 08/12: same submission_id as Olivier's send of 27/11, revised answers (decision 10/12)
 
 # Detector thresholds at the operating point, 0.5 false alarms per month (calibrated 30/11 on all of
 # Config 2: mirror test of scripts/11_threshold_calibration.py; the null-data estimates of
@@ -460,14 +462,10 @@ other_instruments:
       spacecraft: Mars
       signature: unclear
       note: "counts only (no field or plasma moments), one block per day; nothing distinctive in the window apart from one isolated spike sample on 13/12 (spikes on 5 other days too); background counts x10 on 18-20/12, together with an SEP at JUICE (16-19/12), 4-7 d after the window"
-    - reference_time: "2024-12-29 15:00"
-      spacecraft: STEREO-A
-      signature: unclear
-      note: "nothing in the window; shock-like jump 10 h after it (31/12 23 h: |B| 12 -> 22 nT, V 387 -> 448 km/s, Np x3), then strong field with a smooth rotation: matches the CME of the nearest NASA prediction (Glancing Blow at JUICE 31/12 04 h, expected at STEREO-A ~31/12 21 h); the B1 onset at JUICE is 31/12 06 h"
     - reference_time: "2025-01-04 03:00"
       spacecraft: STEREO-A
       signature: "yes"
-      note: "shock-like jump in the window (03/01 21 h: V 349 -> 422 km/s, |B| 8 -> 15 nT, Np up to 46 cm-3), then ~1.5 d of low proton temperature (27-50 kK) with decreasing speed (468 -> 372 km/s): CME at STEREO-A, 17 deg from JUICE; at JUICE the FD starts 40-49 h after the prediction, after a large SEP"
+      note: "shock-like jump in the window (03/01 21 h: V 349 -> 422 km/s, |B| 8 -> 15 nT, Np up to 46 cm-3), then ~1.5 d of low proton temperature (27-50 kK) with decreasing speed (468 -> 372 km/s): CME at STEREO-A, 17 deg from JUICE; at JUICE the FD starts 40-49 h after the prediction, after a large SEP; STEREO-A (0.97 AU) sees it ~2 d before the FD at JUICE (0.64 AU), so possibly another of the 3 CMEs of the row"
     - reference_time: "2026-05-24 11:19"
       spacecraft: STEREO-A
       signature: "no"

@@ -284,6 +284,7 @@ def classify_candidates(onsets, gold: pd.DataFrame, tol_h: float) -> pd.DataFram
 
 
 def _ci(values: np.ndarray, rng, n_boot: int) -> tuple[float, float]:
+    """Bootstrap 95 % interval of the mean of `values` (NaN without values)."""
     if len(values) == 0:
         return np.nan, np.nan
     b = rng.choice(values, size=(n_boot, len(values)), replace=True).mean(axis=1)

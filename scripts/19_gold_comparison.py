@@ -26,6 +26,7 @@ from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
 
 
 def main():
+    """Recall, precision and onset error of every catalogue against the gold set."""
     cfg = load_config()
     gc = cfg["gold"]
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])

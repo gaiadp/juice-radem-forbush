@@ -15,13 +15,13 @@ data/
 │   │                                 #   PSA_<date>_<time>/juice_radem/data_raw/<phase>/{sc,hk}/YYYYMM/*.cdf
 │   │                                 #   several PSA_* folders are fine: do not merge them (the loader
 │   │                                 #   searches data/raw/psa/ recursively)
+│   ├── edac/EDAC_forward_diff.xls    # JUICE EDAC counters (CSV despite the .xls extension), see Sources
 │   ├── tutors/                       # tutors' previous work (Adel): matching table + FD catalogue
 │   ├── stereo_a/                     # STEREO-A field and plasma, downloaded by scripts/31_other_instruments.py
 │   └── mex/MEX_counts.png            # Mars Express summary plot of Dec 2024 (tutors, 08/12/2026)
-├── interim/                          # produced by scripts/: radem_psa_minutes.parquet, radem_psa_hourly.parquet
-│                                     #   (PSA pipeline), radem_hourly.pkl (older CSV version)
+├── interim/                          # produced by scripts/00 and 01: radem_psa_minutes.parquet, radem_psa_hourly.parquet
 └── processed/                        # windows, features, synthetic datasets
-    └── synthetic_v2/                   # scripts/10_build_dataset.py (NOTES §6.3 "Dataset builder"); read with radem_fd.dataset.load
+    └── synthetic_v4/                 # scripts/10_build_dataset.py (NOTES §6.3 "Dataset builder"); read with radem_fd.dataset.load
 ```
 
 ## Sources
@@ -63,6 +63,12 @@ data/
 - **Tutors' previous analysis**: `matching_date_collection_html_links_correctedv3.xlsx`
   (prediction ↔ FD manual match: Yes / Maybe / No / Unevaluated) and
   `possible forbush_noJuno.xlsx` (backward catalogue of candidate FDs with certainty).
+- **JUICE EDAC counters**: `EDAC_forward_diff.xls`, sent by Adel (email of 07/12/2026). Despite the extension it is a
+  comma-separated text file: columns `time`, `CST10720 - AVG - 1 Non [JUICE]`, `CST10721 - …`, `CST01577 - …`; hourly
+  counts obtained by forward differences of the cumulative counters, 19/05/2023 → 21/10/2026, no cleaning (12 gaps:
+  the first hour after a gap holds the counts of the whole gap). Put it in `data/raw/edac/` and add
+  `edac_csv: data/raw/edac/EDAC_forward_diff.xls` to `config/local.yaml` (used only by `notebooks/03_edac_quicklook_cb.ipynb`).
+  Reference method: Viet et al., IAC 2024 (`IAC_2024_final_viet.pdf`, sent by Olivier, same folder).
 
 ## Known format quirks (handled in `src/radem_fd/io.py` unless marked *to do*)
 - `Juice_impacts_2024...csv`: `;` separator, dates `dd/mm/yyyy HH:MM`.
