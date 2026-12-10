@@ -857,8 +857,11 @@ NASA predictions ─────────────────────
      CSV to a Google Apps Script web app bound to a Google Sheet of the team
      (`scripts/apps_script/label_quiz_collector.gs`): one sheet per quiz version, a log of the submissions, optional
      e-mail with the CSV attached. The CSV download stays as fallback (networks that block Google, offline use).
-     An annotator can send several times: only the last submission counts (`src/radem_fd/quiz_answers.py`,
-     same rule for CSV files e-mailed later); `scripts/07_fetch_quiz_answers.py` downloads the answers with a read
+     An annotator can send several times: only the last send counts (`src/radem_fd/quiz_answers.py`,
+     same rule for CSV files e-mailed later). A send is one `received_utc`, not one `submission_id`: the page
+     re-sends under the same id (browser storage), so until 10/12 the old and new marks of Beatriz, Miho and Olivier
+     were counted together. A second name for the same person goes in `label_quiz.annotator_aliases` (10/12:
+     "Olivier test 2" = Olivier, same `submission_id`, his revised answers of 08/12); `scripts/07_fetch_quiz_answers.py` downloads the answers with a read
      token kept only in `config/local.yaml`. The page holds only panel codes, so blinding is unchanged; it does
      hold the collector URL and a submit token (stops random POSTs only, not a secret). The intro tells annotators
      that name, background and labels are stored in a Google Sheet of the team. Without `collector_url` in the
@@ -898,6 +901,11 @@ NASA predictions ─────────────────────
      31 events (2 / 10 / 19), i.e. more events but fewer certain ones; at 18 candidates the recall on certain +
      probable and the strict precision are unchanged for B1 (0.92, 0.65), B2 (0.75, 0.50), `m1_v4` (0.67, 0.44)
      and the logistic baseline (0.75, 0.50); M2 0.58 → 0.67. The comparison does not depend on the team's answers.
+     **Update 10/12** (new answers of Miho Janvier 07/12 and Marco Pinto 08/12, Olivier's and Beatriz's revised
+     answers of 08/12, last send only): 5 tutors (Adel, Beatriz Sanchez-Cano, Marco Pinto, Miho Janvier, Olivier),
+     25 events (2 certain / 9 probable / 14 uncertain). The quiz gold set is used only for evaluation: the training
+     set leaves out the SEP episodes near the reference FDs of the config (`channel_selection.reference_fds`), not
+     near the quiz events, so the models were not retrained for it.
 
 
 *Optional extensions (only if time):* self-training (add high-confidence real detections as pseudo-labels and retrain); PU-learning using NASA *Impact* as unlabeled-positive mix — **only as an ablation**, clearly declaring the circularity.

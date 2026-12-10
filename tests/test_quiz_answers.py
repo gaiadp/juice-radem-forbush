@@ -44,6 +44,25 @@ def test_manual_csv_and_collector_mix(tmp_path):
     assert list(last["submission_id"]) == ["file:" + f.name]  # e-mailed later than the online submission
 
 
+def test_resend_with_same_id_keeps_only_the_last_send():
+    # the page re-sends under the same submission_id: the marks of the old send must not be counted
+    text = "\n".join([HEAD] + _rows("2026-11-24T15:00:00.000Z", "s1", "Bea", "fd_marked", events=1)
+                     + _rows("2026-12-08T14:00:00.000Z", "s1", "Bea", "fd_marked", events=3))
+    last = qa.latest_submissions(qa.read_collector_csv(text))
+    assert (last["received_utc"] == "2026-12-08T14:00:00.000Z").all()
+    assert (last["record_type"] == "event").sum() == 3
+
+
+def test_alias_counts_as_the_same_annotator():
+    text = "\n".join([HEAD] + _rows("2026-11-27T10:00:00.000Z", "s1", "Olivier", "no_fd")
+                     + _rows("2026-12-08T14:00:00.000Z", "s1", "Olivier test 2", "fd_marked", events=2))
+    df = qa.read_collector_csv(text)
+    last = qa.latest_submissions(df, {"Olivier test 2": "Olivier"})
+    assert set(last["annotator"]) == {"Olivier"} and (last["record_type"] == "event").sum() == 2
+    assert len(qa.latest_submissions(df)["annotator"].unique()) == 2  # without the alias: two annotators
+    assert qa.summary(df, {"Olivier test 2": "Olivier"})["submissions"].tolist() == [2]
+
+
 def test_collector_error_is_raised():
     try:
         qa.read_collector_csv('{"ok":false,"error":"bad token"}')

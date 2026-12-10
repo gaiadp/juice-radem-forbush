@@ -130,6 +130,21 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
 - [ ] C — Onset refinement: Poisson fit of the parametric profile on the candidates of the chosen detector → onset ± uncertainty (§6.4)
 - [ ] B — Final run on the whole scope (01/12/2024 → 06/07/2026) → FD catalogue + NASA matching table v1 (±24 h main, ±12 h), lag distribution, graded validation (§1.4, §6.4)
 - [ ] All — Choose the final pipeline from the cross-validation (comparison table B0–M2, §7.4, §8), retrain it on all folds, then test it on the gold set; report outline + list of figures (§9)
+- [x] **Gold set update and rerun (10/12, Gaia, before the freeze; change of plan: rerun first, then merge the EDAC
+  and other-instruments branches):** new quiz answers (Miho Janvier 07/12, Marco Pinto 08/12, revised answers of
+  Beatriz and Olivier 08/12). Bug fixed: only the last *send* of each annotator counts (the page re-sends under the
+  same `submission_id`, so old and new marks were summed), `label_quiz.annotator_aliases` ("Olivier test 2" =
+  Olivier). Gold set: 5 tutors, 25 events (2 certain / 9 probable / 14 uncertain; was 26: 4 / 8 / 14). The training
+  does not use the quiz gold set (NOTES §6.3), so 02–16 were rerun once (outputs equal in substance to 03/12: M1
+  held-out AP mean 0.863, LR 0.785), M2 not retrained: new option `scripts/23_train_m2.py --eval-saved` (held-out
+  scores and metrics of the versioned models, needed by scripts 21 and 24; AP held-out 0.83 / 0.84 / 0.93 / 0.89 /
+  0.85 as on 03/12); then 20, 05, 19, 21, 22, 25, 27, 28, 30. Numbers in LOGBOOK 10/12; the report text still has
+  the 03/12 numbers (to update after the merge of the two branches)
+  - [ ] Merge `main` into `gaia/edac-events` and `gaia/other-instruments`: rerun notebooks 03 / 03b with the new gold
+    set (11 certain / probable FDs instead of 12: the 87 % / 5.4 counts change), fix `results/solar_mach/
+    fd_without_nasa_prediction.csv` (row 29/12/2024 matches no current catalogue group; 05/02/2025 now probable)
+    and the STEREO-A row of 29/12/2024 in `aligned_spacecraft_check.csv`; then merge both branches into `main`
+  - [ ] Report: numbers of Table I, abstract and text from the new `summary_comparison.csv`
 - [ ] Freeze experiments Thu 10 Dec (only fixes afterwards)
 
 ### Phase 4 · 10 Dec → **Thu 17 Dec 16:00** — final results, report, submission

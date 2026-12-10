@@ -108,7 +108,7 @@ rounded; "–" means short (a few seconds) or not measured.
 | 15 | `python scripts/15_m1_features.py` | `data/processed/synthetic_v4/m1_features_v2/`, `results/tables/m1_feature_check.csv` | ~2.5 min |
 | 16 | `python scripts/16_train_m1.py` (`--model logreg` for the baseline) | `models/m1_v4/`, `results/tables/m1_cv_metrics_<version>.csv`, `m1_importance_<version>.csv` | ~3.5 min |
 | 17 | `python scripts/17_m1_hyperparams.py` | `results/tables/m1_hyperparams*_<version>.csv`, `results/figures/m1_hyperparams_<version>.png` | ~7 min |
-| 23 | `python scripts/23_train_m2.py` (`--score-only`: use the saved models) | `models/m2_v1/`, `results/tables/m2_cv_metrics_m2_v1.csv` | ~45 min on CPU (`--score-only`: seconds) |
+| 23 | `python scripts/23_train_m2.py` (`--score-only`: real series with the saved models; `--eval-saved`: also their held-out scores and metrics, needed by 21 and 24) | `models/m2_v1/`, `results/tables/m2_cv_metrics_m2_v1.csv` | ~45 min on CPU (`--score-only`: seconds) |
 | 20 | `python scripts/20_m1_catalogue.py --far 0.5 1` (`--detector M2` for M2) | `results/tables/candidates_M1_<tag>.csv` | – |
 | 19 | `python scripts/19_gold_comparison.py` | `results/tables/gold_{comparison,matches}.csv` | – |
 | 21 | `python scripts/21_summary_table.py` (needs 05 for every catalogue) | `results/tables/summary_comparison.csv` | – |
