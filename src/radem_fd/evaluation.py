@@ -443,3 +443,107 @@ def depth_matched_sample(real, synthetic, n_per_real: int, n_bins: int = 5, rng=
             continue
         out.append(rng.choice(pool, size=k, replace=len(pool) < k))
     return np.sort(np.concatenate(out)) if out else np.empty(0, dtype=int)
+
+
+# ------------------------------------------------------------------------------------------------
+# Onset errors of two detectors on the same events (scripts/32_onset_paired.py, NOTES §8)
+# ------------------------------------------------------------------------------------------------
+def error_summary(lag) -> dict:
+    """Bias and spread of signed onset errors (detector - reference, hours; NaN = missed, ignored).
+
+    Mean square error = bias² + spread² (bias-variance split): a constant bias can be removed by shifting every
+    onset, the spread cannot.
+
+    Args:
+        lag: signed errors.
+    Returns:
+        n, mean (bias), median, sd (ddof 1), mae, rmse; NaNs without errors.
+    """
+    x = np.asarray(lag, dtype=float)
+    x = x[~np.isnan(x)]
+    if not len(x):
+        return {"n": 0, "mean": np.nan, "median": np.nan, "sd": np.nan, "mae": np.nan, "rmse": np.nan}
+    return {"n": len(x), "mean": float(x.mean()), "median": float(np.median(x)),
+            "sd": float(x.std(ddof=1)) if len(x) > 1 else np.nan, "mae": float(np.abs(x).mean()),
+            "rmse": float(np.sqrt((x ** 2).mean()))}
+
+
+def paired_onset_comparison(lag_a, lag_b, n_boot: int = 2000, seed: int = 0, level: float = 0.95) -> dict:
+    """Onset errors of detectors a and b on the reference events both find: d_i = |e_a,i| - |e_b,i| (> 0: b is
+    closer to the reference on event i). Unlike two MAEs, each on the events its detector finds, the comparison
+    is on the same events.
+
+    Args:
+        lag_a, lag_b: signed errors of a and b on the same reference events, aligned (NaN = missed).
+        n_boot: bootstrap resamples of the events; seed: random seed; level: coverage of the interval.
+    Returns:
+        n_common; mae_a, mae_b on the common events; delta_mean (mean of d) with its bootstrap percentile interval
+        delta_lo, delta_hi (events resampled with replacement); b_closer, a_closer, ties; sign_p (exact two-sided
+        sign test of d, ties dropped).
+    """
+    a, b = np.asarray(lag_a, dtype=float), np.asarray(lag_b, dtype=float)
+    both = ~np.isnan(a) & ~np.isnan(b)
+    d = np.abs(a[both]) - np.abs(b[both])
+    out = {"n_common": int(both.sum()), "mae_a": np.nan, "mae_b": np.nan, "delta_mean": np.nan,
+           "delta_lo": np.nan, "delta_hi": np.nan, "b_closer": int((d > 0).sum()), "a_closer": int((d < 0).sum()),
+           "ties": int((d == 0).sum()), "sign_p": sign_test_p(d)}
+    if len(d):
+        boot = np.random.default_rng(seed).choice(d, size=(n_boot, len(d)), replace=True).mean(axis=1)
+        q = (1 - level) / 2
+        out.update({"mae_a": float(np.abs(a[both]).mean()), "mae_b": float(np.abs(b[both]).mean()),
+                    "delta_mean": float(d.mean()), "delta_lo": float(np.quantile(boot, q)),
+                    "delta_hi": float(np.quantile(boot, 1 - q))})
+    return out
+
+
+def synthetic_onset_errors(scores: pd.DataFrame, events: pd.DataFrame, thr: float, window_h=(-48, 72),
+                           min_depth: float = 0.02) -> pd.DataFrame:
+    """Onset error of a score-series detector (M1, LR, M2) on the injected FDs of its held-out windows. An FD is
+    detected when an hour of its window is scored above `thr` within [onset + window_h[0], onset + window_h[1]]
+    (as scripts 11 and 21); the detected onset is the highest-scored hour of that range (the peak, as the
+    catalogues of scripts/20).
+
+    Args:
+        scores: held-out hours (window_id, time UTC, score); events: injected events (window_id, kind, in_visible,
+            onset UTC, depth_gcr); thr: threshold of the catalogue.
+        window_h: detection range around the injected onset (hours); min_depth: FDs not deeper than this are left out.
+    Returns:
+        One row per FD of the scored windows: window_id, onset, depth_gcr, detected, err_h (peak - onset, hours;
+        NaN if missed).
+    """
+    fd = events[(events["kind"] == "fd") & events["in_visible"].astype(bool) & (events["depth_gcr"] > min_depth)]
+    fd = fd[fd["window_id"].isin(set(scores["window_id"]))]
+    t0, hour = pd.Timestamp("2020-01-01", tz="UTC"), pd.Timedelta("1h")
+    by = {w: (((g["time"] - t0) / hour).to_numpy(dtype=float), g["score"].to_numpy())
+          for w, g in scores.groupby("window_id")}
+    rows = []
+    for w, onset, depth in zip(fd["window_id"], fd["onset"], fd["depth_gcr"]):
+        th, s = by[w]
+        x = th - (onset - t0) / hour
+        m = (x >= window_h[0]) & (x <= window_h[1])
+        hit = bool(m.any() and s[m].max() > thr)
+        rows.append({"window_id": w, "onset": onset, "depth_gcr": depth, "detected": hit,
+                     "err_h": float(x[m][np.argmax(s[m])]) if hit else np.nan})
+    return pd.DataFrame(rows, columns=["window_id", "onset", "depth_gcr", "detected", "err_h"])
+
+
+def load_heldout(run_dir) -> tuple[pd.DataFrame, pd.DataFrame] | None:
+    """Held-out score series of a model run (scores-fold-*.parquet of scripts/16 or 23, all folds) and the injected
+    events of its dataset (two folders up: <dataset>/<features>/<m1> or <dataset>/m2/<m2>).
+
+    Args:
+        run_dir: folder of the run (column `source` of the M1 / M2 catalogues).
+    Returns:
+        (scores: window_id, type, time UTC, score; events with onset UTC), or None if the run has no score file.
+    """
+    from pathlib import Path
+    d = Path(run_dir)
+    files = sorted(d.glob("scores-fold-*.parquet"))
+    if not files:
+        return None
+    sc = pd.concat([pd.read_parquet(f, columns=["window_id", "type", "time", "score"]) for f in files],
+                   ignore_index=True)
+    sc["time"] = pd.to_datetime(sc["time"], utc=True)
+    ev = pd.read_parquet(d.parent.parent / "events.parquet")
+    ev["onset"] = pd.to_datetime(ev["onset"], utc=True)
+    return sc, ev

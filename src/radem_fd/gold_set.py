@@ -291,6 +291,25 @@ def _ci(values: np.ndarray, rng, n_boot: int) -> tuple[float, float]:
     return float(np.quantile(b, 0.025)), float(np.quantile(b, 0.975))
 
 
+def event_lags(onsets, gold: pd.DataFrame, key: pd.DataFrame, panels: pd.DataFrame,
+               levels=LEVELS["probable+"], tol_h: float = 48) -> pd.Series:
+    """Signed onset error of a catalogue on every gold event of the given levels, with the matching of
+    `compare_catalogue` (candidates inside the labelled parts, one-to-one within tol_h): the errors behind its
+    onset MAE, one per event, so that two catalogues can be compared on the same events.
+
+    Args:
+        onsets: candidate onsets; gold: gold events (`consensus`); key: `read_key`; panels: `answer_tables`.
+        levels: levels of the gold events kept; tol_h: matching tolerance (hours).
+    Returns:
+        lag_h = detector onset - gold onset (hours) indexed by event_id, NaN where the event is missed.
+    """
+    t = pd.DatetimeIndex(pd.to_datetime(pd.Series(onsets), utc=True)).sort_values()
+    t = t[labelled_mask(t, key, panels)]
+    g = gold[gold["level"].isin(levels)].sort_values("onset")
+    m = match_events(t, g["onset"], tol_h) if len(g) else pd.DataFrame(columns=["lag_h"])
+    return pd.Series(m["lag_h"].to_numpy(dtype=float), index=g["event_id"].to_numpy(), name="lag_h")
+
+
 def compare_catalogue(name: str, onsets, gold: pd.DataFrame, key: pd.DataFrame, panels: pd.DataFrame,
                       tol_h: float = 48, n_boot: int = 2000, seed: int = 0) -> tuple[dict, pd.DataFrame]:
     """Metrics of one catalogue against the gold set, with the candidates inside the labelled parts only.

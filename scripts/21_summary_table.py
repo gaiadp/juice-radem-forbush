@@ -33,7 +33,7 @@ import pandas as pd  # noqa: E402
 from radem_fd import gold_set as gs  # noqa: E402
 from radem_fd.calibration import corrected_recall  # noqa: E402
 from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
-from radem_fd.evaluation import group_lags, median_ci  # noqa: E402
+from radem_fd.evaluation import group_lags, load_heldout, median_ci  # noqa: E402
 
 BINS = [(0.02, 0.03), (0.03, 0.05), (0.05, 0.08), (0.05, 1.0)]
 H = pd.Timedelta("1h")
@@ -153,17 +153,7 @@ def m1_data(src: str, cache: dict):
     """Held-out score series and events of the M1 run in folder src (<dataset>/<features>/<m1>), read once and
     kept in `cache` (several catalogues come from the same run); None if the run has no score file."""
     if src not in cache:
-        d = REPO_ROOT / src
-        files = sorted(d.glob("scores-fold-*.parquet"))
-        if not files:
-            cache[src] = None
-        else:
-            sc = pd.concat([pd.read_parquet(f, columns=["window_id", "type", "time", "score"]) for f in files],
-                           ignore_index=True)
-            sc["time"] = pd.to_datetime(sc["time"], utc=True)
-            ev = pd.read_parquet(d.parent.parent / "events.parquet")
-            ev["onset"] = pd.to_datetime(ev["onset"], utc=True)
-            cache[src] = (sc, ev)
+        cache[src] = load_heldout(REPO_ROOT / src)
     return cache[src]
 
 

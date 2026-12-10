@@ -10,6 +10,10 @@ Usage (from the repo root):
     python scripts/16_train_m1.py                   # all folds
     python scripts/16_train_m1.py --folds 0         # one fold (quick look)
     python scripts/16_train_m1.py --no-importance   # skip the permutation importance (faster)
+    python scripts/16_train_m1.py --eval-saved      # no training: scores, metrics and importance of the saved
+                                                    # models of <models_dir>/<m1.version>/ (the versioned m1_v4)
+With --eval-saved the models are read, not written: every machine gets the M1 of the report (training is not
+reproducible to the last bit across machines: the multithreaded histogram sums of the boosting differ).
 Input : <processed_dir>/<dataset.version>/<features.version>/ (scripts/15_m1_features.py)
 Output: .../<features.version>/<m1.version>/scores-fold-<k>.parquet (window_id, fold, type, time, label, train,
         ev_row, ev_dt_h, ev_depth_gcr, score), null_scores.parquet (time, block, fold, near_real, score),
@@ -110,6 +114,8 @@ def parse_args():
                     help="logreg: linear baseline on the same features (default output <m1.version>_logreg)")
     ap.add_argument("--only-families", nargs="*", default=None,
                     help="train on these feature families only (e.g. b2), instead of config m1.only_families")
+    ap.add_argument("--eval-saved", action="store_true",
+                    help="no training: held-out scores, null scores and metrics of the saved models")
     return ap.parse_args()
 
 
@@ -126,29 +132,45 @@ def m1_config(cfg: dict, args) -> dict:
     return mc
 
 
-def train_fold(k, a, null, cols, cfg, model_name, out: Path, m_dir: Path):
-    """Train on the training anchors of the other folds, save the model, and score every hour of the held-out
-    windows (scores-fold-<k>.parquet) and of the held-out null data.
+def fold_model(k, a, cols, cfg, model_name, m_dir: Path, saved: bool):
+    """Model of fold k: trained on the training anchors of the other folds and saved (fold-<k>.joblib), or, with
+    `saved`, read from that file (the features must be the ones it was trained on).
 
     Args:
-        k: held-out fold; a: all the anchors; null: the null hours; cols: input features.
-        cfg: config; model_name: "gbm" or "logreg".
-        out, m_dir: output folders of the scores and of the models.
+        k: held-out fold; a: all the anchors; cols: input features.
+        cfg: config; model_name: "gbm" or "logreg"; m_dir: folder of the models; saved: read instead of train.
     Returns:
-        model, training anchors, held-out hours with `score`, null hours of fold k with `score`.
+        model, training anchors of fold k.
     """
     import joblib
     tr = a[(a["fold"] != k) & a["train"] & (a["label"] >= 0)]
+    f = m_dir / f"fold-{k}.joblib"
+    if saved:
+        d = joblib.load(f)
+        if list(d["columns"]) != list(cols):
+            sys.exit(f"{f}: trained on other features than the current ones ({len(d['columns'])} vs {len(cols)})")
+        return d["model"], tr
     model = mdl.build_model(cfg, model_name)
     model.fit(tr[cols], (tr["label"] == 1).to_numpy())
-    joblib.dump({"model": model, "columns": cols, "fold": k}, m_dir / f"fold-{k}.joblib")
+    joblib.dump({"model": model, "columns": cols, "fold": k}, f)
+    return model, tr
 
+
+def score_fold(k, model, a, null, cols, out: Path):
+    """Score every hour of the held-out windows of fold k (scores-fold-<k>.parquet) and of its null hours.
+
+    Args:
+        k: held-out fold; model: model of fold k; a: all the anchors; null: the null hours; cols: input features.
+        out: output folder of the scores.
+    Returns:
+        held-out hours with `score`, null hours of fold k with `score`.
+    """
     va = a[a["fold"] == k].copy()
     va["score"] = model.predict_proba(va[cols])[:, 1].astype("float32")
     va[META + ["gcr_xrel", "score"]].to_parquet(out / f"scores-fold-{k}.parquet", index=False)
     nk = null[null["fold"] == k][["time", "block", "fold", "near_real"]].copy()
     nk["score"] = model.predict_proba(null.loc[nk.index, cols])[:, 1].astype("float32")
-    return model, tr, va, nk
+    return va, nk
 
 
 def null_score_quantiles(nk: pd.DataFrame) -> dict:
@@ -205,10 +227,14 @@ def main():
           f"{mc.get('only_families')}); {len(a)} hours in "
           f"{a['window_id'].nunique()} windows; {len(null)} null hours")
     folds = args.folds if args.folds is not None else sorted(int(k) for k in a["fold"].unique())
+    missing = [k for k in folds if not (m_dir / f"fold-{k}.joblib").exists()]
+    if args.eval_saved and missing:
+        sys.exit(f"--eval-saved: no saved model for folds {missing} in {m_dir}")
 
     metrics, imps, null_scores = [], [], []
     for k in folds:
-        model, tr, va, nk = train_fold(k, a, null, cols, cfg, args.model, out, m_dir)
+        model, tr = fold_model(k, a, cols, cfg, args.model, m_dir, saved=args.eval_saved)
+        va, nk = score_fold(k, model, a, null, cols, out)
         null_scores.append(nk)
         m = fold_metrics(k, model, cols, tr, va)
         m.update(null_score_quantiles(nk))

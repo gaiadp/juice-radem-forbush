@@ -305,6 +305,13 @@ evaluation:
                                # must not end up among the events "without")
     n_boot: 2000               # bootstrap resamples of the events (95 % interval of W)
     n_uniform: 1000            # draws of uniform random times (second null)
+  # Onset errors of the detectors of `report.detectors` on the same certain + probable gold events
+  # (scripts/32_onset_paired.py, NOTES §8). The onset bias of each detector is measured on synthetic FDs only,
+  # never on the gold set; bootstrap resamples and seed from `gold`.
+  onset_paired:
+    synthetic_far: 0.5         # B0 / B1 / B2: injections of scripts/11 at this false-alarm rate (that of the catalogues)
+    min_depth: 0.02            # synthetic FDs deeper than this (the label threshold of the dataset builder)
+    window_h: [-48, 72]        # detected = within [onset - 48 h, onset + 72 h] of the injected onset (scripts 11, 21)
   # FDs shown in detail to the tutors (scripts/28_fd_details.py, PLAN phase 3, NOTES §6.4): gold-set onsets
   # (annotator consensus) of certain / probable events with a NASA forecast within +-24 h
   fd_details:

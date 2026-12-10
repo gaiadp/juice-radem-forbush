@@ -42,7 +42,7 @@ logistic regression as its baseline) and M2 (1D CNN). M1 and M2 are trained only
 │   ├── quiz_answers.py       # collection of the quiz answers
 │   ├── gold_set.py           # gold set from the quiz answers, comparison of the catalogues with it
 │   ├── tutors.py             # the tutors' previous tables in clean form
-│   ├── evaluation.py         # event matching, NASA comparison, summary metrics
+│   ├── evaluation.py         # event matching, NASA comparison, summary metrics, paired onset errors
 │   ├── epoch.py              # superposed epoch analysis around the NASA predictions
 │   ├── plotting.py           # quick-look figures (tutors' layout) and B2 event figures
 │   ├── insitu.py             # spacecraft aligned with JUICE: expected CME arrival, STEREO-A field + plasma
@@ -52,13 +52,13 @@ logistic regression as its baseline) and M2 (1D CNN). M1 and M2 are trained only
 ├── results/{figures,tables}/ # generated outputs (tables and figures are not versioned, except the report figures)
 ├── models/                   # pre-trained fold models of M1 and M2 (m1_v4, m2_v1), versioned
 ├── report/                   # LaTeX report (4 pages + references, ethics, appendices) and its figures
-└── tests/                    # pytest, 155 tests, no real data needed
+└── tests/                    # pytest, 167 tests, no real data needed
 ```
 
 ## Setup
 
 Use the conda environment: it pins every library, including PyTorch (CUDA build if an NVIDIA GPU is found, CPU
-build otherwise; no GPU is needed). The code was run with Python 3.14 and all 155 tests pass in this environment.
+build otherwise; no GPU is needed). The code was run with Python 3.14 and all 167 tests pass in this environment.
 Run the commands from the repository root.
 
 ```bash
@@ -107,7 +107,7 @@ rounded; "–" means short (a few seconds) or not measured.
 | 13 | `python scripts/13_b2_variants.py` | `results/tables/b2_variants_*.csv` | ~15 min |
 | 14 | `python scripts/14_null_thresholds.py [--recall]` | `results/tables/null_*.csv` | ~10 s (`--recall` ~6 min) |
 | 15 | `python scripts/15_m1_features.py` | `data/processed/synthetic_v4/m1_features_v2/`, `results/tables/m1_feature_check.csv` | ~2.5 min |
-| 16 | `python scripts/16_train_m1.py` (`--model logreg` for the baseline) | `models/m1_v4/`, `results/tables/m1_cv_metrics_<version>.csv`, `m1_importance_<version>.csv` | ~3.5 min |
+| 16 | `python scripts/16_train_m1.py` (`--model logreg` for the baseline; `--eval-saved`: no training, scores of the versioned `models/m1_v4/`, i.e. the M1 of the report on any machine) | `models/m1_v4/`, `results/tables/m1_cv_metrics_<version>.csv`, `m1_importance_<version>.csv` | ~3.5 min |
 | 17 | `python scripts/17_m1_hyperparams.py` | `results/tables/m1_hyperparams*_<version>.csv`, `results/figures/m1_hyperparams_<version>.png` | ~7 min |
 | 23 | `python scripts/23_train_m2.py` (`--score-only`: real series with the saved models; `--eval-saved`: also their held-out scores and metrics, needed by 21 and 24) | `models/m2_v1/`, `results/tables/m2_cv_metrics_m2_v1.csv` | ~45 min on CPU (`--score-only`: seconds) |
 | 20 | `python scripts/20_m1_catalogue.py --far 0.5 1` (`--detector M2` for M2) | `results/tables/candidates_M1_<tag>.csv` | – |
@@ -120,8 +120,9 @@ rounded; "–" means short (a few seconds) or not measured.
 | 27–29 | NASA lags (27), FD details (28), folder for the tutors (29) | `results/figures/`, `results/for_tutors/` | – |
 | 30 | `python scripts/30_report_figures.py` | `report/figures/fig_{overview,detectors,epoch}.{pdf,png}` | ~10 s |
 | 31 | `python scripts/31_other_instruments.py` (spacecraft aligned with JUICE, Solar-MACH tables of `results/solar_mach/`; STEREO-A field + plasma downloaded the first time, ~200 MB; signature read by eye, config `other_instruments.assessment`) | `results/solar_mach/aligned_spacecraft_check.csv`, `results/figures/other_instruments/<date>_STEREO-A.png` | ~3 min (first run), then ~1 min |
+| 32 | `python scripts/32_onset_paired.py` (onset errors of the detectors of `report.detectors` on the same certain + probable gold events: bias, SD, MAE, bias measured on synthetic FDs, paired differences with bootstrap interval and sign test) | `results/tables/gold_onset_{errors,paired,events}.csv` | – |
 | report | `cd report && latexmk -pdf main.tex` | `report/main.pdf` | – |
-| tests | `pytest -q` | 155 tests | ~30 s |
+| tests | `pytest -q` | 167 tests | ~30 s |
 
 Scripts 05, 19, 20, 21 and 27 to 29 take the catalogue to use on the command line; their docstrings list the options
 and the inputs they expect. The model-comparison table of the report is built by script 21 from the outputs of 05, 11,
@@ -146,6 +147,7 @@ differ (PDFs are skipped because matplotlib writes the date in them).
 | NASA tolerance (appendix) | 05 | `results/tables/nasa_vs_<name>_summary.csv` |
 | Superposed epoch numbers | 25 | `results/tables/superposed_epoch_summary.csv` |
 | Cohen's kappa of the annotators | 18 | `results/label_quiz/gold/agreement.csv` |
+| Onset errors on the same gold events (bias, paired comparison) | 32, from 11, 16, 18, 20, 23 | `results/tables/gold_onset_errors.csv`, `gold_onset_paired.csv` |
 | EDAC counters (negative result) | notebooks 03, 03b | `notebooks/03_edac_quicklook_cb.ipynb`, `notebooks/03b_edac_events.ipynb` |
 
 ## Pre-trained models

@@ -169,6 +169,13 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
 
 ### Phase 4 · 10 Dec → **Thu 17 Dec 16:00** — final results, report, submission
 - [ ] Final tables/figures with bootstrap CIs (§8): synthetic numbers out-of-fold, real performance on the gold set (never used for tuning)
+  - [x] *10/12 (Paolo, branch `paolo/onset-paired`):* onset errors of B1 / B2 / LR / M1 / M2 on the same gold events
+    (`scripts/32_onset_paired.py`, NOTES §8): M1 vs B1 on the 8 common events 3.0 h closer [−1.5, +7.5], p = 0.73,
+    not significant; B1's error is a constant delay (+10.2 ± 4.7 h) that the injections predict (+11 h): corrected
+    with the synthetic bias only, B1 MAE 3.6 h, M1 5.8 h. `scripts/16_train_m1.py --eval-saved` (M1 of the report
+    from the versioned models on any machine)
+  - [ ] Report: onset sentences of the abstract, Results and Discussion ("M1 places the onset 7.3 h ... against
+    10–12 h"; "its onset error is smaller (7 h against 10 h)") with the paired comparison: to agree in the team
 - [ ] Report draft complete, incl. ethics section and AI-usage appendix (§9); send it to the tutors by Mon 14 Dec (after the call of Fri 11 Dec)
   - *08/12 (Claudia, branch `claudia/report-draft`):* draft v0 of `report/main.tex` (all sections, 4 pages + references,
     ethics, appendices: hyper-parameters and search ranges, NASA tolerance, AI usage); figures redrawn at printed size by

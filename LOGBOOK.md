@@ -16,6 +16,28 @@ Template (copy it):
 
 ---
 
+
+## 2026-12-10 — Paolo — onset errors of the detectors on the same gold events (branch `paolo/onset-paired`)
+**Done:** `scripts/32_onset_paired.py` + config `evaluation.onset_paired`: per detector of `report.detectors` the
+signed onset errors on the certain + probable gold events (bias, SD, MAE), the onset bias measured on synthetic FDs
+only (script 11 injections for B1 / B2, held-out windows for M1 / LR / M2) and the errors after removing it; per pair
+the mean of |e_a| − |e_b| on the events both find, bootstrap interval, sign test. `gold_set.event_lags`,
+`evaluation.error_summary` / `paired_onset_comparison` / `synthetic_onset_errors` / `load_heldout` (script 21 uses it
+too, output unchanged). `scripts/16_train_m1.py --eval-saved`: scores, metrics and importance of the versioned
+`models/m1_v4/` without training. `tests/test_onset_paired.py` (4 tests); `pytest -q` 167 passed. NOTES §8, PLAN,
+README.
+**Results:** with `--eval-saved` M1 reproduces the report (onset MAE 7.31 h, Impact 16/77, synthetic 0.19 / 0.39 /
+0.71, held-out AP 0.844–0.916); retrained on this machine it gave 7.06 h and 18/77. Onset errors (h, bias / SD / MAE):
+B1 +10.2 / 4.7 / 10.2, B2 −10.1 / 7.2 / 10.6, LR −0.1 / 15.1 / 10.2, M1 −6.1 / 6.2 / 7.3, M2 −11.5 / 7.9 / 11.5. B1 vs
+M1 on the 8 common events: M1 closer by 3.0 h [−1.5, +7.5], p = 0.73 (not significant). Synthetic bias B1 +11.0 h (gold
++10.2): corrected, B1 MAE 3.6 h, M1 5.8 h; the correction does not carry over for B2 and M2 (~10 h earlier on the real
+FDs than on the injected ones). Numbers in NOTES §8.
+**Problems / doubts:** the report says M1 dates the onset better (abstract, Results, Discussion): to agree in the team
+how to rewrite it. The LR models are not versioned, so LR differs slightly between machines (onset MAE 10.2 h here,
+9.9 h in the report).
+**Next:** report sentences after the team's decision; merge the branch.
+**AI usage:** Claude:  tests, runs, NOTES text.
+
 ## 2026-12-10 — Gaia — new quiz answers, last-send fix, gold set and rerun (branch `main`)
 **Done:** `scripts/07_fetch_quiz_answers.py` → new answers of Miho Janvier (07/12), Marco Pinto (08/12) and revised
 ones of Beatriz and Olivier (08/12). Bug: `quiz_answers.latest_submissions` kept every row of the last

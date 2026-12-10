@@ -1350,6 +1350,35 @@ All levels are relative to the **pre-anchor level** (median of [−72 h, 0), mas
   The confirmed fraction is **a result, not a quality metric of our detector**: there is no ground truth, and a detector with more false alarms confirms more predictions by chance. Always compare it with the null rate from random windows without predictions (§6.4).
 - Small numbers → **bootstrap confidence intervals** everywhere (e.g. recall 80% on ~30 gold events → 95% CI ≈ ±14 points: do not over-interpret small differences).
 - Final table of the report: B0, B1, B2, M1, M2 × (synthetic out-of-fold recall@depth, gold recall/precision, NASA confirmed fraction, timing MAE), all at the same false-alarm rate (§7.4).
+- **Onset errors on the same events (10/12, `scripts/32_onset_paired.py`, config `evaluation.onset_paired`,
+  `results/tables/gold_onset_{errors,paired,events}.csv`).** The onset MAE of Table I is computed for each detector on
+  the gold events it finds (B1 10 of the 11 certain + probable, M1 8), so two MAEs are not on the same events and
+  have no interval. Per detector: signed errors e = detector − gold onset, bias (mean) and SD (mean square error =
+  bias² + SD²: a constant bias can be removed by shifting the onsets, the spread cannot). Per pair: on the events both
+  find, mean of |e_a| − |e_b| with a bootstrap interval over the events (2000 resamples) and the exact sign test.
+  Onset bias measured on synthetic FDs only (median error of the detected injections deeper than 2 %; B1 / B2: script
+  11 at 0.5 false alarms per month; M1 / LR / M2: held-out windows at the threshold of the catalogue, peak of the
+  score as in script 20), never on the gold set. M1 from the versioned models (`scripts/16_train_m1.py --eval-saved`:
+  retraining on another machine gives slightly different onsets, MAE 7.06 instead of 7.31 h, because the
+  multithreaded histogram sums of the boosting are not bit-reproducible).
+  - Errors on the gold set (h; bias / SD / MAE): B1 +10.2 / 4.7 / 10.2 (n = 10), B2 −10.1 / 7.2 / 10.6 (8), LR
+    −0.1 / 15.1 / 10.2 (8), M1 −6.1 / 6.2 / 7.3 (8), M2 −11.5 / 7.9 / 11.5 (7). B1 is late on every event (+3 to
+    +18 h): its error is almost all a constant delay. On the 8 events found by both, B1 is 9–30 h later than M1
+    (median 15.5 h; this difference does not depend on the gold onsets).
+  - B1 vs M1 on the 8 common events: M1 closer by 3.0 h on average, 95 % interval [−1.5, +7.5] h, M1 closer on 5,
+    B1 on 3, sign test p = 0.73 → **the onset advantage of M1 is not significant** (not shown, rather than shown to be
+    equal): SD of |e_B1| − |e_M1| 7.0 h, so with 8 events only differences of ≈ 7 h are detected (5 %, power 80 %); a
+    3 h difference would need ≈ 43 common events. The gold onset (median of the annotators' marks) is much more precise
+    than the spread of the single marks (median 24 h): if the detector's own error and the gold error are independent,
+    SD(gold error) ≤ smallest detector SD = 4.7 h (B1).
+  - Synthetic bias: B1 +11.0 h (gold +10.2), M1 −2.0 h (gold −6.1), LR 0.0 (gold −0.1), B2 +7.5 h (gold −10.1),
+    M2 −1.0 h (gold −11.5). Subtracting it: B1 MAE 3.6 h (bias −0.8, smallest of all), M1 5.8 h, LR 10.2 h, M2 10.6 h,
+    B2 17.6 h (worse). B1 vs M1 after the correction: B1 closer by 1.5 h [−1.1, +4.4], p = 0.73. The synthetic bias
+    carries over to the real FDs for B1, roughly for M1 and LR, not for B2 and M2, which are ~10 h earlier on the real
+    FDs than on the injected ones (real FDs differ from the injected ones, as the realism AUC says).
+  - Reading: on the real gold set the detectors date the onset equally well within the uncertainty; B1's delay is
+    predicted by the injections and can be removed without the gold set. M1 vs M2: M1 closer by 4.9 h [0.6, 8.9],
+    sign test p = 0.45.
 
 ---
 
