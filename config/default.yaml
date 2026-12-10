@@ -421,3 +421,56 @@ report:
       "Impact with B1_gcr": ["Impact, FD within ±72 h (B1)", "#0072b2"]
       "Impact without B1_gcr": ["Impact, no FD detected", "#d55e00"]
       "Glancing Blow": ["Glancing Blow", "#8c8c8c"]
+
+# Data of the spacecraft aligned with JUICE (scripts/31_other_instruments.py, src/radem_fd/insitu.py, PLAN phase 3
+# Solar-MACH item, NOTES §6.4, results/solar_mach/README.md). Rows: every spacecraft within 10° of JUICE in the two
+# Solar-MACH tables, plus the spacecraft of `weak_spacecraft` within 30° (data received from the tutors).
+other_instruments:
+  solar_mach_tables:
+    prediction: results/solar_mach/impact_predictions_without_fd.csv
+    fd: results/solar_mach/fd_without_nasa_prediction.csv
+  out_table: results/solar_mach/aligned_spacecraft_check.csv
+  figures_subdir: other_instruments          # inside paths.figures_dir
+  raw_dir: data/raw/stereo_a                 # STEREO-A downloads (~150 MB, git-ignored)
+  aligned_deg: 10                            # |Δlon| of the "aligned" class of the Solar-MACH tables
+  weak_deg: 30                               # |Δlon| of the "weak" class
+  weak_spacecraft: [STEREO-A]                # weak alignments kept only for spacecraft with data
+  arrival_margin_h: 24                       # ± around the constant-speed estimates: NASA arrival errors at JUICE
+                                             # have SD 15-20 h (NOTES §6.4), and CMEs do not keep a constant speed
+  fd_speed_kms: [300, 800]                   # FD rows (no CME launch time): radial transit JUICE -> spacecraft
+                                             # between slow solar wind and a fast CME
+  half_window_d: 5                           # plot range: ± days around the middle of the expected window
+  quiet_d: 3                                 # "quiet" reference of the table: the days before the expected window
+  min_valid_frac: 0.5                        # hourly means need half of the samples of the hour
+  stereo_a:                                  # STEREO Science Center (public, no account)
+    magplasma_url: https://stereo-ssc.nascom.nasa.gov/data/ins_data/impact/level2/ahead/magplasma/STA_L2_MAGPLASMA_1m_{year}_{version}.cdf
+    magplasma_versions: {2024: V07, 2025: V08}   # latest versions on 10/12/2026; the 2026 file (V08) ends on
+                                                 # 30/04/2026, before our 2026 dates -> PLASTIC + beacon below
+    plastic_url: https://stereo-ssc.nascom.nasa.gov/data/ins_data/plastic/level2/Protons/Derived_from_1D_Maxwellian/ASCII/1hr/A/{year}/STA_L2_PLA_1DMax_1hr_{ymd}_{doy:03d}_V01.txt
+    beacon_mag_url: https://stereo-ssc.nascom.nasa.gov/data/beacon/ahead/impact/{year}/{month:02d}/STA_LB_IMPACT_{ymd}_V02.cdf
+  data_used:                                 # spacecraft without a downloadable data set here
+    Mars: "Mars Express summary plot of total and background counts (sent by the tutors, 08/12/2026)"
+    BepiColombo: "requested; the tutors will send it"
+  # By-eye reading of the figures of script 31 and of the MEX plot (PLAN, NOTES §6.4): signature yes / no /
+  # unclear of a CME (shock: jump of speed, field and density; ejecta: strong smooth field, low temperature).
+  assessment:
+    - reference_time: "2024-12-10 00:00"
+      spacecraft: STEREO-A
+      signature: unclear
+      note: "small compression in the window (10/12 12-13 h: |B| 9 -> 13 nT, V 400 -> 445 km/s, T x1.8), then faster and hotter wind, no low-temperature ejecta: CME flank or stream interaction"
+    - reference_time: "2024-12-10 00:00"
+      spacecraft: Mars
+      signature: unclear
+      note: "counts only (no field or plasma moments), one block per day; nothing distinctive in the window apart from one isolated spike sample on 13/12 (spikes on 5 other days too); background counts x10 on 18-20/12, together with an SEP at JUICE (16-19/12), 4-7 d after the window"
+    - reference_time: "2025-01-04 03:00"
+      spacecraft: STEREO-A
+      signature: "yes"
+      note: "shock-like jump in the window (03/01 21 h: V 349 -> 422 km/s, |B| 8 -> 15 nT, Np up to 46 cm-3), then ~1.5 d of low proton temperature (27-50 kK) with decreasing speed (468 -> 372 km/s): CME at STEREO-A, 17 deg from JUICE; at JUICE the FD starts 40-49 h after the prediction, after a large SEP; STEREO-A (0.97 AU) sees it ~2 d before the FD at JUICE (0.64 AU), so possibly another of the 3 CMEs of the row"
+    - reference_time: "2026-05-24 11:19"
+      spacecraft: STEREO-A
+      signature: "no"
+      note: "in the window STEREO-A is in the tail of a fast stream that started on 19-20/05, before the CME launch (V 610 -> 410 km/s, |B| ~5 nT, low density): no shock, no field enhancement"
+    - reference_time: "2026-06-06 11:49"
+      spacecraft: STEREO-A
+      signature: "no"
+      note: "hot, moderately fast wind in the window (V 450-510 km/s, |B| 4-9 nT), no shock or low-temperature ejecta; a compression on 08/06 ~06 h, 1.4 d after the window, is followed by hot fast wind (stream interaction more likely)"

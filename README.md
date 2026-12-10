@@ -45,6 +45,7 @@ logistic regression as its baseline) and M2 (1D CNN). M1 and M2 are trained only
 │   ├── evaluation.py         # event matching, NASA comparison, summary metrics
 │   ├── epoch.py              # superposed epoch analysis around the NASA predictions
 │   ├── plotting.py           # quick-look figures (tutors' layout) and B2 event figures
+│   ├── insitu.py             # spacecraft aligned with JUICE: expected CME arrival, STEREO-A field + plasma
 │   └── utils.py              # helpers shared by the scripts (load a script as a module, save a figure)
 ├── scripts/                  # pipeline steps NN_*.py, run in order (see Reproduce); hash_outputs.py = equivalence check
 ├── notebooks/                # exploration: 02 tutors' plots, 03 / 03b EDAC counters (negative result)
@@ -118,6 +119,7 @@ rounded; "–" means short (a few seconds) or not measured.
 | 26 | `python scripts/26_b2_noise_model.py` (values copied into `detection.b2_noise`) | `results/tables/b2_noise_*.csv` | – |
 | 27–29 | NASA lags (27), FD details (28), folder for the tutors (29) | `results/figures/`, `results/for_tutors/` | – |
 | 30 | `python scripts/30_report_figures.py` | `report/figures/fig_{overview,detectors,epoch}.{pdf,png}` | ~10 s |
+| 31 | `python scripts/31_other_instruments.py` (spacecraft aligned with JUICE, Solar-MACH tables of `results/solar_mach/`; STEREO-A field + plasma downloaded the first time, ~200 MB; signature read by eye, config `other_instruments.assessment`) | `results/solar_mach/aligned_spacecraft_check.csv`, `results/figures/other_instruments/<date>_STEREO-A.png` | ~3 min (first run), then ~1 min |
 | report | `cd report && latexmk -pdf main.tex` | `report/main.pdf` | – |
 | tests | `pytest -q` | 155 tests | ~30 s |
 
