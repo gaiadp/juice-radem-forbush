@@ -91,6 +91,8 @@ prediction), 05/02/2025 moves to 18:45 (median of B2 05/02 07:30 and M1 06/02 06
 (positions from JPL Horizons with sunpy, the 07:30 values of 06/12 reproduced to 0.1°). Its STEREO-A row and figure
 are removed; script 31 rerun. Caveat added to 04/01/2025: STEREO-A sees the CME ~2 d before the FD at JUICE although
 JUICE is closer to the Sun, so not necessarily the same CME.
+**Decision 10/12 (later):** for Mars use MAVEN (field + plasma, same position as MEX), keep the MEX plot as a visual
+comparison only; data source and caveats (upstream intervals only) in NOTES §6.4, task in PLAN (Solar-MACH item).
 **Next:** send the reply email to the tutors (draft in `Claude outputs/`, not versioned); when the BepiColombo data
 arrive: a reader in `insitu.py` and a row of config `other_instruments.data_used` → rerun script 31.
 **AI usage:** Claude: found the STEREO-A data products, wrote `insitu.py`, `plot_insitu_check`, script 31, the tests,

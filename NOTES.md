@@ -1039,6 +1039,19 @@ NASA predictions ─────────────────────
   - Reading: too few dates for a conclusion. Of the 4 Impact groups covered by STEREO-A, one CME is seen (and JUICE
     has an FD 40–49 h late), two are not seen, one is unclear. STEREO-A is 8–18° from JUICE and can see another part
     of the CME (or miss it while JUICE is hit), so one spacecraft per date does not settle a case alone.
+  - **Next for Mars (decision 10/12): MAVEN, not more MEX.** The MEX plot of the tutors stays a visual comparison
+    only (counts, no field, no plasma moments). MAVEN orbits Mars like MEX, so its Stonyhurst longitude is the same
+    (orbit of a few thousand km at 1.59 AU: difference < 0.001°); Solar-MACH lists it under "Mars". It has a
+    magnetometer (MAG), solar-wind ions (SWIA) and energetic particles (SEP), i.e. the same CME criteria as STEREO-A
+    can be applied. Data: daily "in-situ key parameters" files on NASA SPDF (public, no account),
+    https://spdf.gsfc.nasa.gov/pub/data/maven/insitu/kp-4sec/cdfs/2024/12/ (e.g. `mvn_insitu_kp-4sec_20241201_v26_r01.cdf`;
+    also `mag/`, `swia/`, `sep/` folders next to `insitu/`). Care: MAVEN spends part of each orbit inside the Martian
+    bow shock / magnetosheath, where field and plasma are not the upstream solar wind: keep only the upstream
+    intervals (e.g. from the spacecraft position / region flag of the key-parameter files) before hourly means.
+    Plot the whole of December 2024 (same dates as the MEX plot) with the expected window at Mars (11–14/12) and the
+    RADEM SEP of 16–19/12 marked, reusing `insitu.py` (a reader for MAVEN) and `plotting.plot_insitu_check`; one row
+    "Mars (MAVEN)" in `aligned_spacecraft_check.csv` via config `other_instruments`. Real MEX data (ASPERA-3, ESA PSA,
+    COSMOS account) only optional: particles and plasma, no field. Tell the tutors that MAVEN was used for Mars.
 - **Graded validation (better than yes/no):** for each prediction take the max detector score in the window → probability-like confidence, with a null distribution from random windows without predictions.
 - **Superposed epoch analysis (cheap and robust, good for the report):** **median** x_rel with SEPs masked (the mean is dominated by SEP peaks, §3), aligned on `t_pred`, separately for *Impact* and *Minor+Glancing*, with a null from random times. Shows the mean FD profile and the mean lag even if single events are buried in noise.
   **Done 03/12** (`src/radem_fd/epoch.py`, `scripts/25_superposed_epoch.py`, config `evaluation.epoch`, `tests/test_epoch.py`;
