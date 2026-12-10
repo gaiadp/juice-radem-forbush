@@ -16,6 +16,27 @@ Template (copy it):
 
 ---
 
+## 2026-12-08 — Claudia — repository review: code, README, report numbers (branch `claudia/edac-check`)
+**Done:** metrics files named by model version (scripts 16, 17, 23); `features.num_col`/`flag_col` shared with `m2.py`; wrappers in scripts 11 and 26 removed; `detection`, `preprocessing`, `plotting`, scripts 00 and 25 split into functions < 80 lines; docstring on every function; stale TODOs replaced; `scripts/01_preprocess.py`, `notebooks/01_eda.ipynb`, unused report figures and a stray draft PDF removed; figures of scripts 03, 09, 09b, 11 and 25 in `results/figures`; models `m1_v4` and `m2_v1` versioned; README rewritten; `scripts/hash_outputs.py` added; M1 training vs held-out AP and hyper-parameter rows in `report/main.tex`.
+**Results:** rerun of the whole pipeline: 349 of 353 files identical (sha256); the 4 others come from inputs newer than the old outputs (checked against the backup and by running the old and the new code on the same inputs), and `candidates_B2_gcr_low.csv` is identical. 155 tests pass. M1 AP 0.97 on training vs 0.83–0.92 held-out; held-out AP flat across the five boosting configurations (≤ 0.005).
+**Problems / doubts:** LR: C was not searched (training AP = held-out AP); B0 row of Table I and the final catalogue sentence are still open in the report.
+**Next:** open the PR to `main`; fill the remaining `\todo` of the report (B0 row, tutors' full names, AI-usage lines, canvas).
+**AI usage:** Claude: wrote the code clean-up (helpers, function splits, docstrings), the hash-equivalence script, the README and the M1 over/underfitting text; checked the outputs against the backup and compiled the report.
+
+## 2026-12-08 — Claudia — JUICE EDAC counters: timeboxed check, no-go (branch `claudia/edac-check`)
+**Done:** read the SWEET paper (Viet et al. 2024); `notebooks/03_edac_quicklook_cb.ipynb` (power, SEP coincidence with a
+shifted-times null, counts after the gold onsets, figures `results/figures/edac/`); `paths.edac_csv` in `config/local.yaml`;
+NOTES §3 "JUICE EDAC counters", `data/README.md` (source of the file), PLAN EDAC item, EDAC sentence in `report/main.tex`
+(Discussion).
+**Results:** CST10721 0.112 counts/day outside spikes and gap sums (MEX: 1.375); 12 gold FDs × 4 d → 5.4 counts, minimum
+visible drop 87 % (3 counters: 47 %) vs depths 3–18 % → no FD signature; SWEET FD rule inapplicable (94 % of days at 0).
+SEP: 16 tests, smallest p 0.014 (driven by Dec 2024; 0.38 from 2025), strongest SEPs give ≤ 1 count. Largest values in
+the file are sums over gaps (12 gaps, not 2). Outcome: no-go, no module, no test.
+**Problems / doubts:** none for the project; open question for Adel: which memory each counter protects (shielding).
+**Next:** thank-you email to Adel and Olivier; check the report still fits 4 pages with the EDAC sentence.
+**AI usage:** Claude: read the SWEET paper, wrote the EDAC notebook and figures, ran the power and SEP checks, drafted the
+report sentence, NOTES / README / LOGBOOK text and the email, updated PLAN.
+
 ## 2026-12-08 — Claudia — report draft v0, report figures, EDAC data, repository review (branch `claudia/report-draft`)
 **Done:**
 - `report/main.tex`: first full draft (abstract, introduction, data and preprocessing, labels and methods, results,

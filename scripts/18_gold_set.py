@@ -27,6 +27,7 @@ from radem_fd.config import REPO_ROOT, load_config  # noqa: E402
 
 
 def main():
+    """Merge the answers of every quiz version into the gold events and the agreement table."""
     cfg = load_config()
     gc, qc = cfg["gold"], cfg["label_quiz"]
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])

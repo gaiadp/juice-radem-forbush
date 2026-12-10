@@ -46,6 +46,7 @@ def score_peaks(s: pd.DataFrame, nms_h: float) -> pd.DataFrame:
 
 
 def main():
+    """M1 (or M2) catalogues at the requested false-alarm rates or numbers of candidates."""
     cfg = load_config()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--far", type=float, nargs="*", default=[0.5])

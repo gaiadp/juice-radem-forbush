@@ -4,8 +4,8 @@ PLAN phase 1, track A "priority").
 Usage (from the repo root):  python scripts/03_channel_selection.py
 Input : data/interim/radem_psa_hourly.parquet  (scripts/01_preprocess_psa.py)
         data/interim/radem_psa_minutes.parquet (scripts/00_psa_to_interim.py)
-Output: results/tables/chsel_*.csv, report/figures/chsel_*.{pdf,png} (versioned: used in the report;
-        what each figure shows and what we conclude: NOTES §2.4)
+Output: results/tables/chsel_*.csv, results/figures/chsel_*.{pdf,png} (what each figure shows and what we
+        conclude: NOTES §2.4)
 
 Two kinds of "noise" must be kept apart:
   - counting (Poisson) noise: independent between channels -> REDUCED by summing channels;
@@ -117,6 +117,7 @@ class Combiner:
     """Hourly sum of the rates of a set of channels, its causal baseline and x_rel."""
 
     def __init__(self, h, cfg, bad_hour):
+        """Hourly table, config and bad-hour mask shared by every combination of channels."""
         pc = cfg["preprocessing"]
         self.h, self.bad_hour = h, bad_hour
         self.days = pc["baseline_days"]
@@ -417,7 +418,7 @@ def final_checks(comb: Combiner, mq, sel, x8, quiet_hour, quiet_day, ref, rows):
 
 
 # ----------------------------------------------------------------------------------------------------
-# Figures (report/figures/chsel_*; what each one shows: NOTES §2.4)
+# Figures (results/figures/chsel_*; what each one shows: NOTES §2.4)
 # ----------------------------------------------------------------------------------------------------
 def scatter_groups(ax, df, xcol, ycol, gp):
     """Scatter of the channels coloured by PSA group (groups `gp`), with the LABELLED channels annotated."""
@@ -578,9 +579,10 @@ def fig_period(xs_6h, noise_6h, scope, ref, sel, cfg, period, figdir):
 
 
 def main():
+    """Every criterion of the channel choice, its tables and figures."""
     cfg = load_config()
     cs = cfg["channel_selection"]
-    tables, figdir = path(cfg, "tables_dir"), path(cfg, "report_figures_dir")
+    tables, figdir = path(cfg, "tables_dir"), path(cfg, "figures_dir")
     tables.mkdir(parents=True, exist_ok=True)
     figdir.mkdir(parents=True, exist_ok=True)
 

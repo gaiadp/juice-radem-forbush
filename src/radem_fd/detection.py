@@ -9,7 +9,8 @@ def threshold_detector(x_rel: pd.Series, threshold: float = -0.03, min_duration_
     closer than merge_gap_h are the same FD broken by noise: they are merged, keeping the first onset and the
     deepest minimum.
 
-    TODO: require coherence across several GCR channels; use the Poisson z-score instead.
+    Single channel, Gaussian threshold on x_rel: the coherence across GCR channels and the Poisson statistic are
+    in B2 (`matched_filter_scan`, `coherence_z`).
 
     Args:
         x_rel: hourly relative deviation (usually smoothed).
@@ -108,6 +109,100 @@ def _window_sums(a: np.ndarray, kernel: np.ndarray, pre: int) -> np.ndarray:
     return signal.correlate(padded, kernel, mode="valid")[:len(a)]
 
 
+def _scan_weights(counts: pd.Series, n_valid: pd.Series, mask: pd.Series | None, phi: float, level_h: int):
+    """Regular hourly grid of `matched_filter_scan`: valid hours, smooth level of the rate, weights of the fit.
+
+    Args:
+        counts, n_valid, mask, phi, level_h: as in `matched_filter_scan`.
+    Returns:
+        full (hourly index), ok (valid hours), level (centred rolling median of the rate), w = n / (phi level)
+        (0 on invalid hours) and w * y.
+    """
+    full = pd.date_range(counts.index.min(), counts.index.max(), freq="1h")
+    N = counts.reindex(full).to_numpy(dtype=float)
+    n = n_valid.reindex(full).to_numpy(dtype=float)
+    ok = np.isfinite(N) & np.isfinite(n) & (n > 0)
+    if mask is not None:
+        ok &= ~mask.reindex(full).astype("boolean").fillna(False).to_numpy(dtype=bool)
+    if not ok.any():
+        raise ValueError("no valid hours")
+    y = np.where(ok, N / np.where(ok, n, 1.0), np.nan)
+    level = (pd.Series(y, index=full).rolling(level_h, center=True, min_periods=level_h // 4).median()
+             .interpolate(limit_direction="both").to_numpy())
+    w = np.where(ok, n / (phi * level), 0.0)
+    wy = np.where(ok, w * y, 0.0)
+    return full, ok, level, w, wy
+
+
+
+def _normal_equations(ok, level, w, wy, fall_h, tau_h, pre_h, post_h, quadratic, red_modes, red_var):
+    """Normal equations of the weighted least-squares fit of `matched_filter_scan` at every onset t0 (window sums).
+
+    Args:
+        ok, level, w, wy: output of `_scan_weights`.
+        fall_h, tau_h, pre_h, post_h, quadratic, red_modes, red_var: as in `matched_filter_scan`.
+    Returns:
+        M (n_hours x (k + 1) x (k + 1), columns: background, red-noise modes, then -template), rhs (n_hours x (k + 1)),
+        n_pre and energy of every t0, n_lin (number of polynomial background columns), U (red modes or None).
+    """
+    s = fd_template(fall_h, tau_h, post_h)
+    sk = np.concatenate([np.zeros(pre_h), s])                 # template over the whole window
+    u = (np.arange(-pre_h, len(s)) + 0.5) / 24.0              # bin centres, days after t0
+    one = np.ones_like(u)
+
+    def S(a, k):
+        """Window sums of a * k at every t0."""
+        return _window_sums(a, k, pre_h)
+
+    basis = [one, u] + ([u * u] if quadratic else [])        # background columns, then -template
+    n_lin = len(basis)
+    U = None
+    if red_modes is not None:
+        U = np.asarray(red_modes, dtype=float)
+        if U.shape[0] != len(u) or red_var is None or len(red_var) != U.shape[1]:
+            raise ValueError("red_modes must be (pre_h + post_h) x r with r variances in red_var")
+        basis += [U[:, j] for j in range(U.shape[1])]
+    k = len(basis)
+    M = np.empty((len(w), k + 1, k + 1))
+    rhs = np.empty((len(w), k + 1))
+    for i, a in enumerate(basis):
+        M[:, i, i] = S(w, a * a)
+        for j in range(i + 1, k):
+            M[:, i, j] = M[:, j, i] = S(w, a * basis[j])
+        M[:, i, k] = M[:, k, i] = -S(w, a * sk)
+        rhs[:, i] = S(wy, a)
+    M[:, k, k] = S(w, sk * sk)
+    rhs[:, k] = -S(wy, sk)
+    if red_modes is not None:                                  # Gaussian prior of the red-noise modes
+        for j, lam in enumerate(np.asarray(red_var, dtype=float)):
+            M[:, n_lin + j, n_lin + j] += 1.0 / (lam * level ** 2)
+    n_pre = np.rint(S(ok.astype(float), np.r_[np.ones(pre_h), np.zeros(len(s))]))
+    energy = S(ok.astype(float), sk * sk) / np.sum(s * s)
+    return M, rhs, n_pre, energy, n_lin, U
+
+
+def _solve_scan(out: pd.DataFrame, good: np.ndarray, M: np.ndarray, rhs: np.ndarray, n_lin: int,
+                U: np.ndarray | None, pre_h: int) -> None:
+    """Solve the normal equations of the rows `good` and write T, depth, depth_err and b0 into `out` (in place).
+
+    Args:
+        out: frame of `matched_filter_scan`; good: rows with enough data.
+        M, rhs, n_lin, U: output of `_normal_equations`; pre_h: hours before t0 in the window.
+    """
+    k = M.shape[1] - 1
+    inv = np.linalg.inv(M[good])
+    p = np.einsum("kij,kj->ki", inv, rhs[good])
+    var_c = inv[:, k, k]
+    sd = np.sqrt(np.where(var_c > 0, var_c, np.nan))
+    c, b0 = p[:, k], p[:, 0]
+    if U is not None:                                      # background at t0 = linear part + modes
+        b0 = b0 + p[:, n_lin:k] @ U[pre_h, :]
+    out.loc[good, "T"] = c / sd
+    out.loc[good, "depth"] = c / b0
+    out.loc[good, "depth_err"] = sd / b0
+    out.loc[good, "b0"] = b0
+
+
 def matched_filter_scan(counts: pd.Series, n_valid: pd.Series, mask: pd.Series | None = None,
                         fall_h: float = 12.0, tau_h: float = 72.0, pre_h: int = 72,
                         post_h: int = 168, phi: float = 1.25, level_h: int = 168,
@@ -163,66 +258,13 @@ def matched_filter_scan(counts: pd.Series, n_valid: pd.Series, mask: pd.Series |
     Returns:
         T, depth, depth_err, b0 (counts per minute), n_pre, energy on the index of `counts`.
     """
-    full = pd.date_range(counts.index.min(), counts.index.max(), freq="1h")
-    N = counts.reindex(full).to_numpy(dtype=float)
-    n = n_valid.reindex(full).to_numpy(dtype=float)
-    ok = np.isfinite(N) & np.isfinite(n) & (n > 0)
-    if mask is not None:
-        ok &= ~mask.reindex(full).astype("boolean").fillna(False).to_numpy(dtype=bool)
-    if not ok.any():
-        raise ValueError("no valid hours")
-    y = np.where(ok, N / np.where(ok, n, 1.0), np.nan)
-    level = (pd.Series(y, index=full).rolling(level_h, center=True, min_periods=level_h // 4).median()
-             .interpolate(limit_direction="both").to_numpy())
-    w = np.where(ok, n / (phi * level), 0.0)
-    wy = np.where(ok, w * y, 0.0)
-
-    s = fd_template(fall_h, tau_h, post_h)
-    sk = np.concatenate([np.zeros(pre_h), s])                 # template over the whole window
-    u = (np.arange(-pre_h, len(s)) + 0.5) / 24.0              # bin centres, days after t0
-    one = np.ones_like(u)
-
-    def S(a, k):
-        return _window_sums(a, k, pre_h)
-
-    basis = [one, u] + ([u * u] if quadratic else [])        # background columns, then -template
-    n_lin = len(basis)
-    if red_modes is not None:
-        U = np.asarray(red_modes, dtype=float)
-        if U.shape[0] != len(u) or red_var is None or len(red_var) != U.shape[1]:
-            raise ValueError("red_modes must be (pre_h + post_h) x r with r variances in red_var")
-        basis += [U[:, j] for j in range(U.shape[1])]
-    k = len(basis)
-    M = np.empty((len(full), k + 1, k + 1))
-    rhs = np.empty((len(full), k + 1))
-    for i, a in enumerate(basis):
-        M[:, i, i] = S(w, a * a)
-        for j in range(i + 1, k):
-            M[:, i, j] = M[:, j, i] = S(w, a * basis[j])
-        M[:, i, k] = M[:, k, i] = -S(w, a * sk)
-        rhs[:, i] = S(wy, a)
-    M[:, k, k] = S(w, sk * sk)
-    rhs[:, k] = -S(wy, sk)
-    if red_modes is not None:                                  # Gaussian prior of the red-noise modes
-        for j, lam in enumerate(np.asarray(red_var, dtype=float)):
-            M[:, n_lin + j, n_lin + j] += 1.0 / (lam * level ** 2)
-    n_pre = np.rint(S(ok.astype(float), np.r_[np.ones(pre_h), np.zeros(len(s))]))
-    energy = S(ok.astype(float), sk * sk) / np.sum(s * s)
-
+    full, ok, level, w, wy = _scan_weights(counts, n_valid, mask, phi, level_h)
+    M, rhs, n_pre, energy, n_lin, U = _normal_equations(ok, level, w, wy, fall_h, tau_h, pre_h, post_h, quadratic,
+                                                        red_modes, red_var)
     out = pd.DataFrame(np.nan, index=full, columns=["T", "depth", "depth_err", "b0"])
     good = (n_pre >= min_pre_h) & (energy >= min_energy)
     if good.any():
-        inv = np.linalg.inv(M[good])
-        p = np.einsum("kij,kj->ki", inv, rhs[good])
-        var_c = inv[:, k, k]
-        sd = np.sqrt(np.where(var_c > 0, var_c, np.nan))
-        c, b0 = p[:, k], p[:, 0]
-        if red_modes is not None:                              # background at t0 = linear part + modes
-            b0 = b0 + p[:, n_lin:k] @ U[pre_h, :]
-        out.loc[good, "T"] = c / sd
-        out.loc[good, "depth"] = c / b0
-        out.loc[good, "depth_err"] = sd / b0
-        out.loc[good, "b0"] = b0
+        _solve_scan(out, good, M, rhs, n_lin, U, pre_h)
     out["n_pre"] = n_pre.astype(int)
     out["energy"] = energy
     return out.reindex(counts.index)
@@ -256,6 +298,7 @@ def matched_filter_bank(counts: pd.Series, n_valid: pd.Series, mask: pd.Series |
     tau_d = np.array([t for _, t in bank]) / 24.0
 
     def pick(col, k):
+        """Column `col` of the scan of the chosen shape k at every hour."""
         return np.column_stack([r[col].to_numpy() for r in scans])[rows, k]
 
     out = pd.DataFrame({
@@ -464,6 +507,89 @@ def _wilks_interval(grid: np.ndarray, lam: np.ndarray, level: float):
     return t_lo, t_hi, contiguous, lo == 0 or hi == len(grid) - 1
 
 
+def _fit_window(counts: pd.Series, n_valid: pd.Series, mask: pd.Series | None, tc: pd.Timestamp,
+                w0: pd.Timestamp, w1: pd.Timestamp):
+    """Hourly data of the fit window [w0, w1) of `poisson_fd_fit`.
+
+    Args:
+        counts, n_valid, mask: as in `poisson_fd_fit`; tc: onset guess; w0, w1: window.
+    Returns:
+        N, n (counts and valid minutes, NaN where missing), ok (valid and not masked), t_h (hours from tc).
+    """
+    idx = pd.date_range(w0, w1, freq="1h", inclusive="left")
+    N = counts.reindex(idx).to_numpy(dtype=float)
+    n = n_valid.reindex(idx).to_numpy(dtype=float)
+    ok = np.isfinite(N) & np.isfinite(n) & (n > 0)
+    if mask is not None:
+        ok &= ~mask.reindex(idx).astype("boolean").fillna(False).to_numpy(dtype=bool)
+    t_h = (idx - tc) / pd.Timedelta("1h")
+    return N, n, ok, np.asarray(t_h, dtype=float)
+
+
+def _start_points(start: dict | None, pre_rate: float) -> list:
+    """Fixed starting points (b0, b1, A, log fall_h, log tau_h) of every fit of `poisson_fd_fit`: the phase-1 shape
+    (`start`, default 12 h / 72 h) and two fixed shapes."""
+    st = start or {}
+    A0 = float(np.clip(st.get("depth", 0.03), 0.005, 0.5))
+    starts_shape = [(st.get("fall_h", 12.0), st.get("tau_h", 72.0)), (6.0, 48.0), (48.0, 120.0)]
+    return [np.array([np.log(pre_rate), 0.0, A0, np.log(f), np.log(tau)]) for f, tau in starts_shape]
+
+
+def _fd_fit_result(res: dict, data: tuple, ok: np.ndarray, pre_rate: float, bounds: list, phi_min: float,
+                   phi_max_reliable: float, tc: pd.Timestamp, w0: pd.Timestamp, w1: pd.Timestamp) -> dict:
+    """Results of `poisson_fd_fit` from its profile scan: best onset, phi, Wilks intervals, Fisher error of the depth,
+    likelihood ratio against the background only, reliability flags.
+
+    Args:
+        res: output of `_profile_scan`; data: (t_h, u_d, N, n, w) of the fit window; ok: valid hours.
+        pre_rate: rate before the searched onsets (start of the background-only fit); bounds: of the parameters.
+        phi_min, phi_max_reliable: as in `poisson_fd_fit`; tc: onset guess; w0, w1: fit window.
+    Returns:
+        The keys of the `poisson_fd_fit` result from "ok" to "profile_lambda".
+    """
+    from scipy.optimize import minimize
+
+    t_h, u_d, N, n, w = data
+    grid = np.array(sorted(res))
+    prof = np.array([res[k][0] for k in grid])
+    sols = [res[k][1] for k in grid]
+    kb = int(np.argmin(prof))
+    t0b, xb = grid[kb], sols[kb]
+    _, _, mu, dmu = _poisson_terms(xb, t0b, t_h, u_d, N, n, w)
+    dof = max(int(ok.sum()) - 6, 1)
+    phi = max(float(np.sum(w * (N - mu) ** 2 / mu)) / dof, phi_min)
+    # background only (A = 0)
+    b_bounds = [(None, None), (-0.2, 0.2), (0.0, 0.0), bounds[3], bounds[4]]
+    rb = minimize(lambda p: _poisson_terms(p, 0.0, t_h, u_d, N, n, w)[:2],
+                  np.array([np.log(pre_rate), 0.0, 0.0, np.log(12.0), np.log(72.0)]), jac=True,
+                  method="L-BFGS-B", bounds=b_bounds)
+    lam = 2 * (prof - prof[kb]) / phi
+    lo68, hi68, cont68, _ = _wilks_interval(grid, lam, 1.0)
+    lo95, hi95, _, edge95 = _wilks_interval(grid, lam, 3.84)
+    info = (dmu * (w / mu)) @ dmu.T
+    try:
+        cov = phi * np.linalg.inv(info)
+        depth_err = float(np.sqrt(cov[2, 2])) if cov[2, 2] > 0 else np.nan
+    except np.linalg.LinAlgError:
+        depth_err = np.nan
+    in68 = (t_h >= np.floor(lo68)) & (t_h <= np.ceil(hi68))
+    H = pd.Timedelta("1h")
+    return {
+        "ok": True, "onset": tc + t0b * H, "onset_lo68": tc + lo68 * H, "onset_hi68": tc + hi68 * H,
+        "onset_lo95": tc + lo95 * H, "onset_hi95": tc + hi95 * H, "ci68_contiguous": bool(cont68),
+        "ci_at_edge": bool(edge95), "depth": float(xb[2]), "depth_err": depth_err,
+        "fall_h": float(np.exp(xb[3])), "tau_d": float(np.exp(xb[4]) / 24.0),
+        "lr": float(2 * (rb.fun - prof[kb]) / phi), "phi": phi,
+        "masked_frac_ci68": float(1 - ok[in68].mean()) if in68.any() else np.nan,
+        "fall_at_bound": bool(xb[3] <= np.log(1.02) or xb[3] >= np.log(118.0)),
+        "reliable": bool(not (xb[3] <= np.log(1.02) or xb[3] >= np.log(118.0)) and not edge95
+                         and phi <= phi_max_reliable),
+        "bg_rate": float(np.exp(xb[0] + xb[1] * t0b / 24.0)), "bg_slope_d": float(xb[1]),
+        "fit_start": w0, "fit_end": w1,
+        "profile_t0_h": grid, "profile_lambda": lam,
+    }
+
+
 def poisson_fd_fit(counts: pd.Series, n_valid: pd.Series, onset_guess: pd.Timestamp,
                    mask: pd.Series | None = None, search_before_h: int = 96, search_after_h: int = 24,
                    pre_h: int = 72, post_h: int = 240, step_h: float = 3.0, fine_step_h: float = 0.5,
@@ -514,29 +640,20 @@ def poisson_fd_fit(counts: pd.Series, n_valid: pd.Series, onset_guess: pd.Timest
     tc = pd.Timestamp(onset_guess)
     w0 = tc - pd.Timedelta(hours=search_before_h + pre_h)
     w1 = tc + pd.Timedelta(hours=search_after_h + post_h)
-    idx = pd.date_range(w0, w1, freq="1h", inclusive="left")
-    N = counts.reindex(idx).to_numpy(dtype=float)
-    n = n_valid.reindex(idx).to_numpy(dtype=float)
-    ok = np.isfinite(N) & np.isfinite(n) & (n > 0)
-    if mask is not None:
-        ok &= ~mask.reindex(idx).astype("boolean").fillna(False).to_numpy(dtype=bool)
+    N, n, ok, t_h = _fit_window(counts, n_valid, mask, tc, w0, w1)
     out = {"ok": False, "n_used": int(ok.sum())}
     if ok.mean() < 0.5:
         return out
-    t_h = (idx - tc) / pd.Timedelta("1h")
-    t_h = np.asarray(t_h, dtype=float)
     u_d = t_h / 24.0
     w = ok.astype(float)
     N = np.where(ok, N, 0.0)
     n = np.where(ok, n, 1.0)
     pre_rate = np.median(N[ok & (t_h < -search_before_h)] / n[ok & (t_h < -search_before_h)]) \
         if (ok & (t_h < -search_before_h)).any() else np.median(N[ok] / n[ok])
-    st = start or {}
-    A0 = float(np.clip(st.get("depth", 0.03), 0.005, 0.5))
-    starts_shape = [(st.get("fall_h", 12.0), st.get("tau_h", 72.0)), (6.0, 48.0), (48.0, 120.0)]
     bounds = [(None, None), (-0.2, 0.2), (0.0, 0.6), (0.0, np.log(120.0)), (np.log(6.0), np.log(360.0))]
 
     def fit(t0, x0s):
+        """Best of the L-BFGS-B fits at onset t0 from the starting points x0s."""
         best = None
         for x0 in x0s:
             r = minimize(lambda p: _poisson_terms(p, t0, t_h, u_d, N, n, w)[:2], x0, jac=True,
@@ -545,46 +662,9 @@ def poisson_fd_fit(counts: pd.Series, n_valid: pd.Series, onset_guess: pd.Timest
                 best = r
         return best
 
-    fixed_x0 = [np.array([np.log(pre_rate), 0.0, A0, np.log(f), np.log(tau)]) for f, tau in starts_shape]
-    res = _profile_scan(fit, search_before_h, search_after_h, step_h, fine_step_h, fine_half_h, fixed_x0)
-    grid = np.array(sorted(res))
-    prof = np.array([res[k][0] for k in grid])
-    sols = [res[k][1] for k in grid]
-    kb = int(np.argmin(prof))
-    t0b, xb = grid[kb], sols[kb]
-    _, _, mu, dmu = _poisson_terms(xb, t0b, t_h, u_d, N, n, w)
-    dof = max(int(ok.sum()) - 6, 1)
-    phi = max(float(np.sum(w * (N - mu) ** 2 / mu)) / dof, phi_min)
-    # background only (A = 0)
-    b_bounds = [(None, None), (-0.2, 0.2), (0.0, 0.0), bounds[3], bounds[4]]
-    rb = minimize(lambda p: _poisson_terms(p, 0.0, t_h, u_d, N, n, w)[:2],
-                  np.array([np.log(pre_rate), 0.0, 0.0, np.log(12.0), np.log(72.0)]), jac=True,
-                  method="L-BFGS-B", bounds=b_bounds)
-    lam = 2 * (prof - prof[kb]) / phi
-    lo68, hi68, cont68, _ = _wilks_interval(grid, lam, 1.0)
-    lo95, hi95, _, edge95 = _wilks_interval(grid, lam, 3.84)
-    info = (dmu * (w / mu)) @ dmu.T
-    try:
-        cov = phi * np.linalg.inv(info)
-        depth_err = float(np.sqrt(cov[2, 2])) if cov[2, 2] > 0 else np.nan
-    except np.linalg.LinAlgError:
-        depth_err = np.nan
-    in68 = (t_h >= np.floor(lo68)) & (t_h <= np.ceil(hi68))
-    H = pd.Timedelta("1h")
-    out.update({
-        "ok": True, "onset": tc + t0b * H, "onset_lo68": tc + lo68 * H, "onset_hi68": tc + hi68 * H,
-        "onset_lo95": tc + lo95 * H, "onset_hi95": tc + hi95 * H, "ci68_contiguous": bool(cont68),
-        "ci_at_edge": bool(edge95), "depth": float(xb[2]), "depth_err": depth_err,
-        "fall_h": float(np.exp(xb[3])), "tau_d": float(np.exp(xb[4]) / 24.0),
-        "lr": float(2 * (rb.fun - prof[kb]) / phi), "phi": phi,
-        "masked_frac_ci68": float(1 - ok[in68].mean()) if in68.any() else np.nan,
-        "fall_at_bound": bool(xb[3] <= np.log(1.02) or xb[3] >= np.log(118.0)),
-        "reliable": bool(not (xb[3] <= np.log(1.02) or xb[3] >= np.log(118.0)) and not edge95
-                         and phi <= phi_max_reliable),
-        "bg_rate": float(np.exp(xb[0] + xb[1] * t0b / 24.0)), "bg_slope_d": float(xb[1]),
-        "fit_start": w0, "fit_end": w1,
-        "profile_t0_h": grid, "profile_lambda": lam,
-    })
+    res = _profile_scan(fit, search_before_h, search_after_h, step_h, fine_step_h, fine_half_h,
+                        _start_points(start, pre_rate))
+    out.update(_fd_fit_result(res, (t_h, u_d, N, n, w), ok, pre_rate, bounds, phi_min, phi_max_reliable, tc, w0, w1))
     return out
 
 

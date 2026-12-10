@@ -21,7 +21,7 @@ Output: results/tables/superposed_epoch_summary.csv  one row per set of events: 
                                                      mean curve) with bootstrap 95 % interval, chance band of W
                                                      (shifted lists) and one-sided p-values (shifted, uniform)
         results/tables/superposed_epoch_curves.csv   curves (median, quartiles, mean, chance band) per set and lag
-        report/figures/superposed_epoch.{png,pdf}     (unless --no-figure)
+        results/figures/superposed_epoch.{png,pdf}    (unless --no-figure)
 """
 import argparse
 import sys
@@ -108,6 +108,86 @@ def analyse(name, times, rate, mk, ec, offsets, start, end, rng):
     return row, curves
 
 
+CURVE_COLS = (f"median_{SMOOTH_H}h", f"null_{SMOOTH_H}h_p05", f"null_{SMOOTH_H}h_p95")   # smoothed median, chance band
+
+
+def curves_ylim(curves: pd.DataFrame, names) -> float:
+    """Symmetric y limit (%) of the curve panels of the sets `names`."""
+    c = curves[curves["set"].isin(names)]
+    return np.nanmax(np.abs(c[list(CURVE_COLS)].to_numpy())) * 100 * 1.15
+
+
+def frame(ax, title: str, ymax: float, window_h) -> None:
+    """Axes of a curve panel: zero lines, window of the statistic W shaded, -3 ... +7 days."""
+    lo, hi = window_h
+    ax.axhline(0, color=INK2, lw=0.8)
+    ax.axvline(0, color=INK2, lw=0.8, ls=":")
+    ax.axvspan(lo / 24, hi / 24, color="#f3f3f3", zorder=0)
+    ax.grid(axis="y", color=GRID, lw=0.6)
+    ax.set_ylim(-ymax, ymax)
+    ax.set_xlim(-3, 7)
+    ax.set_xticks(range(-3, 8))
+    ax.set_title(title, fontsize=10, loc="left")
+    ax.set_xlabel("days from the predicted arrival")
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+
+
+def type_panels(axes, curves: pd.DataFrame, summ: pd.DataFrame, ec) -> None:
+    """Top row: median curve of each impact type against the chance band."""
+    med, n05, n95 = CURVE_COLS
+    y_top = curves_ylim(curves, TYPES)
+    for ax, ty in zip(axes, TYPES):
+        c = curves[curves["set"] == ty]
+        n = int(summ.loc[summ["set"] == ty, "n_with_level"].iloc[0])
+        frame(ax, f"{ty}: {n} events", y_top, ec["window_h"])
+        d = c["lag_h"] / 24
+        ax.fill_between(d, c[n05] * 100, c[n95] * 100, color=BAND, lw=0, label="chance (shifted lists, 5–95 %)")
+        ax.plot(d, c[med] * 100, color=BLUE, lw=2, label="median of the events")
+    axes[0].set_ylabel(f"gcr rate vs level before the arrival (%, {SMOOTH_H} h mean)")
+    axes[0].legend(loc="lower left", fontsize=8, frameon=False)
+
+
+def split_panels(axes, curves: pd.DataFrame, summ: pd.DataFrame, split_names, ec) -> None:
+    """Bottom row, first two panels: Impact events with / without a detected FD (unused panels hidden)."""
+    med, n05, n95 = CURVE_COLS
+    y_bot = curves_ylim(curves, [s for pair in split_names for s in pair])
+    for ax, (s_with, s_without) in zip(axes[:2], split_names):
+        cw, co = curves[curves["set"] == s_with], curves[curves["set"] == s_without]
+        nw = int(summ.loc[summ["set"] == s_with, "n_with_level"].iloc[0])
+        no = int(summ.loc[summ["set"] == s_without, "n_with_level"].iloc[0])
+        lab = short(s_with).split("(")[1].rstrip(")")
+        frame(ax, f"Impact, split by {lab} (onset within ±{ec['split_tol_h'][0]} h)", y_bot, ec["window_h"])
+        d = co["lag_h"] / 24
+        ax.fill_between(d, co[n05] * 100, co[n95] * 100, color=BAND, lw=0, label="chance for 'without' (5–95 %)")
+        ax.plot(cw["lag_h"] / 24, cw[med] * 100, color=BLUE, lw=2, label=f"with a detected FD: {nw}")
+        ax.plot(d, co[med] * 100, color=ORANGE, lw=2, label=f"without: {no}")
+        ax.legend(loc="upper left", fontsize=8, frameon=False)
+    axes[0].set_ylabel(f"gcr rate vs level before the arrival (%, {SMOOTH_H} h mean)")
+    for ax in axes[len(split_names):2]:
+        ax.set_visible(False)
+
+
+def w_panel(ax, summ: pd.DataFrame, split_names, ec) -> None:
+    """Bottom right: statistic W of every set with its bootstrap interval, against the chance interval."""
+    lo, hi = ec["window_h"]
+    rows = summ[summ["set"].isin(TYPES + [s for pair in split_names for s in pair])].iloc[::-1]
+    y = np.arange(len(rows))
+    ax.barh(y, (rows["null_W_median_p95"] - rows["null_W_median_p05"]) * 100, left=rows["null_W_median_p05"] * 100,
+            height=0.55, color=BAND, label="chance (5–95 %)")
+    ax.errorbar(rows["W_median"] * 100, y, xerr=[(rows["W_median"] - rows["W_median_lo95"]) * 100,
+                                                 (rows["W_median_hi95"] - rows["W_median"]) * 100],
+                fmt="o", ms=5, color=INK, ecolor=INK2, elinewidth=1.2, capsize=0, label="W, 95 % interval")
+    ax.set_yticks(y, [f"{short(s)}  p={p:.3f}" for s, p in zip(rows["set"], rows["p_shift_median"])], fontsize=8)
+    ax.axvline(0, color=INK2, lw=0.8)
+    ax.grid(axis="x", color=GRID, lw=0.6)
+    ax.set_xlabel(f"W: median curve averaged over +{lo}…+{hi} h (%)")
+    ax.set_title("W per set of events", fontsize=10, loc="left")
+    ax.legend(loc="lower left", fontsize=8, frameon=False)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+
+
 def plot(curves: pd.DataFrame, summ: pd.DataFrame, split_names, ec, out_base: Path, subtitle: str):
     """Figure of the superposed epoch analysis: curves per impact type and with / without a detected FD against
     the chance band of the shifted prediction lists, and the window statistic W with its bootstrap interval.
@@ -124,75 +204,16 @@ def plot(curves: pd.DataFrame, summ: pd.DataFrame, split_names, ec, out_base: Pa
     fig = plt.figure(figsize=(13, 7.8), layout="constrained")
     top, bottom = fig.subfigures(2, 1)          # rows laid out independently (long labels of the W panel)
     axes = np.array([top.subplots(1, 3), bottom.subplots(1, 3, width_ratios=[1, 1, 1.15])])
-    lo, hi = ec["window_h"]
-    med, n05, n95 = f"median_{SMOOTH_H}h", f"null_{SMOOTH_H}h_p05", f"null_{SMOOTH_H}h_p95"
-
-    def ylim(names):
-        c = curves[curves["set"].isin(names)]
-        return np.nanmax(np.abs(c[[med, n05, n95]].to_numpy())) * 100 * 1.15
-
-    def frame(ax, title, ymax):
-        ax.axhline(0, color=INK2, lw=0.8)
-        ax.axvline(0, color=INK2, lw=0.8, ls=":")
-        ax.axvspan(lo / 24, hi / 24, color="#f3f3f3", zorder=0)
-        ax.grid(axis="y", color=GRID, lw=0.6)
-        ax.set_ylim(-ymax, ymax)
-        ax.set_xlim(-3, 7)
-        ax.set_xticks(range(-3, 8))
-        ax.set_title(title, fontsize=10, loc="left")
-        ax.set_xlabel("days from the predicted arrival")
-        for sp in ("top", "right"):
-            ax.spines[sp].set_visible(False)
-
-    y_top = ylim(TYPES)
-    for ax, ty in zip(axes[0], TYPES):
-        c = curves[curves["set"] == ty]
-        n = int(summ.loc[summ["set"] == ty, "n_with_level"].iloc[0])
-        frame(ax, f"{ty}: {n} events", y_top)
-        d = c["lag_h"] / 24
-        ax.fill_between(d, c[n05] * 100, c[n95] * 100, color=BAND, lw=0, label="chance (shifted lists, 5–95 %)")
-        ax.plot(d, c[med] * 100, color=BLUE, lw=2, label="median of the events")
-    axes[0, 0].set_ylabel(f"gcr rate vs level before the arrival (%, {SMOOTH_H} h mean)")
-    axes[0, 0].legend(loc="lower left", fontsize=8, frameon=False)
-
-    y_bot = ylim([s for pair in split_names for s in pair])
-    for ax, (s_with, s_without) in zip(axes[1, :2], split_names):
-        cw, co = curves[curves["set"] == s_with], curves[curves["set"] == s_without]
-        nw = int(summ.loc[summ["set"] == s_with, "n_with_level"].iloc[0])
-        no = int(summ.loc[summ["set"] == s_without, "n_with_level"].iloc[0])
-        lab = short(s_with).split("(")[1].rstrip(")")
-        frame(ax, f"Impact, split by {lab} (onset within ±{ec['split_tol_h'][0]} h)", y_bot)
-        d = co["lag_h"] / 24
-        ax.fill_between(d, co[n05] * 100, co[n95] * 100, color=BAND, lw=0, label="chance for 'without' (5–95 %)")
-        ax.plot(cw["lag_h"] / 24, cw[med] * 100, color=BLUE, lw=2, label=f"with a detected FD: {nw}")
-        ax.plot(d, co[med] * 100, color=ORANGE, lw=2, label=f"without: {no}")
-        ax.legend(loc="upper left", fontsize=8, frameon=False)
-    axes[1, 0].set_ylabel(f"gcr rate vs level before the arrival (%, {SMOOTH_H} h mean)")
-    for ax in axes[1, len(split_names):2]:
-        ax.set_visible(False)
-
-    ax = axes[1, 2]
-    rows = summ[summ["set"].isin(TYPES + [s for pair in split_names for s in pair])].iloc[::-1]
-    y = np.arange(len(rows))
-    ax.barh(y, (rows["null_W_median_p95"] - rows["null_W_median_p05"]) * 100, left=rows["null_W_median_p05"] * 100,
-            height=0.55, color=BAND, label="chance (5–95 %)")
-    ax.errorbar(rows["W_median"] * 100, y, xerr=[(rows["W_median"] - rows["W_median_lo95"]) * 100,
-                                                 (rows["W_median_hi95"] - rows["W_median"]) * 100],
-                fmt="o", ms=5, color=INK, ecolor=INK2, elinewidth=1.2, capsize=0, label="W, 95 % interval")
-    ax.set_yticks(y, [f"{short(s)}  p={p:.3f}" for s, p in zip(rows["set"], rows["p_shift_median"])], fontsize=8)
-    ax.axvline(0, color=INK2, lw=0.8)
-    ax.grid(axis="x", color=GRID, lw=0.6)
-    ax.set_xlabel(f"W: median curve averaged over +{lo}…+{hi} h (%)")
-    ax.set_title("W per set of events", fontsize=10, loc="left")
-    ax.legend(loc="lower left", fontsize=8, frameon=False)
-    for sp in ("top", "right"):
-        ax.spines[sp].set_visible(False)
+    type_panels(axes[0], curves, summ, ec)
+    split_panels(axes[1], curves, summ, split_names, ec)
+    w_panel(axes[1, 2], summ, split_names, ec)
     fig.suptitle("Superposed epoch analysis of the RADEM gcr rate around the NASA predicted arrivals at JUICE"
                  + (f" ({subtitle})" if subtitle else ""), fontsize=11, x=0.01, ha="left")
     save_figure(fig, out_base, dpi=150)
 
 
 def main():
+    """Superposed epoch analysis of every set of predictions, tables and (unless --no-figure) figure."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--strict-sep", action="store_true", help="also leave out the sep_flag / sep_tail hours after t")
     ap.add_argument("--no-figure", action="store_true")
@@ -261,7 +282,7 @@ def main():
           "stated); chance = shifted lists 5-95 %; p one-sided (decrease)")
     print(show.to_string(index=False))
     if not args.no_figure:
-        out = path(cfg, "report_figures_dir") / f"superposed_epoch{tag}"
+        out = path(cfg, "figures_dir") / f"superposed_epoch{tag}"
         sub = "SEP-flag hours left out after the arrival" if args.strict_sep else ""
         plot(curves, summ, split_names, ec, out, sub)
         print(f"Figure: {out}.png/.pdf")

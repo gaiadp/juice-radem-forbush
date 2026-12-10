@@ -53,12 +53,17 @@ def quiet_refs(h: pd.DataFrame) -> dict:
     return {"ch1_ref": float(h.loc[q, "ch1_rate"].median()), "hi2_ref": float(h.loc[q, "hi2_rate"].median())}
 
 
-def _num(df: pd.DataFrame, c: str) -> np.ndarray:
+def num_col(df: pd.DataFrame, c: str, missing_ok: bool = False) -> np.ndarray:
+    """Column `c` as float64 (missing values = NaN). A missing column raises KeyError, or is all NaN with
+    missing_ok (M2 crops: a missing column counts as missing data)."""
+    if missing_ok and c not in df:
+        return np.full(len(df), np.nan)
     return df[c].to_numpy(dtype="float64", na_value=np.nan)
 
 
-def _flag(df: pd.DataFrame, c: str) -> np.ndarray:
-    return np.nan_to_num(_num(df, c), nan=0.0) > 0
+def flag_col(df: pd.DataFrame, c: str, missing_ok: bool = False) -> np.ndarray:
+    """Column `c` as a boolean flag (> 0; NaN = False); a missing column as in `num_col`."""
+    return np.nan_to_num(num_col(df, c, missing_ok), nan=0.0) > 0
 
 
 def _cs(x: np.ndarray) -> np.ndarray:
@@ -88,6 +93,7 @@ def _nanmin_arg(m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _nanmax(m: np.ndarray) -> np.ndarray:
+    """Row maximum ignoring NaN; NaN for all-NaN rows."""
     f = np.where(np.isnan(m), -np.inf, m)
     v = f.max(axis=1) if f.shape[1] else np.full(len(f), -np.inf)
     return np.where(np.isinf(v), np.nan, v)
@@ -112,8 +118,8 @@ def b2_hourly(df: pd.DataFrame) -> pd.DataFrame:
 
     idx = df.index if isinstance(df.index, pd.DatetimeIndex) else pd.date_range("2000-01-01", periods=len(df),
                                                                                  freq="1h")
-    d = pd.DataFrame({c: _num(df, c) for c in ("gcr_counts", "n_valid_gcr", "ch8_counts", "n_valid_ch")}, index=idx)
-    mask = pd.Series(_flag(df, "sep_gcr"), index=idx)
+    d = pd.DataFrame({c: num_col(df, c) for c in ("gcr_counts", "n_valid_gcr", "ch8_counts", "n_valid_ch")}, index=idx)
+    mask = pd.Series(flag_col(df, "sep_gcr"), index=idx)
     scan = matched_filter_bank(d["gcr_counts"], d["n_valid_gcr"], mask=mask, phi=PHI["gcr"])
     parts = b2_parts(d, scan, mask)
     return pd.DataFrame({"b2_score": scan["T"].to_numpy(), "b2_depth": scan["depth"].to_numpy(),
@@ -142,7 +148,8 @@ def _with_b2(df: pd.DataFrame, fc: dict) -> pd.DataFrame:
 # Core: features at given positions of a regular hourly series
 # ----------------------------------------------------------------------------------------------------
 def _channel(df: pd.DataFrame, cols: tuple[str, str], sep_gcr: np.ndarray, fc: dict, i: np.ndarray) -> dict:
-    C, M = _num(df, cols[0]), _num(df, cols[1])
+    """Counts, valid minutes, rate, cumulative sums and pre-anchor level of one GCR channel."""
+    C, M = num_col(df, cols[0]), num_col(df, cols[1])
     ok = np.isfinite(C) & np.isfinite(M) & (M > 0) & ~sep_gcr
     C, M = np.where(ok, C, np.nan), np.where(ok, M, 0.0)
     r = np.where(ok, C / np.where(ok, M, 1.0), np.nan)
@@ -166,6 +173,7 @@ def _mean_rel(ch: dict, i: np.ndarray, a: int, b: int, min_cov: float) -> tuple[
 
 
 def _smoothed_rate(ch: dict, w: int, min_h: int) -> np.ndarray:
+    """Centred w-hour rate (sum of counts / sum of minutes), NaN with fewer than min_h valid hours."""
     roll = lambda x: pd.Series(x).rolling(w, center=True, min_periods=1).sum().to_numpy()  # noqa: E731
     sC, sM, sn = roll(np.nan_to_num(ch["C"])), roll(ch["M"]), roll(ch["ok"].astype(float))
     return np.where((sn >= min_h) & (sM > 0), sC / np.where(sM > 0, sM, 1.0), np.nan)
@@ -227,7 +235,7 @@ def _features_at(df: pd.DataFrame, i: np.ndarray, refs: dict, fc: dict) -> pd.Da
     if len(i) == 0:
         return pd.DataFrame(columns=feature_names(fc, df.columns))
     pre, post, mc = fc["pre_h"], fc["post_h"], fc["min_cov"]
-    sep_gcr = _flag(df, "sep_gcr")
+    sep_gcr = flag_col(df, "sep_gcr")
     ch = {k: _channel(df, cols, sep_gcr, fc, i) for k, cols in GCR_CHANNELS.items()}
     g = ch["gcr"]
 
@@ -257,20 +265,20 @@ def _features_at(df: pd.DataFrame, i: np.ndarray, refs: dict, fc: dict) -> pd.Da
     sp, sq = fc["sep_pre_h"], fc["sep_post_h"]
     js = i[:, None] + np.arange(-sp, sq + 1)[None, :]
     for c in ("ch1", "hi2"):
-        x = np.log10(np.maximum(_num(df, f"{c}_rate"), 1e-6) / refs[f"{c}_ref"])
+        x = np.log10(np.maximum(num_col(df, f"{c}_rate"), 1e-6) / refs[f"{c}_ref"])
         out[f"sep_{c}_max"] = _nanmax(_take(x, js))
-    f = _take(_flag(df, "sep_flag"), i[:, None] + np.arange(-sp, 1)[None, :], fill=False).astype(bool)
+    f = _take(flag_col(df, "sep_flag"), i[:, None] + np.arange(-sp, 1)[None, :], fill=False).astype(bool)
     out["sep_hours_since"] = np.where(f.any(axis=1), sp - np.argmax(f, axis=1), np.nan).astype(float)
     for c in ("sep_gcr", "sep_tail"):
-        cs = _cs(_flag(df, c))
+        cs = _cs(flag_col(df, c))
         out[f"{c}_frac_pre"] = _wsum(cs, i, -pre, 0) / pre
         out[f"{c}_frac_post"] = _wsum(cs, i, 0, post) / post
 
     # data quality
-    present = _cs(np.isfinite(_num(df, "gcr_counts")) & (np.nan_to_num(_num(df, "n_valid_gcr")) > 0))
+    present = _cs(np.isfinite(num_col(df, "gcr_counts")) & (np.nan_to_num(num_col(df, "n_valid_gcr")) > 0))
     out["valid_frac_pre"] = _wsum(present, i, -pre, 0) / pre
     out["valid_frac_post"] = _wsum(present, i, 0, post) / post
-    out["gcr_xrel"] = _take(_num(df, "gcr_xrel"), i)
+    out["gcr_xrel"] = _take(num_col(df, "gcr_xrel"), i)
 
     # B2: the score is the maximum within +-b2_max_h of the anchor; the other columns of config
     # `features.b2_columns` are read at the hour of that maximum (depth and amplitudes of the same candidate
@@ -281,12 +289,12 @@ def _features_at(df: pd.DataFrame, i: np.ndarray, refs: dict, fc: dict) -> pd.Da
     if has_sc:
         b = fc["b2_max_h"]
         j = i[:, None] + np.arange(-b, b + 1)[None, :]
-        S = _take(_num(df, sc), j)
+        S = _take(num_col(df, sc), j)
         at = np.where(np.isfinite(S).any(axis=1), j[np.arange(len(i)), np.argmax(np.where(np.isnan(S), -np.inf, S),
                                                                                   axis=1)], i)
     for col, name in (fc.get("b2_columns") or {}).items():
         if col in df.columns:
-            out[name] = _take(_num(df, col), at)
+            out[name] = _take(num_col(df, col), at)
     if has_sc:
         out["b2_score_max"] = _nanmax(S)
 
@@ -347,6 +355,7 @@ def families(columns) -> dict[str, list[str]]:
 # Entry points
 # ----------------------------------------------------------------------------------------------------
 def _with_electrons(h: pd.DataFrame) -> pd.DataFrame:
+    """The table with elec_counts (gcr minus its ch8 part) added if missing."""
     if "elec_counts" in h.columns:
         return h
     from .dataset import electron_counts
@@ -354,6 +363,7 @@ def _with_electrons(h: pd.DataFrame) -> pd.DataFrame:
 
 
 def _b2_inputs(fc: dict, columns) -> list[str]:
+    """B2 columns of config `features` present in `columns` (depth / amplitude columns, then the score)."""
     cols = [c for c in (fc.get("b2_columns") or {}) if c in columns]
     sc = fc.get("b2_score_col")
     return cols + ([sc] if sc and sc in columns and sc not in cols else [])

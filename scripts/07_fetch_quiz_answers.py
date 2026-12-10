@@ -36,6 +36,7 @@ def fetch(url: str, token: str, version: str) -> str:
 
 
 def main():
+    """Collect the answers of one quiz version (online collector and answers/manual/) into one CSV."""
     cfg = load_config()
     qc = cfg["label_quiz"]
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])

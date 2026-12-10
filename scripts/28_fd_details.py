@@ -133,6 +133,7 @@ def plot_event(inp: dict, t0, prof: dict, fore, ref, others: dict, catalogue: st
 
 
 def main():
+    """Detail figure and profile row of every chosen FD."""
     cfg = load_config()
     fc = cfg["evaluation"]["fd_details"]
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])

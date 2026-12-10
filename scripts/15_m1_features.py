@@ -104,6 +104,7 @@ def histograms(a: pd.DataFrame, chk: pd.DataFrame, f_out: Path):
 
 
 def main():
+    """M1 features of every fold of the dataset and of the null data, then the check of each feature."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--folds", type=int, nargs="*", default=None, help="folds to compute (default: all)")
     ap.add_argument("--check-only", action="store_true")

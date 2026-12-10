@@ -83,6 +83,7 @@ def max_near_synthetic(ho: pd.DataFrame, ev: pd.DataFrame, tol_h: float) -> pd.S
 
 
 def main():
+    """Consistency, real vs synthetic and gold-event checks of M2 against M1."""
     cfg = load_config()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--tol-h", type=float, default=48)

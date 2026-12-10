@@ -1,6 +1,5 @@
 """Standard plots (same layout as the tutors' quick-look: SEP channels on top, GCR channel below).
 
-plot_event: old CSV pipeline (ch8 only), used by the notebooks 01 and 02.
 plot_psa_event: PSA hourly table (any channel, SEP flags, B1 curve, NASA predictions), used by
 scripts/04_plot_candidates.py.
 plot_b2_event: same layout for a B2 candidate (phase-2 fit, phase-1 score), used by
@@ -16,44 +15,6 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-
-
-def plot_event(hourly: pd.DataFrame, center: pd.Timestamp, days: float = 14,
-               sep_cols=("ch1_rate", "ch2_rate"), gcr_col="ch8_rate", xrel_col="ch8_xrel",
-               predicted: list[pd.Timestamp] | None = None, title: str = ""):
-    """Quick-look of the tutors' CSV hourly table: (1) low-energy channels (SEP context), (2) ch8 rate, (3) % deviation
-    from baseline.
-
-    Args:
-        hourly: hourly table (scripts/01_preprocess.py).
-        center: centre of the window; days: half-width (days).
-        sep_cols, gcr_col, xrel_col: columns of the three panels.
-        predicted: NASA predicted times (red dotted lines).
-        title: figure title (default: the centre time).
-    Returns:
-        The matplotlib figure.
-    """
-    w = hourly.loc[center - pd.Timedelta(days=days):center + pd.Timedelta(days=days)]
-    fig, ax = plt.subplots(3, 1, figsize=(10, 7), sharex=True)
-    for c in sep_cols:
-        if c in w:
-            ax[0].semilogy(w.index, w[c], label=c)
-    ax[0].set_ylabel("rate [cts/min]"); ax[0].legend()
-    ax[1].plot(w.index, w[gcr_col], lw=0.8)
-    if "ch8_baseline" in w:
-        ax[1].plot(w.index, w["ch8_baseline"], "k--", lw=1, label="baseline")
-        ax[1].legend()
-    ax[1].set_ylabel(f"{gcr_col}")
-    if xrel_col in w:
-        ax[2].plot(w.index, 100 * w[xrel_col], lw=0.8)
-        ax[2].axhline(0, color="k", lw=0.5)
-    ax[2].set_ylabel("deviation [%]")
-    for t in predicted or []:
-        for a in ax:
-            a.axvline(t, color="r", ls=":", lw=1)
-    fig.suptitle(title or f"Event around {center:%Y-%m-%d %H:%M} UTC")
-    fig.tight_layout()
-    return fig
 
 
 # ---------------------------------------------------------------- PSA hourly table (NOTES §5, §7)
@@ -75,12 +36,14 @@ def _spans(flag: pd.Series, step: pd.Timedelta = pd.Timedelta("1h")) -> list[tup
 
 
 def _event_window(h: pd.DataFrame, t0: pd.Timestamp, before_d: float, after_d: float):
+    """Centre, shown range [a, b] and the rows of h in [a - 1 d, b + 1 d]."""
     t0 = pd.Timestamp(t0)
     a, b = t0 - pd.Timedelta(days=before_d), t0 + pd.Timedelta(days=after_d)
     return t0, a, b, h.loc[a - pd.Timedelta("1D"):b + pd.Timedelta("1D")]
 
 
 def _new_figure():
+    """Figure with the three stacked panels of the quick-look layout."""
     fig, ax = plt.subplots(3, 1, figsize=(11, 8.2), sharex=True,
                            gridspec_kw={"height_ratios": [1, 1, 1.3], "hspace": 0.08})
     fig.patch.set_facecolor(_SURFACE)
@@ -177,6 +140,7 @@ def _mark_predictions(ax, predictions: pd.DataFrame | None, a, b):
 
 
 def _finish(fig, ax, a, b, first_handles: list, removed_label: str, title: str):
+    """Time axis, legend, shading legend and title of a quick-look figure."""
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
     ax[2].set_xlim(a, b)
@@ -267,6 +231,62 @@ def plot_psa_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befo
     return fig
 
 
+def _b2_rate_panel(ax, w: pd.DataFrame, channel: str, a, b, model, depth, depth_err, fall_h, tau_d, note) -> None:
+    """Panel (2) of `plot_b2_event`: hourly and 6 h rate with the phase-2 fit, its minimum and the fitted values.
+
+    Args:
+        ax: the axis; w: hourly rows of the window; channel: GCR channel; a, b: shown time range.
+        model, depth, depth_err, fall_h, tau_d, note: as in `plot_b2_event`.
+    """
+    extra = []
+    if model is not None and len(model):
+        m = model.loc[a - pd.Timedelta("1D"):b + pd.Timedelta("1D")]
+        mt = m.index + pd.Timedelta("30min")  # bin centres
+        ax.plot(mt, m["background"], color=_ORANGE, lw=1.1, ls="--", label="phase 2: fitted background",
+                zorder=4)
+        ax.plot(mt, m["model"], color=_ORANGE, lw=1.9, label="phase 2: fitted FD model", zorder=5)
+        extra = [m["model"], m["background"]]
+    _panel_rate(ax, w, channel, a, b, baseline=False, extra=extra)
+    if model is not None and len(model):
+        m = model.loc[a:b]
+        if len(m):
+            ax.plot([m["model"].idxmin() + pd.Timedelta("30min")], [float(m["model"].min())], "o", ms=6,
+                    color=_ORANGE, mec=_SURFACE, zorder=6)
+    if depth is not None:
+        txt = f"phase-2 fit: depth {100 * depth:.1f}%"
+        if depth_err is not None and np.isfinite(depth_err):
+            txt += f" ± {100 * depth_err:.1f}%"
+        if fall_h is not None and tau_d is not None:
+            txt += f", main phase {fall_h:.0f} h, recovery {tau_d:.1f} d"
+        if note:
+            txt += f"\n{note}"
+        ax.text(0.99, 0.04, txt, transform=ax.transAxes, fontsize=8, color=_INK, zorder=7, ha="right",
+                bbox={"facecolor": _SURFACE, "edgecolor": "none", "alpha": 0.85, "pad": 2})
+
+
+def _b2_score_panel(ax, channel: str, a, b, score, threshold, peak) -> None:
+    """Panel (3) of `plot_b2_event`: phase-1 score with the threshold and the peak of the candidate.
+
+    Args:
+        ax: the axis; channel: GCR channel; a, b: shown time range; score, threshold, peak: as in `plot_b2_event`.
+    """
+    if score is not None:
+        sc = score.loc[a - pd.Timedelta("1D"):b + pd.Timedelta("1D")]
+        ax.plot(sc.index, sc, color=_ORANGE, lw=1.6, label="B2 phase 1: score T (best template)", zorder=3)
+        vis = sc.loc[a:b]
+        top = float(np.nanmax([vis.max() if vis.notna().any() else 0, threshold or 0, 5]))
+        bot = float(np.nanmax([np.nanmin([vis.min() if vis.notna().any() else 0, -3]), -15]))
+        ax.set_ylim(bot - 1, 1.3 * top + 1)
+    ax.axhline(0, color=_MUTED, lw=0.8, zorder=1)
+    if threshold is not None:
+        ax.axhline(threshold, color=_ORANGE, lw=1, ls=":", zorder=3, label=f"B2 threshold T > {threshold:g}")
+    if peak is not None:
+        ax.plot([pd.Timestamp(peak[0])], [peak[1]], "o", ms=6, color=_ORANGE, mec=_SURFACE, zorder=6)
+        ax.annotate(f"peak T = {peak[1]:.1f}", (pd.Timestamp(peak[0]), peak[1]), xytext=(6, 3),
+                    textcoords="offset points", fontsize=8, color=_INK)
+    ax.set_ylabel(f"{channel} B2 score T", color=_INK, fontsize=9)
+
+
 def plot_b2_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", before_d: float = 5,
                   after_d: float = 10, onset: pd.Timestamp | None = None,
                   onset_other: pd.Timestamp | None = None, onset_other_label: str = "other onset estimate",
@@ -309,48 +329,8 @@ def plot_b2_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befor
     fig, ax = _new_figure()
     _shade_flags(ax, w, channel)
     _panel_sep_context(ax[0], h, w)
-    extra = []
-    if model is not None and len(model):
-        m = model.loc[a - pd.Timedelta("1D"):b + pd.Timedelta("1D")]
-        mt = m.index + pd.Timedelta("30min")  # bin centres
-        ax[1].plot(mt, m["background"], color=_ORANGE, lw=1.1, ls="--", label="phase 2: fitted background",
-                   zorder=4)
-        ax[1].plot(mt, m["model"], color=_ORANGE, lw=1.9, label="phase 2: fitted FD model", zorder=5)
-        extra = [m["model"], m["background"]]
-    _panel_rate(ax[1], w, channel, a, b, baseline=False, extra=extra)
-    if model is not None and len(model):
-        m = model.loc[a:b]
-        if len(m):
-            ax[1].plot([m["model"].idxmin() + pd.Timedelta("30min")], [float(m["model"].min())], "o", ms=6,
-                       color=_ORANGE, mec=_SURFACE, zorder=6)
-    if depth is not None:
-        txt = f"phase-2 fit: depth {100 * depth:.1f}%"
-        if depth_err is not None and np.isfinite(depth_err):
-            txt += f" ± {100 * depth_err:.1f}%"
-        if fall_h is not None and tau_d is not None:
-            txt += f", main phase {fall_h:.0f} h, recovery {tau_d:.1f} d"
-        if note:
-            txt += f"\n{note}"
-        ax[1].text(0.99, 0.04, txt, transform=ax[1].transAxes, fontsize=8, color=_INK, zorder=7, ha="right",
-                   bbox={"facecolor": _SURFACE, "edgecolor": "none", "alpha": 0.85, "pad": 2})
-
-    # (3) phase-1 score
-    if score is not None:
-        sc = score.loc[a - pd.Timedelta("1D"):b + pd.Timedelta("1D")]
-        ax[2].plot(sc.index, sc, color=_ORANGE, lw=1.6, label="B2 phase 1: score T (best template)", zorder=3)
-        vis = sc.loc[a:b]
-        top = float(np.nanmax([vis.max() if vis.notna().any() else 0, threshold or 0, 5]))
-        bot = float(np.nanmax([np.nanmin([vis.min() if vis.notna().any() else 0, -3]), -15]))
-        ax[2].set_ylim(bot - 1, 1.3 * top + 1)
-    ax[2].axhline(0, color=_MUTED, lw=0.8, zorder=1)
-    if threshold is not None:
-        ax[2].axhline(threshold, color=_ORANGE, lw=1, ls=":", zorder=3, label=f"B2 threshold T > {threshold:g}")
-    if peak is not None:
-        ax[2].plot([pd.Timestamp(peak[0])], [peak[1]], "o", ms=6, color=_ORANGE, mec=_SURFACE, zorder=6)
-        ax[2].annotate(f"peak T = {peak[1]:.1f}", (pd.Timestamp(peak[0]), peak[1]), xytext=(6, 3),
-                       textcoords="offset points", fontsize=8, color=_INK)
-    ax[2].set_ylabel(f"{channel} B2 score T", color=_INK, fontsize=9)
-
+    _b2_rate_panel(ax[1], w, channel, a, b, model, depth, depth_err, fall_h, tau_d, note)
+    _b2_score_panel(ax[2], channel, a, b, score, threshold, peak)
     for itv, alpha in ((interval95, 0.10), (interval68, 0.22)):
         if itv is not None and all(pd.notna(v) for v in itv):
             for x in ax[1:]:
@@ -445,6 +425,7 @@ _CHANCE = "#c0392b"
 
 
 def _lag_axes(figsize):
+    """Figure and axis in the style of the lag histograms."""
     fig, ax = plt.subplots(figsize=figsize, layout="constrained")
     fig.patch.set_facecolor(_SURFACE)
     ax.set_facecolor(_SURFACE)
@@ -461,11 +442,13 @@ def _lag_axes(figsize):
 
 
 def _chance_step(ax, edges, chance, label):
+    """Chance level per bin as a dashed step line."""
     c = np.asarray(chance, dtype=float)
     ax.step(edges, np.r_[c, c[-1]], where="post", color=_CHANCE, lw=2, ls="--", zorder=3, label=label)
 
 
 def _finish_lag(ax, title, note, ymax):
+    """Title, legend, note and y range of a lag histogram."""
     ax.set_title(title, loc="left", fontsize=11, color=_INK)
     ax.legend(frameon=False, loc="upper left", fontsize=9)
     if note:

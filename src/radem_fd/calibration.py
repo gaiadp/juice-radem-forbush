@@ -78,6 +78,7 @@ def group_of(channel: str) -> str:
 
 
 def _bool(s: pd.Series | None, index) -> pd.Series:
+    """Boolean flag on `index` (missing hours and a missing series = False)."""
     if s is None:
         return pd.Series(False, index=index)
     return s.reindex(index).astype("boolean").fillna(False).astype(bool)

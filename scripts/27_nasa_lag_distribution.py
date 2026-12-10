@@ -214,6 +214,7 @@ def median_lag_figure(stats: pd.DataFrame, names: list, tables: Path, tol: int, 
 
 
 def main():
+    """Lags, good matches and misses of every catalogue against the NASA groups; tables and figures."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--names", nargs="+", default=["B1_gcr", "B2_gcr", "M1_m1_v4_far1"],
                     help="catalogue names, as in candidates_<name>.csv (default: the catalogues of config "

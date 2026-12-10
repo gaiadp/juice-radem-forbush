@@ -110,6 +110,7 @@ onset (outer bins = beyond ±7 days). Few misses have an FD just outside the tol
 
 
 def main():
+    """Copy the selected figures, write the two summary tables and the README of the package."""
     cfg = load_config()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--m1", default="M1_m1_v4_far1", help="M1 catalogue name")

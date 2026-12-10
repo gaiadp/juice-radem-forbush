@@ -8,7 +8,7 @@ Usage (from the repo root):
 Input : data/interim/radem_psa_hourly.parquet; results/tables/candidates_B1_gcr.csv (hosts of the
         injector, as scripts/09_injector_study.py); config `synthetic`, `b0`
 Output: results/tables/threshold_calibration_{far,thresholds,injections,recall}.csv,
-        report/figures/threshold_calibration.{png,pdf}
+        results/figures/threshold_calibration.{png,pdf}
 
 Detectors (calibration.DETECTORS): B0 on ch8 (gaps version), B1 and B2 on gcr and on ch8.
 1. False alarms: mirror test on the whole table, SEP hours (sep_flag | sep_gcr | sep_tail) removed in
@@ -45,18 +45,13 @@ def injector_study():
     return load_script("09_injector_study.py", "s09")
 
 
-def normal_mask(det: cal.Detector, w: pd.DataFrame):
-    """Mask of the detector in its normal configuration (calibration.normal_mask)."""
-    return cal.normal_mask(det, w)
-
-
 def candidates_per_month(h, cfg, thresholds) -> dict:
     """Real candidates per month in the normal configuration, at the calibrated thresholds."""
     scope = h["in_scope"].astype(bool)
     months = scope.sum() / 24 / 30.44
     out = {}
     for det in cal.DETECTORS:
-        score = cal.detector_score(det, h, normal_mask(det, h), cfg)
+        score = cal.detector_score(det, h, cal.normal_mask(det, h), cfg)
         for target, thr in thresholds[det.name].items():
             if np.isfinite(thr):
                 on = cal.detector_onsets(det, score, thr, cfg)
@@ -116,7 +111,7 @@ def run_injections(h, cfg, sigma, thresholds, n_fd, n_null, n_sep) -> pd.DataFra
     for i, (row, wi) in enumerate(injected_windows(h, cfg, n_fd, n_null, n_sep)):
         wr = syn.rederive(wi, cfg, sigma)
         for det in cal.DETECTORS:
-            score = cal.detector_score(det, wr, normal_mask(det, wr), cfg)
+            score = cal.detector_score(det, wr, cal.normal_mask(det, wr), cfg)
             for target, thr in thresholds[det.name].items():
                 if np.isfinite(thr):
                     ok, err = cal.hit(cal.detector_onsets(det, score, thr, cfg), row["onset"])
@@ -213,6 +208,7 @@ def plot(far: pd.DataFrame, rec: pd.DataFrame, target: float, out_base: Path):
 
 
 def main():
+    """Thresholds of B0 / B1 / B2 from the mirror test, recall on the injections, tables and figure."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--n-fd", type=int, default=600)
     ap.add_argument("--n-null", type=int, default=300)
@@ -262,7 +258,7 @@ def main():
     print(show.pivot_table(index=["target_far", "detector"], columns="depth_bin", values="recall_corrected")
           .to_string(float_format=lambda v: f"{v:.2f}"))
     if not args.no_plot:
-        out = path(cfg, "report_figures_dir") / "threshold_calibration"
+        out = path(cfg, "figures_dir") / "threshold_calibration"
         plot(far, rec, 0.5 if 0.5 in args.targets else args.targets[0], out)
         print(f"Figure: {out}.png/.pdf")
 

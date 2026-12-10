@@ -157,6 +157,7 @@ def _excluding(real: pd.DataFrame) -> pd.DataFrame:
 
 
 def _strong(real: pd.DataFrame, strong_depth: float) -> pd.DataFrame:
+    """Real events deeper than strong_depth (depth <= strong_depth), or of unknown depth."""
     return real[real["depth"].isna() | (real["depth"] <= strong_depth)]
 
 
@@ -328,6 +329,7 @@ def observed_depth(wr: pd.DataFrame, t: pd.Timestamp) -> float:
 # Builder
 # ----------------------------------------------------------------------------------------------------
 def _counts(dc: dict) -> dict:
+    """Number of windows of every type (rounding remainder added to the FD windows)."""
     n = dc["n_windows"]
     f = dc["type_frac"]
     k = {t: int(round(n * f.get(t, 0.0))) for t in TYPES}
@@ -366,6 +368,7 @@ def _pools(h: pd.DataFrame, starts: pd.DataFrame, real: pd.DataFrame, dc: dict) 
 
 
 def _fd_record(w: pd.DataFrame, t: pd.Timestamp, fd: dict, wid: int, kind: str) -> dict:
+    """One row of the event table for an FD injected at t in window wid."""
     bottom_h = syn.fd_depth_v2(np.array([0.0]), fd)[1]
     return {"window_id": wid, "kind": kind, "onset": t, "bottom": t + bottom_h * H,
             "depth_ch8": fd["depth"], "depth_gcr": syn.combined_depth(w, fd),
