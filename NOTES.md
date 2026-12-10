@@ -566,6 +566,15 @@ The 6 in-data hours > 10 counts hit one counter at a time and none is in a SEP h
 median 0.62, p 0.33); the three strongest SEPs (Jan, Feb–Mar, Oct 2025; ch1 up to ×500–1500, §2.5) give 1, 0, 0
 counts of CST10721.
 Hypothesis (not checked): the memories of these EDACs are more shielded or less sensitive than the MEX one.
+**Event by event** (10/12, `notebooks/03b_edac_events.ipynb`, what Adel asked: a signature easy to see during a RADEM
+event). Windows ±5 d around the 12 certain / probable gold onsets (they contain the 4 strongest SEPs: 05/01, 25/02,
+03/06, 23/10/2025) and 01–31/12/2024; figures: RADEM gcr vs the 72 h before t0 (`fd_profile`), ch1 / hi2, EDAC hourly
+and cumulative counts. The counts come in bursts (one hour with 1–6 counts), so the unit of the test is the hour with
+counts (quiet rate: CST10721 0.067 / day, 3 counters 0.218 / day). FDs: 0–2 such hours of CST10721 per half window
+(0.33 expected), no flattening can be seen; strongest SEPs: 0–1 during the whole episode. Only 16–31/12/2024 stands
+out (5 hours vs 1.0, p 0.004; quarterly rate 0.3–1.5 per 10 d) during weak SEPs (ch1 ×3–×14): chosen a posteriori, not
+significant after 78 tests, and absent for the much stronger SEPs of 2025 → not read as an SEP response.
+Same numbers as 08/12 when rerun on our local data.
 **Decision:** no-go (no loader, no `paths.edac` in `default.yaml`, no test); one sentence in the Discussion.
 
 ---

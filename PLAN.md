@@ -103,10 +103,20 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
   **SEP:** no counter has more counts in the RADEM SEP hours than the shifted-times null (16 tests; smallest p 0.014,
   CST10721 within ±24 h of `sep_flag`, 5 of its 11 hits in Dec 2024, p 0.38 from 2025 on); the three strongest
   SEPs of the scope (Jan, Feb–Mar, Oct 2025) give at most 1 count of CST10721 within ±24 h. No module, no test.
+  *10/12 (Gaia): event by event, what Adel asked* (`notebooks/03b_edac_events.ipynb`, figures in
+  `results/figures/edac/events/`, LOGBOOK 10/12): Claudia's numbers reproduced exactly on the local data. One figure per
+  window (RADEM gcr, SEP channels, EDAC hourly and cumulative counts) for the 12 certain / probable gold FDs (which also
+  contain the 4 strongest SEPs) and December 2024. Unit = hours with counts (the counts come in bursts). **No event
+  shows an easy signature:** 0–2 hours with counts of CST10721 per 5-day half window (0.33 expected), the strongest SEPs
+  (ch1 ×400–×1600) give 0–1; only 16–31 Dec 2024 has an excess (5 hours vs 1.0, p 0.004, chosen a posteriori, not
+  significant after 78 tests), during weak SEPs. Outcome unchanged (no-go); report sentence now says "neither on
+  average nor event by event".
   - [x] Copy the file to `data/raw/edac/` (not versioned); `data/README.md` entry (where it comes from)
   - [x] Quick-look notebook (`notebooks/03_edac_quicklook_cb.ipynb`, paths from config: `paths.edac_csv` in
     `config/local.yaml`) with the SEP flags, gold / B1 FDs and the 4 FDs of `evaluation.fd_details`; no module in `src/`
+  - [x] Event-by-event figures (`notebooks/03b_edac_events.ipynb`, 10/12)
   - [x] Outcome in the report (Discussion, end of Future work) · [ ] short thank-you email to Adel and Olivier
+    (draft ready 10/12, not sent yet)
 - [ ] All — **Repository review (last step before the report), checklist from the Project 1 feedback:** no duplicated helpers across scripts (one function in `src/radem_fd`, scripts only call it); long functions split per step; docstrings with Args/Returns on every public function; comments explain WHY; every selection rule, threshold and search range used is written in the report; tables and figures readable in print (font size, short captions, no cryptic footnotes); train vs validation scores for M1/M2. Then the same on the report
   - *05/12 (Gaia, merged):* shared helpers in `utils.py` and in the modules, long functions split, Args/Returns docstrings
   - *08/12 (Claudia, review of `main`):* still open, in order of importance for the grade:
