@@ -3,7 +3,8 @@
 Online: the page sends its rows to the Apps Script collector (scripts/apps_script/label_quiz_collector.gs), which adds
 `received_utc` and `submission_id` in front of the CSV columns; scripts/07_fetch_quiz_answers.py downloads them.
 Manual fallback: the CSV downloaded from the page ("Download answers"), e-mailed by the annotator.
-An annotator can send more than once (or send and also e-mail the CSV): only the last submission counts.
+An annotator can send more than once (or send and also e-mail the CSV): only the last send counts. The page keeps
+the same `submission_id` when it sends again (browser storage), so a send is identified by its `received_utc`.
 Onset and minimum are in hours from the panel start; dates come from the key file (NOTES §6.3).
 """
 import io
@@ -15,15 +16,19 @@ import pandas as pd
 REQUIRED = ["received_utc", "submission_id", "record_type", "quiz_version", "annotator", "panel_id"]
 
 
-def annotator_key(name) -> str:
+def annotator_key(name, aliases=None) -> str:
     """Annotator identity for de-duplication: case and spaces do not matter.
 
     Args:
         name: name as typed by the annotator.
+        aliases: {name typed: name it stands for} (config label_quiz.annotator_aliases), e.g. a second send of the
+            same person under another name.
     Returns:
         Normalised name.
     """
-    return re.sub(r"\s+", " ", str(name)).strip().lower()
+    key = re.sub(r"\s+", " ", str(name)).strip().lower()
+    alias = {annotator_key(k): v for k, v in (aliases or {}).items()}
+    return annotator_key(alias[key]) if key in alias else key
 
 
 def _check(df: pd.DataFrame, source: str) -> pd.DataFrame:
@@ -68,42 +73,46 @@ def read_manual_csv(paths) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=REQUIRED)
 
 
-def latest_submissions(df: pd.DataFrame) -> pd.DataFrame:
-    """Only the rows of the last submission of each annotator (by received time): an annotator may send more than
-    once.
+def latest_submissions(df: pd.DataFrame, aliases=None) -> pd.DataFrame:
+    """Only the rows of the last send of each annotator (by received time): an annotator may send more than once.
+    A send is one `received_utc`, not one `submission_id`: the page re-sends under the same id (module docstring),
+    and keeping the whole id would count the marks of the old and the new send together.
 
     Args:
         df: answers (`read_collector_csv` / `read_manual_csv`).
+        aliases: see `annotator_key`; the rows of an alias take the name it stands for.
     Returns:
-        The rows of the last submissions.
+        The rows of the last sends.
     """
     if df.empty:
         return df.copy()
     t = pd.to_datetime(df["received_utc"], utc=True, format="ISO8601", errors="coerce")
-    sub = (pd.DataFrame({"who": df["annotator"].map(annotator_key), "sid": df["submission_id"], "t": t})
-           .groupby(["who", "sid"], as_index=False)["t"].max()
-           .sort_values("t", na_position="first").groupby("who").tail(1))
-    keep = set(zip(sub["who"], sub["sid"]))
-    mask = [(w, s) in keep for w, s in zip(df["annotator"].map(annotator_key), df["submission_id"])]
-    return df[mask].reset_index(drop=True)
+    t = t.fillna(pd.Timestamp.min.tz_localize("UTC"))  # no time (manual file without exported_utc): oldest
+    who = df["annotator"].map(lambda n: annotator_key(n, aliases))
+    last = t.groupby(who).transform("max")
+    out = df[t == last].copy()
+    names = {annotator_key(k): v for k, v in (aliases or {}).items()}
+    out["annotator"] = [names.get(annotator_key(n), n) for n in out["annotator"]]
+    return out.reset_index(drop=True)
 
 
-def summary(df: pd.DataFrame) -> pd.DataFrame:
-    """Per annotator: submissions received, panels checked and FDs marked in the last submission.
+def summary(df: pd.DataFrame, aliases=None) -> pd.DataFrame:
+    """Per annotator: sends received, panels checked and FDs marked in the last send.
 
     Args:
         df: all the answers.
+        aliases: see `annotator_key`.
     Returns:
         annotator, submissions, received_utc, panels_checked, panels, fd_marked.
     """
     if df.empty:
         return pd.DataFrame(columns=["annotator", "submissions", "received_utc", "panels_checked", "panels", "fd_marked"])
-    last = latest_submissions(df)
-    who_all = df["annotator"].map(annotator_key)
+    last = latest_submissions(df, aliases)
+    who_all = df["annotator"].map(lambda n: annotator_key(n, aliases))
     rows = []
     for who, g in last.groupby(last["annotator"].map(annotator_key)):
         panels = g[g["record_type"] == "panel"]
-        rows.append({"annotator": g["annotator"].iloc[0], "submissions": df.loc[who_all == who, "submission_id"].nunique(),
+        rows.append({"annotator": g["annotator"].iloc[0], "submissions": df.loc[who_all == who, "received_utc"].nunique(),
                      "received_utc": g["received_utc"].iloc[0], "panels_checked": int((panels["panel_status"] != "not_checked").sum()),
                      "panels": len(panels), "fd_marked": int((g["record_type"] == "event").sum())})
     return pd.DataFrame(rows)

@@ -354,6 +354,8 @@ label_quiz:
   collector_url: ""           # Apps Script web app for the answers (scripts/apps_script/label_quiz_collector.gs); "" = CSV only. Set in config/local.yaml
   submit_token: ""            # written in the page: stops random POSTs, not a secret (config/local.yaml)
   export_token: ""            # read access for scripts/07_fetch_quiz_answers.py: only in config/local.yaml, never in the page
+  annotator_aliases:          # name typed in a later send -> annotator it stands for (only the last send counts)
+    "Olivier test 2": "Olivier"   # 08/12: same submission_id as Olivier's send of 27/11, revised answers (decision 10/12)
 
 # Detector thresholds at the operating point, 0.5 false alarms per month (calibrated 30/11 on all of
 # Config 2: mirror test of scripts/11_threshold_calibration.py; the null-data estimates of

@@ -97,19 +97,19 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
   CST10721 is 0 in 99.7 % of the hours; without the hours > 10 counts and the first hour after each gap it records
   62 counts in 555 days (0.11 / day; MEX in SWEET: ~1.4 / day). The largest values (4,369 on 23/01/2026, 117 on
   09/11/2025, all three counters at once) are the first hour after a gap of the file, i.e. sums over the gap (12 gaps
-  in the file, 9 in scope, 657 hours missing in scope). **FD:** for the 12 certain / probable gold FDs stacked over
-  4 days, 5.4 counts are expected and only a drop of ≥ 87 % would be seen at 2σ (3 counters summed: 47 %), against
-  depths of 3–18 % → no FD signature is possible; the SWEET FD rule does not apply (94 % of the days are at 0).
+  in the file, 9 in scope, 657 hours missing in scope). **FD:** for the 11 certain / probable gold FDs (gold set of
+  10/12; 08/12: 12 FDs, 5.4 counts, 87 %, 47 %) stacked over 4 days, 4.9 counts are expected and only a drop of ≥ 86 %
+  would be seen at 2σ (3 counters summed: 48 %), against depths of 1–18 % → no FD signature is possible; the SWEET FD rule does not apply (94 % of the days are at 0).
   **SEP:** no counter has more counts in the RADEM SEP hours than the shifted-times null (16 tests; smallest p 0.014,
   CST10721 within ±24 h of `sep_flag`, 5 of its 11 hits in Dec 2024, p 0.38 from 2025 on); the three strongest
   SEPs of the scope (Jan, Feb–Mar, Oct 2025) give at most 1 count of CST10721 within ±24 h. No module, no test.
   *10/12 (Gaia): event by event, what Adel asked* (`notebooks/03b_edac_events.ipynb`, figures in
   `results/figures/edac/events/`, LOGBOOK 10/12): Claudia's numbers reproduced exactly on the local data. One figure per
-  window (RADEM gcr, SEP channels, EDAC hourly and cumulative counts) for the 12 certain / probable gold FDs (which also
+  window (RADEM gcr, SEP channels, EDAC hourly and cumulative counts) for the 11 certain / probable gold FDs (which also
   contain the 4 strongest SEPs) and December 2024. Unit = hours with counts (the counts come in bursts). **No event
   shows an easy signature:** 0–2 hours with counts of CST10721 per 5-day half window (0.33 expected), the strongest SEPs
   (ch1 ×400–×1600) give 0–1; only 16–31 Dec 2024 has an excess (5 hours vs 1.0, p 0.004, chosen a posteriori, not
-  significant after 78 tests), during weak SEPs. Outcome unchanged (no-go); report sentence now says "neither on
+  significant after 72 tests), during weak SEPs. Rerun 10/12 with the gold set of 10/12 (11 FDs): same outcome. Outcome unchanged (no-go); report sentence now says "neither on
   average nor event by event".
   - [x] Copy the file to `data/raw/edac/` (not versioned); `data/README.md` entry (where it comes from)
   - [x] Quick-look notebook (`notebooks/03_edac_quicklook_cb.ipynb`, paths from config: `paths.edac_csv` in
@@ -140,6 +140,21 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
 - [ ] C — Onset refinement: Poisson fit of the parametric profile on the candidates of the chosen detector → onset ± uncertainty (§6.4)
 - [ ] B — Final run on the whole scope (01/12/2024 → 06/07/2026) → FD catalogue + NASA matching table v1 (±24 h main, ±12 h), lag distribution, graded validation (§1.4, §6.4)
 - [ ] All — Choose the final pipeline from the cross-validation (comparison table B0–M2, §7.4, §8), retrain it on all folds, then test it on the gold set; report outline + list of figures (§9)
+- [x] **Gold set update and rerun (10/12, Gaia, before the freeze; change of plan: rerun first, then merge the EDAC
+  and other-instruments branches):** new quiz answers (Miho Janvier 07/12, Marco Pinto 08/12, revised answers of
+  Beatriz and Olivier 08/12). Bug fixed: only the last *send* of each annotator counts (the page re-sends under the
+  same `submission_id`, so old and new marks were summed), `label_quiz.annotator_aliases` ("Olivier test 2" =
+  Olivier). Gold set: 5 tutors, 25 events (2 certain / 9 probable / 14 uncertain; was 26: 4 / 8 / 14). The training
+  does not use the quiz gold set (NOTES §6.3), so 02–16 were rerun once (outputs equal in substance to 03/12: M1
+  held-out AP mean 0.863, LR 0.785), M2 not retrained: new option `scripts/23_train_m2.py --eval-saved` (held-out
+  scores and metrics of the versioned models, needed by scripts 21 and 24; AP held-out 0.83 / 0.84 / 0.93 / 0.89 /
+  0.85 as on 03/12); then 20, 05, 19, 21, 22, 25, 27, 28, 30. Numbers in LOGBOOK 10/12; the report text still has
+  the 03/12 numbers (to update after the merge of the two branches)
+  - [ ] Merge `main` into `gaia/edac-events` and `gaia/other-instruments`: rerun notebooks 03 / 03b with the new gold
+    set (11 certain / probable FDs instead of 12: the 87 % / 5.4 counts change), fix `results/solar_mach/
+    fd_without_nasa_prediction.csv` (row 29/12/2024 matches no current catalogue group; 05/02/2025 now probable)
+    and the STEREO-A row of 29/12/2024 in `aligned_spacecraft_check.csv`; then merge both branches into `main`
+  - [ ] Report: numbers of Table I, abstract and text from the new `summary_comparison.csv`
 - [ ] Freeze experiments Thu 10 Dec (only fixes afterwards)
 
 ### Phase 4 · 10 Dec → **Thu 17 Dec 16:00** — final results, report, submission

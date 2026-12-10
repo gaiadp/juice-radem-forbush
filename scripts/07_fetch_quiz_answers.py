@@ -66,10 +66,11 @@ def main():
     if df.empty:
         print(f"No answers for quiz {args.version} yet.")
         return
-    last = qa.latest_submissions(df)
+    aliases = qc.get("annotator_aliases") or {}
+    last = qa.latest_submissions(df, aliases)
     out = out_dir / f"label_quiz_{args.version}_answers.csv"
     last.to_csv(out, index=False)
-    print(qa.summary(df).to_string(index=False))
+    print(qa.summary(df, aliases).to_string(index=False))
     print(f"Saved {out} (last submission of each annotator). Merge with label_quiz_{args.version}_key.csv for the dates.")
 
 

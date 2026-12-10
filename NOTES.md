@@ -552,10 +552,11 @@ FDs to be used "with caution", thresholds specific to that EDAC.
 first hour after a gap: CST10721 62 counts in 555.0 days = 0.112 / day (CST10720 0.186, CST01577 0.081, sum 0.378);
 daily var / mean 1.7–3.7 (over-dispersed: Poisson is optimistic). N = n·b·T expected counts; minimum relative drop
 whose median outcome is below the one-sided 2σ Poisson quantile (background known): one FD, T = 4 d → N = 0.45, not even
-0 counts would be significant (needs N ≥ 3.8); the 12 certain / probable gold FDs × 4 d → N = 5.36, drop ≥ 87 %
-(3 counters summed: N = 18.2, ≥ 47 %); same when also ±24 h around `sep_flag` / `sep_tail` are left out (84 %, 46 %).
-Gold depths 3.2–17.7 % → no FD signature is possible. Observed in [onset, onset + 4 d) of the 12 FDs: CST10721 8
-counts vs 5.36 expected, 3 counters 29 vs 18.2 (no deficit). SWEET FD rule: 93.6 % of the 548 full days at 0; runs
+0 counts would be significant (needs N ≥ 3.8); the 11 certain / probable gold FDs (gold set of 10/12; 08/12: 12 FDs,
+N = 5.36, 87 %, 47 %) × 4 d → N = 4.92, drop ≥ 86 % (3 counters summed: N = 16.6, ≥ 48 %); same when also ±24 h
+around `sep_flag` / `sep_tail` are left out (83 %, 48 %). Gold depths 1.3–18.4 % → no FD signature is possible.
+Observed in [onset, onset + 4 d) of the 11 FDs: CST10721 10 counts vs 4.91 expected, 3 counters 31 vs 16.6 (no
+deficit). SWEET FD rule: 93.6 % of the 548 full days at 0; runs
 ≥ 3 d cover 92.5 % of them.
 **SEP** (§2). EDAC events (hours with counts, merged when < 6 h apart) vs RADEM flags; null = event list shifted by
 ±7–60 d (`evaluation.nasa`: 1000 shifts, seed 0, as script 25). 16 tests (3 counters + any; `sep_flag` or any SEP
@@ -567,14 +568,15 @@ median 0.62, p 0.33); the three strongest SEPs (Jan, Feb–Mar, Oct 2025; ch1 up
 counts of CST10721.
 Hypothesis (not checked): the memories of these EDACs are more shielded or less sensitive than the MEX one.
 **Event by event** (10/12, `notebooks/03b_edac_events.ipynb`, what Adel asked: a signature easy to see during a RADEM
-event). Windows ±5 d around the 12 certain / probable gold onsets (they contain the 4 strongest SEPs: 05/01, 25/02,
-03/06, 23/10/2025) and 01–31/12/2024; figures: RADEM gcr vs the 72 h before t0 (`fd_profile`), ch1 / hi2, EDAC hourly
+event). Windows ±5 d around the 11 certain / probable gold onsets (gold set of 10/12; they contain the 4 strongest
+SEPs: 05/01, 25/02, 03/06, 23/10/2025) and 01–31/12/2024; figures: RADEM gcr vs the 72 h before t0 (`fd_profile`), ch1 / hi2, EDAC hourly
 and cumulative counts. The counts come in bursts (one hour with 1–6 counts), so the unit of the test is the hour with
 counts (quiet rate: CST10721 0.067 / day, 3 counters 0.218 / day). FDs: 0–2 such hours of CST10721 per half window
 (0.33 expected), no flattening can be seen; strongest SEPs: 0–1 during the whole episode. Only 16–31/12/2024 stands
 out (5 hours vs 1.0, p 0.004; quarterly rate 0.3–1.5 per 10 d) during weak SEPs (ch1 ×3–×14): chosen a posteriori, not
-significant after 78 tests, and absent for the much stronger SEPs of 2025 → not read as an SEP response.
-Same numbers as 08/12 when rerun on our local data.
+significant after 72 tests (12 windows × 2 counters × 3 p-values), and absent for the much stronger SEPs of 2025 →
+not read as an SEP response. Same numbers as 08/12 when rerun on our local data with the gold set of 08/12; rerun on
+10/12 with the gold set of 10/12 (numbers above).
 **Decision:** no-go (no loader, no `paths.edac` in `default.yaml`, no test); one sentence in the Discussion.
 
 ---
@@ -866,8 +868,11 @@ NASA predictions ─────────────────────
      CSV to a Google Apps Script web app bound to a Google Sheet of the team
      (`scripts/apps_script/label_quiz_collector.gs`): one sheet per quiz version, a log of the submissions, optional
      e-mail with the CSV attached. The CSV download stays as fallback (networks that block Google, offline use).
-     An annotator can send several times: only the last submission counts (`src/radem_fd/quiz_answers.py`,
-     same rule for CSV files e-mailed later); `scripts/07_fetch_quiz_answers.py` downloads the answers with a read
+     An annotator can send several times: only the last send counts (`src/radem_fd/quiz_answers.py`,
+     same rule for CSV files e-mailed later). A send is one `received_utc`, not one `submission_id`: the page
+     re-sends under the same id (browser storage), so until 10/12 the old and new marks of Beatriz, Miho and Olivier
+     were counted together. A second name for the same person goes in `label_quiz.annotator_aliases` (10/12:
+     "Olivier test 2" = Olivier, same `submission_id`, his revised answers of 08/12); `scripts/07_fetch_quiz_answers.py` downloads the answers with a read
      token kept only in `config/local.yaml`. The page holds only panel codes, so blinding is unchanged; it does
      hold the collector URL and a submit token (stops random POSTs only, not a secret). The intro tells annotators
      that name, background and labels are stored in a Google Sheet of the team. Without `collector_url` in the
@@ -907,6 +912,11 @@ NASA predictions ─────────────────────
      31 events (2 / 10 / 19), i.e. more events but fewer certain ones; at 18 candidates the recall on certain +
      probable and the strict precision are unchanged for B1 (0.92, 0.65), B2 (0.75, 0.50), `m1_v4` (0.67, 0.44)
      and the logistic baseline (0.75, 0.50); M2 0.58 → 0.67. The comparison does not depend on the team's answers.
+     **Update 10/12** (new answers of Miho Janvier 07/12 and Marco Pinto 08/12, Olivier's and Beatriz's revised
+     answers of 08/12, last send only): 5 tutors (Adel, Beatriz Sanchez-Cano, Marco Pinto, Miho Janvier, Olivier),
+     25 events (2 certain / 9 probable / 14 uncertain). The quiz gold set is used only for evaluation: the training
+     set leaves out the SEP episodes near the reference FDs of the config (`channel_selection.reference_fds`), not
+     near the quiz events, so the models were not retrained for it.
 
 
 *Optional extensions (only if time):* self-training (add high-confidence real detections as pseudo-labels and retrain); PU-learning using NASA *Impact* as unlabeled-positive mix — **only as an ablation**, clearly declaring the circularity.

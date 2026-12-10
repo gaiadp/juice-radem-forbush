@@ -12,6 +12,8 @@ Usage (from the repo root):
     python scripts/23_train_m2.py                          # all folds + real series
     python scripts/23_train_m2.py --folds 0 --epochs 2     # quick look (one fold, no real series)
     python scripts/23_train_m2.py --score-only             # only the real series, with the saved models
+    python scripts/23_train_m2.py --eval-saved             # no training: held-out scores, metrics and real series
+                                                           # of the saved models (when only models/ is available)
 Input : <processed_dir>/<dataset.version>/ (scripts/10_build_dataset.py), data/interim/radem_psa_hourly.parquet
 Output: <processed_dir>/<dataset.version>/m2/<m2.version>/scores-fold-<k>.parquet (window_id, fold, type, time,
         label, train, ev_depth_gcr, score), null_scores.parquet (time, block, fold, near_real, score),
@@ -91,6 +93,8 @@ def parse_args():
     ap.add_argument("--no-real", action="store_true", help="do not score the real series")
     ap.add_argument("--score-only", action="store_true",
                     help="no training: score the real series with the saved models of every fold")
+    ap.add_argument("--eval-saved", action="store_true",
+                    help="no training: held-out scores and metrics of the saved models, then the real series")
     ap.add_argument("--stride-h", type=int, default=None, help="instead of config m2.stride_h (real series)")
     return ap.parse_args()
 
@@ -146,7 +150,6 @@ def train_fold(k: int, data: dict, n_folds: int, cfg: dict, masks, out: Path, m_
         The trained model and its row of m2_cv_metrics_<m2.version>.csv.
     """
     mc = cfg["m2"]
-    rel, zone, sub = masks
     tr = [j for j in range(n_folds) if j != k]
     X = np.concatenate([data[j]["X"] for j in tr])
     Y = np.concatenate([data[j]["Y"] for j in tr])
@@ -154,7 +157,21 @@ def train_fold(k: int, data: dict, n_folds: int, cfg: dict, masks, out: Path, m_
     print(f"fold {k}: training on {len(X)} windows of folds {tr}")
     model = m2.train(X, Y, W, cfg, seed=mc["seed"] + k)
     torch.save(model.state_dict(), m_dir / f"fold-{k}.pt")
+    return model, evaluate_fold(model, k, data, n_folds, masks, out)
 
+
+def evaluate_fold(model, k: int, data: dict, n_folds: int, masks, out: Path) -> dict:
+    """Score the held-out windows of fold k (scores-fold-<k>.parquet) and compute the train vs held-out metrics
+    (a gap = overfitting). Used after training and, with --eval-saved, on the saved models: the held-out scores are
+    not versioned, the models are.
+
+    Returns:
+        The row of m2_cv_metrics_<m2.version>.csv.
+    """
+    rel, zone, sub = masks
+    tr = [j for j in range(n_folds) if j != k]
+    X = np.concatenate([data[j]["X"] for j in tr])
+    Y = np.concatenate([data[j]["Y"] for j in tr])
     d = data[k]
     sc = held_out_scores(d, m2.predict(model, d["X"]), k, rel, zone, sub)
     sc.to_parquet(out / f"scores-fold-{k}.parquet", index=False)
@@ -167,7 +184,7 @@ def train_fold(k: int, data: dict, n_folds: int, cfg: dict, masks, out: Path, m_
     ap_tr = mdl.average_precision(ltr.ravel()[ktr] == 1, ptr[:, zone].ravel()[ktr])
     row = {"fold": k, "n_val_windows": len(d["X"]), "pos_frac_val": m_va["pos_frac"], "ap_train": ap_tr,
            "ap_val": m_va["ap"], "ap_val_depth_ge_5pct": m_va["ap_depth_ge_5pct"], "roc_auc_val": m_va["roc_auc"]}
-    return model, row
+    return row
 
 
 def load_missing_models(models: dict, n_folds: int, cfg: dict, m_dir: Path):
@@ -221,7 +238,7 @@ def main():
     refs = quiet_refs(h)
     n_folds = int(pd.read_parquet(ds_dir / "blocks.parquet")["fold"].max()) + 1
     data = {}
-    for k in ([] if args.score_only else range(n_folds)):
+    for k in ([] if args.score_only and not args.eval_saved else range(n_folds)):
         data[k] = fold_arrays(ds_dir, k, refs, mc["clip"])
         print(f"fold {k}: {len(data[k]['X'])} windows of {data[k]['span']} h  [{time.time() - t0:.0f} s]")
     span = data[0]["span"] if data else int(round(cfg["dataset"]["visible_d"] * 24))
@@ -231,10 +248,17 @@ def main():
     print(f"M2 {mc['version']}: {n_par} parameters, receptive field {m2.receptive_field(mc['kernel'], mc['dilations'])} h, "
           f"{mc['epochs']} epochs, {len(m2.CHANNELS)} input channels")
 
-    folds = [] if args.score_only else (args.folds if args.folds is not None else list(range(n_folds)))
+    no_training = args.score_only or args.eval_saved
+    folds = [] if no_training else (args.folds if args.folds is not None else list(range(n_folds)))
     models, rows = {}, []
+    if args.eval_saved:
+        load_missing_models(models, n_folds, cfg, m_dir)
+        folds = sorted(models)
     for k in folds:
-        models[k], row = train_fold(k, data, n_folds, cfg, masks, out, m_dir)
+        if args.eval_saved:
+            row = evaluate_fold(models[k], k, data, n_folds, masks, out)
+        else:
+            models[k], row = train_fold(k, data, n_folds, cfg, masks, out, m_dir)
         rows.append(row)
         print(f"fold {k}: AP train {row['ap_train']:.3f}, AP held-out {row['ap_val']:.3f} (base rate "
               f"{row['pos_frac_val']:.3f}; depth >= 5 %: {row['ap_val_depth_ge_5pct']:.3f}), ROC AUC "
@@ -255,7 +279,7 @@ def main():
             print(f"real series: {len(null)} hours scored (cross-fitted, crops every {mc['stride_h']} h)  "
                   f"[{time.time() - t0:.0f} s]")
 
-    if args.score_only and (out / "config_used.yaml").exists():
+    if no_training and (out / "config_used.yaml").exists():
         used = yaml.safe_load((out / "config_used.yaml").read_text(encoding="utf-8"))
         used["m2"]["stride_h"] = mc["stride_h"]
         mc = used["m2"]

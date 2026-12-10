@@ -54,3 +54,9 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# ---- Claude / AI assistant files (never committed)
+.claude/
+claude*/
+Claude*/
+CLAUDE.md
