@@ -97,16 +97,26 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
   CST10721 is 0 in 99.7 % of the hours; without the hours > 10 counts and the first hour after each gap it records
   62 counts in 555 days (0.11 / day; MEX in SWEET: ~1.4 / day). The largest values (4,369 on 23/01/2026, 117 on
   09/11/2025, all three counters at once) are the first hour after a gap of the file, i.e. sums over the gap (12 gaps
-  in the file, 9 in scope, 657 hours missing in scope). **FD:** for the 12 certain / probable gold FDs stacked over
-  4 days, 5.4 counts are expected and only a drop of ≥ 87 % would be seen at 2σ (3 counters summed: 47 %), against
-  depths of 3–18 % → no FD signature is possible; the SWEET FD rule does not apply (94 % of the days are at 0).
+  in the file, 9 in scope, 657 hours missing in scope). **FD:** for the 11 certain / probable gold FDs (gold set of
+  10/12; 08/12: 12 FDs, 5.4 counts, 87 %, 47 %) stacked over 4 days, 4.9 counts are expected and only a drop of ≥ 86 %
+  would be seen at 2σ (3 counters summed: 48 %), against depths of 1–18 % → no FD signature is possible; the SWEET FD rule does not apply (94 % of the days are at 0).
   **SEP:** no counter has more counts in the RADEM SEP hours than the shifted-times null (16 tests; smallest p 0.014,
   CST10721 within ±24 h of `sep_flag`, 5 of its 11 hits in Dec 2024, p 0.38 from 2025 on); the three strongest
   SEPs of the scope (Jan, Feb–Mar, Oct 2025) give at most 1 count of CST10721 within ±24 h. No module, no test.
+  *10/12 (Gaia): event by event, what Adel asked* (`notebooks/03b_edac_events.ipynb`, figures in
+  `results/figures/edac/events/`, LOGBOOK 10/12): Claudia's numbers reproduced exactly on the local data. One figure per
+  window (RADEM gcr, SEP channels, EDAC hourly and cumulative counts) for the 11 certain / probable gold FDs (which also
+  contain the 4 strongest SEPs) and December 2024. Unit = hours with counts (the counts come in bursts). **No event
+  shows an easy signature:** 0–2 hours with counts of CST10721 per 5-day half window (0.33 expected), the strongest SEPs
+  (ch1 ×400–×1600) give 0–1; only 16–31 Dec 2024 has an excess (5 hours vs 1.0, p 0.004, chosen a posteriori, not
+  significant after 72 tests), during weak SEPs. Rerun 10/12 with the gold set of 10/12 (11 FDs): same outcome. Outcome unchanged (no-go); report sentence now says "neither on
+  average nor event by event".
   - [x] Copy the file to `data/raw/edac/` (not versioned); `data/README.md` entry (where it comes from)
   - [x] Quick-look notebook (`notebooks/03_edac_quicklook_cb.ipynb`, paths from config: `paths.edac_csv` in
     `config/local.yaml`) with the SEP flags, gold / B1 FDs and the 4 FDs of `evaluation.fd_details`; no module in `src/`
+  - [x] Event-by-event figures (`notebooks/03b_edac_events.ipynb`, 10/12)
   - [x] Outcome in the report (Discussion, end of Future work) · [ ] short thank-you email to Adel and Olivier
+    (draft ready 10/12, not sent yet)
 - [ ] All — **Repository review (last step before the report), checklist from the Project 1 feedback:** no duplicated helpers across scripts (one function in `src/radem_fd`, scripts only call it); long functions split per step; docstrings with Args/Returns on every public function; comments explain WHY; every selection rule, threshold and search range used is written in the report; tables and figures readable in print (font size, short captions, no cryptic footnotes); train vs validation scores for M1/M2. Then the same on the report
   - *05/12 (Gaia, merged):* shared helpers in `utils.py` and in the modules, long functions split, Args/Returns docstrings
   - *08/12 (Claudia, review of `main`):* still open, in order of importance for the grade:

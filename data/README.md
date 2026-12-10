@@ -55,7 +55,7 @@ data/
   comma-separated text file: columns `time`, `CST10720 - AVG - 1 Non [JUICE]`, `CST10721 - …`, `CST01577 - …`; hourly
   counts obtained by forward differences of the cumulative counters, 19/05/2023 → 21/10/2026, no cleaning (12 gaps:
   the first hour after a gap holds the counts of the whole gap). Put it in `data/raw/edac/` and add
-  `edac_csv: data/raw/edac/EDAC_forward_diff.xls` to `config/local.yaml` (used only by `notebooks/03_edac_quicklook_cb.ipynb`).
+  `edac_csv: data/raw/edac/EDAC_forward_diff.xls` to `config/local.yaml` (used only by `notebooks/03_edac_quicklook_cb.ipynb` and `03b_edac_events.ipynb`).
   Reference method: Viet et al., IAC 2024 (`IAC_2024_final_viet.pdf`, sent by Olivier, same folder).
 
 ## Known format quirks (handled in `src/radem_fd/io.py` unless marked *to do*)
