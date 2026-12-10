@@ -35,7 +35,7 @@ decrease (FD). We search the raw counts of the RADEM radiation monitor on ESA's 
 the CME arrival times that NASA predicts at JUICE. There are no FD labels, and the counts are dominated by Poisson noise
 and by solar energetic particles (SEPs). We (i) build a combined cosmic-ray channel that lowers the hourly noise from
 5.1\pct\ to 2.0\pct, (ii) train detectors only on synthetic FDs injected into the real counts by binomial thinning,
-and (iii) test them on a blind gold set labelled by three ESA experts. At the same number of candidates, a gradient-boosting model places the onset on average 4.8\,h from the experts' onset, against 13.6\,h for a threshold rule, and finds more of the shallow synthetic FDs (39\pct\ against 27\pct\ at 3--5\pct\ depth). On the real gold set, no detector is significantly better than the threshold rule. Detected FDs confirm 19--29\pct\ of the NASA \emph{Impact} predictions within
+and (iii) test them on a blind gold set labelled by five ESA experts. At the same number of candidates, a gradient-boosting model places the onset on average 7.3\,h from the experts' onset, against 10.3\,h for a threshold rule, and finds more of the shallow synthetic FDs (39\pct\ against 27\pct\ at 3--5\pct\ depth). On the real gold set, no detector is significantly better than the threshold rule. Detected FDs confirm 19--29\pct\ of the NASA \emph{Impact} predictions within
 $\pm$24\,h, three to five times chance, with no systematic timing bias; a superposed-epoch analysis shows that the
 other Impact predictions hide no FD on average.
 \end{abstract}
@@ -92,7 +92,7 @@ as uncertain). On quiet days the daily scatter of $x_\mathrm{rel}$ is still 2.0\
   \centering
   \includegraphics[width=\textwidth]{fig_overview.pdf}
   \caption{RADEM data. (a) Rate of ch8 alone (grey) and of the combined channel \texttt{gcr} (blue) relative to
-  their causal 14-day baseline, 6\,h means, with SEP-contaminated hours removed. Triangles: the 12 certain or
+  their causal 14-day baseline, 6\,h means, with SEP-contaminated hours removed. Triangles: the 11 certain or
   probable FDs of the expert gold set; ticks: NASA Impact predictions. (b) The FD of 23 Oct 2025, a certain gold
   event: an SEP (ch1, top) arrives first; \texttt{gcr} (bottom, relative to the 72\,h before the onset, hourly in
   grey and 6\,h means in blue, SEP-contaminated hours removed) then falls by 13\pct. Markers: onsets found by B1, B2
@@ -116,12 +116,12 @@ decrease without the FD shape). An hour is a positive if it is within 6\,h of an
 24\,h and for FDs shallower than 2\pct, and is a negative otherwise. Hours near real candidates are ignored too.
 Whole months are assigned to 5 folds (balanced in usable hours), and all models are trained and evaluated by 5-fold cross-validation on these folds, so that neighbouring, almost identical windows are never split between training and validation.
 
-\textbf{Expert gold set (test only).} Three experts of the RADEM team labelled 28 panels of 21 days covering the whole scope,
+\textbf{Expert gold set (test only).} Five ESA experts labelled 28 panels of 21 days covering the whole scope,
 in a blind web quiz: random order, no dates, no NASA predictions, no detector output. They marked onset, minimum and
 confidence. Marks with onsets within 24\,h are merged into one event; an event is \emph{certain} if every expert who
-checked the panel marked it and none was unsure, \emph{probable} if more than half did. This gives 26 events:
-4 certain, 8 probable and 14 uncertain (marked by one expert). Agreement is low (panel-level Cohen's $\kappa$
-0.04--0.30): one expert marked 25 FDs, another 5. The team's own answers are left out, because we had seen the
+checked the panel marked it and none was unsure, \emph{probable} if more than half did. This gives 25 events:
+2 certain, 9 probable and 14 uncertain (marked by one or two experts). Agreement varies (panel-level Cohen's
+$\kappa$ 0.06--0.84): one expert marked 25 FDs, the other four 6--13 and agree better ($\kappa\ge0.48$). The team's own answers are left out, because we had seen the
 detector outputs; adding them changes no conclusion. A detection matches a gold event within $\pm$48\,h.
 
 \textbf{NASA predictions (validation only).} They are never used for training or tuning. A prediction is
@@ -161,7 +161,7 @@ compared at the same number of candidates (17 for B1, 18 for the others, $\appro
 \begin{table}[t]
   \caption{Detectors at the same number of real candidates ($\approx$0.9 per month). Synthetic: recall on injected
   FDs by depth (B1, B2: mirror-test injections; LR, M1, M2: held-out windows of the cross-validation, a different
-  set). Gold: FDs found among the 4 certain and the 12 certain\,+\,probable events, precision (share of candidates
+  set). Gold: FDs found among the 2 certain and the 11 certain\,+\,probable events, precision (share of candidates
   near a certain or probable event) and mean absolute onset error. NASA: Impact predictions confirmed within
   $\pm$24\,h, with the chance rate in brackets.}
   \label{tab:main}
@@ -175,11 +175,11 @@ compared at the same number of candidates (17 for B1, 18 for the others, $\appro
     & 3--5\pct & 5--8\pct & cert. & c.+p. & prec. & onset & Impact \\
     \midrule
     B0 & -- & -- & \multicolumn{5}{c}{\todo{B0 catalogue at $-2$\pct: scripts 19, 05, 21}} \\
-    B1 & 0.27 & 0.67 & 3/4 & \textbf{11/12} & \textbf{0.65} & 13.6\,h & \textbf{22/77} (5.9\pct) \\
-    B2 & 0.32 & 0.76 & 3/4 & 9/12 & 0.50 & 11.8\,h & 17/77 (6.7\pct) \\
-    LR & 0.42 & 0.78 & 4/4 & 9/12 & 0.50 & 12.1\,h & 16/77 (6.8\pct) \\
-    M1 & 0.39 & 0.71 & 3/4 & 8/12 & 0.44 & \textbf{4.8\,h} & 16/77 (6.7\pct) \\
-    M2 & 0.44 & 0.76 & 3/4 & 7/12 & 0.39 & 10.6\,h & 15/77 (6.1\pct) \\
+    B1 & 0.27 & 0.67 & 2/2 & \textbf{10/11} & \textbf{0.59} & 10.3\,h & \textbf{22/77} (5.9\pct) \\
+    B2 & 0.32 & 0.76 & 1/2 & 8/11 & 0.44 & 10.6\,h & 17/77 (6.7\pct) \\
+    LR & 0.43 & 0.78 & 2/2 & 8/11 & 0.44 & 9.9\,h & 16/77 (6.8\pct) \\
+    M1 & 0.39 & 0.71 & 2/2 & 8/11 & 0.44 & \textbf{7.3\,h} & 16/77 (6.7\pct) \\
+    M2 & 0.44 & 0.76 & 2/2 & 7/11 & 0.39 & 11.5\,h & 15/77 (6.1\pct) \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -189,7 +189,7 @@ compared at the same number of candidates (17 for B1, 18 for the others, $\appro
   \includegraphics[width=\textwidth]{fig_detectors.pdf}
   \caption{Detectors at the same number of real candidates. (a) Recall on synthetic FDs by injected depth; open
   markers and dashed lines (B1, B2) come from the mirror-test injections, filled markers (LR, M1, M2) from the held-out
-  windows of the cross-validation. (b) Gold set: recall on the 12 certain or probable events (filled) and precision
+  windows of the cross-validation. (b) Gold set: recall on the 11 certain or probable events (filled) and precision
   (open), with 95\pct\ bootstrap intervals. (c) Share of the NASA Impact predictions with a detected FD within
   $\pm$24\,h (marker; confirmed / determinable predictions as text) against the chance rate from shifted prediction
   lists (grey tick).}
@@ -213,11 +213,11 @@ lowers the training AP to 0.94 with the same held-out AP, and a learning rate of
 the held-out AP to 0.860. M1 overfits mildly, and its held-out score does not depend on these settings.
 % m1_v4: results/tables/m1_cv_metrics_m1_v4.csv, m1_hyperparams_summary_m1_v4.csv (scripts 16, 17)
 
-\textbf{Gold set.} On the 12 certain or probable events the detectors cannot be ranked: all their intervals overlap (Fig.~\ref{fig:detectors}b). B1 has the highest recall (11/12) and precision (0.65), but
-with 12 events the 95\pct\ interval of a recall of 0.75 is 0.50--1.00. The clearest difference is in timing: M1
-places the onset 4.8\,h from the expert onset on average, against 11--14\,h for B1, B2, LR and M2. M1 trained on the B2 features alone dates the onsets about 24\,h early, so M1 gains its timing from the drop and asymmetry features, not from B2. The SEP features are not needed: without them the gold recall does not drop (9/12 instead of 8/12).
+\textbf{Gold set.} On the 11 certain or probable events the detectors cannot be ranked: all their intervals overlap (Fig.~\ref{fig:detectors}b). B1 has the highest recall (10/11) and precision (0.59), but
+with 11 events the 95\pct\ interval of a recall of 0.73 is 0.45--1.00. The clearest difference is in timing: M1
+places the onset 7.3\,h from the expert onset on average, against 10--12\,h for B1, B2, LR and M2. M1 trained on the B2 features alone dates the onsets about 24\,h early, so M1 gains its timing from the drop and asymmetry features, not from B2. The SEP features are not needed: without them the gold recall did not drop (9/12 vs 8/12 on the earlier three-expert gold set).
 % m1_v4_b2only, m1_v4_noSEP: PLAN phase 2-3; summary_comparison.csv
-The injected FDs still differ from the real ones: a classifier trained to separate them reaches an AUC of 0.70 [0.60--0.79] on the B1 and B2 candidates and 0.63 [0.47--0.77] on the gold events. Real FDs recover more slowly and follow larger SEPs.
+The injected FDs still differ from the real ones: a classifier trained to separate them reaches an AUC of 0.70 [0.60--0.79] on the B1 and B2 candidates and 0.56 [0.42--0.69] on the gold events. Real FDs recover more slowly and follow larger SEPs.
 % results/tables/injector_realism_summary.csv (script 22)
 
 \begin{figure}[t]
@@ -234,7 +234,7 @@ The injected FDs still differ from the real ones: a classifier trained to separa
 Glancing Blow predictions are confirmed at chance level. The result does not depend on the tolerance: from
 $\pm$12 to $\pm$48\,h the ratio to chance stays between 2.2 and 3.6 (Table~\ref{tab:tol}). For the confirmed groups the
 median lag (FD onset minus prediction) is +2.0\,h for B1 (95\pct\ interval $-4$ to +12\,h) and +1.9\,h for M1
-($-8$ to +8\,h): we find no systematic bias in the NASA arrival times, while single forecasts are off by about 9\,h.
+($-6$ to +8\,h): we find no systematic bias in the NASA arrival times, while single forecasts are off by about 9\,h.
 % NOTES §6.4, script 27
 Two thirds of the Impact predictions have no detected FD. Either a small FD is hidden in the noise, or JUICE saw no
 FD. Fig.~\ref{fig:epoch} averages out the noise: after the Impact predictions with a detected FD the rate falls by
@@ -245,8 +245,8 @@ detection limit: for these predictions the CME probably missed JUICE, crossed it
 
 % ---------------------------------------------------------------------------------------------------------------
 \section{Discussion and conclusion}
-A large part of the gain over the tutors' method comes from the data handling: missing minutes kept as missing, the combined channel, which halves the hourly noise, and the SEP-contamination mask. \todo{quantify with the B0 row of Table~\ref{tab:main}} A model trained only on synthetic FDs then matches the threshold rule on the expert gold set, within its uncertainty, and its onset error is about three times smaller. The onset time is what the NASA comparison needs. A CNN on the raw channels matches gradient boosting on hand-made features but does not beat it, so we keep M1.
-\textbf{Limitations.} The gold set is small (12 certain or probable events) and the experts disagree on what is an
+A large part of the gain over the tutors' method comes from the data handling: missing minutes kept as missing, the combined channel, which halves the hourly noise, and the SEP-contamination mask. \todo{quantify with the B0 row of Table~\ref{tab:main}} A model trained only on synthetic FDs then matches the threshold rule on the expert gold set, within its uncertainty, and its onset error is smaller (7\,h against 10\,h). The onset time is what the NASA comparison needs. A CNN on the raw channels matches gradient boosting on hand-made features but does not beat it, so we keep M1.
+\textbf{Limitations.} The gold set is small (11 certain or probable events) and the experts disagree on what is an
 FD; the synthetic FDs recover faster than the real ones; slow, recurrent decreases due to corotating streams are out
 of scope and can be detected as FDs; and RADEM alone cannot tell a wrong prediction from a CME that missed JUICE.
 \textbf{Future work.} A more realistic injector (slower recovery, larger SEPs), and more data of spacecraft aligned with
@@ -255,7 +255,7 @@ The EDAC error counters of JUICE, used on Mars Express to detect SEPs and FDs~\c
 \todo{final catalogue: number of FDs, link to the CSV in the repository.}
 
 \section*{Acknowledgements}
-We thank our ESA tutors \todo{full names: Marco, Beatriz S\'anchez-Cano, Olivier Witasse, Adel} for the data, the
+We thank our ESA tutors \todo{full names: Marco, Beatriz S\'anchez-Cano, Olivier Witasse, Adel; Miho Janvier (quiz)} for the data, the
 labelling quiz and their guidance.
 
 \bibliographystyle{IEEEtran}

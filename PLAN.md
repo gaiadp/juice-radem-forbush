@@ -150,13 +150,17 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
   scores and metrics of the versioned models, needed by scripts 21 and 24; AP held-out 0.83 / 0.84 / 0.93 / 0.89 /
   0.85 as on 03/12); then 20, 05, 19, 21, 22, 25, 27, 28, 30. Numbers in LOGBOOK 10/12; the report text still has
   the 03/12 numbers (to update after the merge of the two branches)
-  - [ ] Merge `main` into `gaia/edac-events` and `gaia/other-instruments`: rerun notebooks 03 / 03b with the new gold
+  - [x] Merge `main` into `gaia/edac-events` and `gaia/other-instruments`: rerun notebooks 03 / 03b with the new gold
     set (11 certain / probable FDs instead of 12: the 87 % / 5.4 counts change), fix `results/solar_mach/
     fd_without_nasa_prediction.csv` (row 29/12/2024 matches no current catalogue group; 05/02/2025 now probable)
     and the STEREO-A row of 29/12/2024 in `aligned_spacecraft_check.csv`; then merge both branches into `main`.
     *10/12: Solar-MACH tables done on `gaia/other-instruments`* (table 2: 3 rows; 29/12/2024 removed, 05/02/2025 at
     18:45, probable, Psyche +1.2°, recomputed from JPL Horizons; script 31 rerun)
-  - [ ] Report: numbers of Table I, abstract and text from the new `summary_comparison.csv`
+  - [x] Both branches merged into `main` (PR #15, #16)
+  - [x] Report: numbers of Table I, abstract and text from the new `summary_comparison.csv` (10/12): five experts,
+    25 events (2 / 9 / 14), kappa 0.06–0.84, gold columns of Table I, M1 onset 7.3 h vs 10.3 h for B1 (was 4.8 vs
+    13.6 h: "three times smaller" → "7 h against 10 h"), realism AUC on the gold events 0.56, M1 NASA lag interval;
+    the SEP-ablation sentence keeps the 03/12 numbers (m1_v4_noSEP not rerun); still fits 4 pages
 - [ ] Freeze experiments Thu 10 Dec (only fixes afterwards)
 
 ### Phase 4 · 10 Dec → **Thu 17 Dec 16:00** — final results, report, submission

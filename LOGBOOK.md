@@ -47,8 +47,11 @@ Solar-MACH selection unchanged (the same 25 Impact groups without an FD within Â
 not near the quiz events (open item "gold events as ignore labels" of phase 3). The report text has the 03/12
 numbers. Row 29/12/2024 of `results/solar_mach/fd_without_nasa_prediction.csv` matches no group of the current
 catalogues (M1 24/12, B1 25/12 and 31/12).
-**Next:** merge `main` into `gaia/edac-events` and `gaia/other-instruments` (EDAC notebooks with the new gold set,
-Solar-MACH table 2), merge them into `main`, update the report numbers.
+**Next:** done the same day: both branches merged (PR #15, #16; EDAC notebooks with the new gold set, Solar-MACH
+table 2 with 3 rows); report numbers updated from `summary_comparison.csv`, `agreement.csv`,
+`injector_realism_summary.csv`, `nasa_lags_tol24h_stats.csv` (compiled: still 4 pages). Main change in the text: the
+onset advantage of M1 shrinks (7.3 h vs 10.3 h for B1, was 4.8 vs 13.6 h). Open: rerun `m1_v4_noSEP` (the
+SEP-ablation sentence keeps the 03/12 numbers), the other `\todo` of the report.
 **AI usage:** Claude: found the duplicate sends, wrote the fix, the tests, `--eval-saved` and the two run files,
 checked the outputs (hash comparison, Solar-MACH selection), wrote NOTES / PLAN / LOGBOOK.
 
