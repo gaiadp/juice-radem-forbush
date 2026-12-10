@@ -27,6 +27,7 @@ times predicted by NASA (CCMC/DONKI, WSA-ENLIL+Cone) at JUICE.
 │   ├── models.py             # ML models (GBM, 1D-CNN)
 │   ├── evaluation.py         # event matching, metrics, NASA comparison
 │   ├── plotting.py           # quick-look figures (tutors' layout): plot_event (CSV), plot_psa_event (PSA)
+│   ├── insitu.py             # spacecraft aligned with JUICE: expected CME arrival, STEREO-A field + plasma
 │   └── utils.py              # helpers shared by the scripts (load another script as a module, save a figure)
 ├── scripts/                  # pipeline steps, run in order (01_, 02_, ...)
 ├── notebooks/                # exploration (NN_topic_initials.ipynb)
@@ -165,6 +166,11 @@ python scripts/29_tutor_package.py         # folder for the tutors (after 21, 27
 python scripts/30_report_figures.py         # figures of the report at their printed size, from the outputs of scripts
                                            #   01, 18, 21, 25 and the catalogues of config `report` (~10 s; --only NAME)
                                            #   -> report/figures/fig_{overview,detectors,epoch}.{pdf,png}
+python scripts/31_other_instruments.py      # spacecraft aligned with JUICE (Solar-MACH tables of results/solar_mach/):
+                                           #   expected arrival windows, STEREO-A field + plasma (downloaded the first time,
+                                           #   ~200 MB, ~3 min; then ~1 min), signature read by eye from config
+                                           #   other_instruments.assessment -> results/solar_mach/aligned_spacecraft_check.csv,
+                                           #   results/figures/other_instruments/<date>_STEREO-A.png
 cd report && latexmk -pdf main.tex && cd ..  # report PDF (IEEEtran.cls / .bst of the course template are in report/)
 
 # older CSV version (RADEM_data.csv, ch1-ch8 only), kept for now; no longer used by the other scripts

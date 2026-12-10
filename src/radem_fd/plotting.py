@@ -11,6 +11,8 @@ plot_lag_histogram, plot_miss_histogram, plot_median_lags: FD onset - NASA predi
 missed groups of predictions and the median per catalogue, used by scripts/27_nasa_lag_distribution.py.
 plot_fd_detail: one FD in detail for the tutors (SEP channels, gcr relative to its baseline, onsets of the
 annotators and of the detectors, NASA forecasts), used by scripts/28_fd_details.py.
+plot_insitu_check: solar wind at a spacecraft aligned with JUICE (field, speed, density, temperature) above the
+RADEM SEP and GCR channels of JUICE, with the expected arrival window, used by scripts/31_other_instruments.py.
 """
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -713,4 +715,123 @@ def plot_fd_detail(h: pd.DataFrame, onset: pd.Timestamp, profile: dict, forecast
     _fd_detail_legend(fig, ax, detector_onsets, onset_label)
     fig.suptitle(title, x=0.08, ha="left", fontsize=11.5, color=_INK)
     fig.subplots_adjust(left=0.09, right=0.98, top=0.93, bottom=0.2)
+    return fig
+
+
+_SHADE_WINDOW = "#fbe3c8"     # expected arrival window at the other spacecraft
+
+
+def _insitu_axes():
+    """Six stacked panels sharing the time axis: four of the other spacecraft, two of JUICE."""
+    fig, ax = plt.subplots(6, 1, figsize=(10, 11), sharex=True,
+                           gridspec_kw={"height_ratios": [1.2, 1, 0.8, 0.8, 0.8, 1.1], "hspace": 0.08})
+    fig.patch.set_facecolor(_SURFACE)
+    for x in ax:
+        x.set_facecolor(_SURFACE)
+        x.grid(axis="y", color=_GRID, lw=0.6)
+        x.tick_params(colors=_MUTED, labelsize=9)
+        for sp in ("top", "right"):
+            x.spines[sp].set_visible(False)
+        for sp in ("left", "bottom"):
+            x.spines[sp].set_color(_MUTED)
+    return fig, ax
+
+
+def _panels_solar_wind(ax, sw: pd.DataFrame, name: str):
+    """Panels (1)-(4) of `plot_insitu_check`: |B| and its RTN components, proton speed, density, temperature."""
+    for c, col in [("B_R", _BLUE_LIGHT), ("B_T", "#f2b38f"), ("B_N", "#b8b0ee")]:
+        ax[0].plot(sw.index, sw[c], color=col, lw=0.9, label=c.replace("_", " "))
+    ax[0].plot(sw.index, sw["B"], color=_INK, lw=1.5, label="|B|")
+    ax[0].axhline(0, color=_MUTED, lw=0.6)
+    ax[0].legend(loc="upper left", ncol=4, fontsize=8, frameon=False)
+    for x, c, lab, col in [(ax[1], "V", "speed [km/s]", _BLUE), (ax[2], "Np", "density [cm$^{-3}$]", _VIOLET),
+                           (ax[3], "Tp", "temperature [K]", _RED)]:
+        x.plot(sw.index, sw[c], color=col, lw=1.3)
+        x.set_ylabel(lab, color=_INK, fontsize=9)
+    ax[3].set_yscale("log")
+    ax[0].set_ylabel(f"{name}\nfield [nT]", color=_INK, fontsize=9)
+
+
+def _panels_juice(ax, h: pd.DataFrame, w: pd.DataFrame):
+    """Panels (5)-(6) of `plot_insitu_check`: JUICE SEP channels and gcr relative to its 14-day baseline, with the
+    SEP flags (same conventions as `plot_fd_detail`)."""
+    for s0, s1 in _spans(w["sep_flag"]):
+        ax[0].axvspan(s0, s1, color=_SHADE_CONTEXT, lw=0, zorder=0)
+    _panel_sep_context(ax[0], h, w)
+    ax[0].set_ylabel("JUICE SEP channels\nrate / typical level", color=_INK, fontsize=9)
+    ax[0].legend(loc="upper left", ncol=2, fontsize=8, frameon=False)
+    bad = w["sep_gcr"].astype(bool)
+    for s0, s1 in _spans(bad):
+        ax[1].axvspan(s0, s1, color=_SHADE_GCR, lw=0, zorder=0)
+    xr = 100 * w["gcr_xrel"]
+    ax[1].plot(xr.index, xr, color=_BLUE_LIGHT, lw=0.7)
+    x6 = xr.where(~bad).resample("6h").mean()
+    ax[1].step(x6.index, x6, where="post", color=_BLUE, lw=1.6)
+    ax[1].axhline(0, color=_MUTED, lw=0.8)
+    # y range from the 6 h mean without SEP hours: an SEP can raise gcr by +300 % and flatten everything else
+    core = x6.dropna()
+    ax[1].set_ylim(min(float(core.min()) if len(core) else -5, -5) - 2, max(float(core.max()) if len(core) else 5, 5) + 3)
+    ax[1].set_ylabel("JUICE gcr relative to\n14-day baseline [%]", color=_INK, fontsize=9)
+
+
+def _mark_insitu_times(ax, window, juice_marks: list, detector_onsets: dict, a, b):
+    """Expected window at the other spacecraft (shaded, its panels only), JUICE reference times (black, every
+    panel) and detector onsets at JUICE (coloured, JUICE panels only)."""
+    for x in ax[:4]:
+        x.axvspan(window[0], window[1], color=_SHADE_WINDOW, lw=0, zorder=0)
+    for t, ls, _ in juice_marks:
+        if a <= t <= b:
+            for x in ax:
+                x.axvline(t, color=_INK, lw=1.2, ls=ls, zorder=5)
+    for d, onsets in detector_onsets.items():
+        c, ls = DETECTOR_STYLE.get(d, (_MUTED, "--"))
+        for t in onsets:
+            if a <= t <= b:
+                for x in ax[4:]:
+                    x.axvline(t, color=c, lw=1.6, ls=ls, zorder=5)
+
+
+def plot_insitu_check(sw: pd.DataFrame, h: pd.DataFrame, a: pd.Timestamp, b: pd.Timestamp, window: tuple,
+                      juice_marks: list, detector_onsets: dict, name: str, title: str, source: str):
+    """Solar wind at a spacecraft aligned with JUICE, above the RADEM channels of JUICE on the same time axis.
+
+    Panels: (1) magnetic field |B| and RTN components, (2) proton speed, (3) density, (4) temperature of the other
+    spacecraft (hourly means); (5) JUICE SEP channels ch1 and hi2 relative to their typical level; (6) JUICE gcr
+    relative to its 14-day baseline (hourly and 6 h mean). The expected arrival window at the other spacecraft is
+    shaded on (1)-(4); the JUICE reference times (NASA predicted arrivals, or the FD onset) are black lines on every
+    panel; detector onsets at JUICE are coloured lines on (5)-(6).
+
+    Args:
+        sw: hourly table of the other spacecraft (insitu.COLUMNS).
+        h: whole hourly PSA table of RADEM.
+        a, b: plot range.
+        window: (start, end) of the expected arrival at the other spacecraft.
+        juice_marks: [(time, line style, legend label)] of the JUICE reference times (black lines).
+        detector_onsets: {"B1": [onsets], ...} at JUICE (styles from DETECTOR_STYLE).
+        name: name of the other spacecraft (y labels).
+        title: figure title; source: data used (written under the title).
+    Returns:
+        The matplotlib figure.
+    """
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    fig, ax = _insitu_axes()
+    _panels_solar_wind(ax[:4], sw.loc[a:b], name)
+    _panels_juice(ax[4:], h, h.loc[a:b])
+    _mark_insitu_times(ax, window, juice_marks, detector_onsets, a, b)
+    ax[-1].set_xlim(a, b)
+    ax[-1].xaxis.set_major_locator(mdates.DayLocator(interval=1))
+    ax[-1].xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    ax[-1].set_xlabel("UTC", color=_MUTED, fontsize=8.5)
+    handles = [Patch(color=_SHADE_WINDOW, label=f"expected arrival at {name}")]
+    handles += [Line2D([], [], color=_INK, lw=1.2, ls=ls, label=lab)
+                for ls, lab in dict.fromkeys((ls, lab) for t, ls, lab in juice_marks if a <= t <= b)]
+    handles += [Line2D([], [], color=DETECTOR_STYLE[d][0], ls=DETECTOR_STYLE[d][1], lw=1.6, label=f"{d} onset")
+                for d, t in detector_onsets.items() if any(a <= x <= b for x in t) and d in DETECTOR_STYLE]
+    handles += [Patch(color=_SHADE_CONTEXT, label="SEP flag (ch1 or ch2)"),
+                Patch(color=_SHADE_GCR, label="gcr contaminated by SEP")]
+    fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=8.5, bbox_to_anchor=(0.5, 0))
+    fig.suptitle(title, x=0.09, y=0.985, ha="left", fontsize=11.5, color=_INK)
+    fig.text(0.09, 0.955, source, ha="left", fontsize=8.5, color=_MUTED)
+    fig.subplots_adjust(left=0.11, right=0.98, top=0.94, bottom=0.1)
     return fig

@@ -16,6 +16,42 @@ Template (copy it):
 
 ---
 
+## 2026-12-10 — Gaia — data of the aligned spacecraft: STEREO-A and MEX (branch `gaia/other-instruments`)
+**Done:**
+- Tutors' reply to the Solar-MACH email (08/12): Mars Express summary plot of December 2024, link to the STEREO beacon
+  plots, BepiColombo data later. Material in `Project2/Other instruments/`; the MEX plot copied to `data/raw/mex/`.
+- `src/radem_fd/insitu.py`: expected arrival of a CME at another spacecraft (each CME keeps its mean speed from the Sun
+  to JUICE, transit time ∝ distance), radial transit window for FDs without a launch time, readers of the STEREO-A
+  data (merged IMPACT/PLASTIC level 2 at 1 min; PLASTIC level 2 hourly + IMPACT beacon field where the merged file
+  stops, i.e. after 30/04/2026), hourly means. `plotting.plot_insitu_check` (field, speed, density, temperature of the
+  other spacecraft above the RADEM SEP and gcr panels of JUICE). `tests/test_insitu.py` (6 tests).
+- `scripts/31_other_instruments.py` + config `other_instruments`: every spacecraft within 10° of JUICE in the two
+  Solar-MACH tables + STEREO-A within 30° → 11 rows; STEREO-A data downloaded from the STEREO Science Center (public)
+  into `data/raw/stereo_a/` (199 MB; first run 2 min 50 s, then ~1 min); one figure per STEREO-A row
+  (`results/figures/other_instruments/`); table `results/solar_mach/aligned_spacecraft_check.csv` (signature read by
+  eye, written in the config with a one-line note); README of `results/solar_mach/` (method, columns, results).
+- NOTES §6.4 "Aligned spacecraft", PLAN Solar-MACH item, README (module, script 31), `data/README.md` (sources),
+  report Future-work sentence (same length).
+**Results:** STEREO-A: 04/01/2025 (−17°) CME **yes** (shock 03/01 21 h, then 1.5 d of cold, slowing plasma; JUICE FD
+40–49 h after the prediction, after a large SEP); 24/05/2026 (+10°) and 06/06/2026 (+18°) **no** (fast-stream tail,
+hot wind); 10/12/2024 (+8°) **unclear** (small compression, |B| 9 → 13 nT). FD of 29/12/2024 (no prediction within
+±24 h): nothing in its window, but a shock at STEREO-A on 31/12 23 h fits the CME of the nearest NASA prediction
+(Glancing Blow at JUICE 31/12 04 h) and B1 has an onset at JUICE on 31/12 06 h. MEX (10/12/2024, +0.1°): counts only,
+nothing distinctive in the expected window (11–14/12); background ×10 on 18–20/12 together with an SEP at JUICE
+(16–19/12). Too few dates for a general conclusion; STEREO-A is 8–18° away and can see another part of a CME.
+**Problems / doubts:**
+- The FD of 29/12/2024 15:00 in `fd_without_nasa_prediction.csv` (B1 + M1, median onset) does not match an onset of
+  the current local catalogues (B1 25/12 20 h and 31/12 06 h; M1 `m1_v4_far1` 24/12 00 h): made with another catalogue
+  version? Check with Claudia before quoting it.
+- 06/06/2026: at JUICE gcr goes from +5 % to ~0 % (6 h means) in the 30 h after the prediction, not detected by
+  B1 / B2 / M1; it starts from a raised level, so not claimed as an FD.
+- Signatures are by eye (two criteria in the README), not a detector; the arrival windows assume a constant speed.
+**Next:** send the reply email to the tutors (draft in `Claude outputs/`, not versioned); when the BepiColombo data
+arrive: a reader in `insitu.py` and a row of config `other_instruments.data_used` → rerun script 31.
+**AI usage:** Claude: found the STEREO-A data products, wrote `insitu.py`, `plot_insitu_check`, script 31, the tests,
+the README / NOTES / PLAN / LOGBOOK text and the email draft; first by-eye reading of the figures (to be checked by
+the team).
+
 ## 2026-12-08 — Claudia — report draft v0, report figures, EDAC data, repository review (branch `claudia/report-draft`)
 **Done:**
 - `report/main.tex`: first full draft (abstract, introduction, data and preprocessing, labels and methods, results,

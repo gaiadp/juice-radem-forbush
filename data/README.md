@@ -15,7 +15,9 @@ data/
 │   │                                 #   PSA_<date>_<time>/juice_radem/data_raw/<phase>/{sc,hk}/YYYYMM/*.cdf
 │   │                                 #   several PSA_* folders are fine: do not merge them (the loader
 │   │                                 #   searches data/raw/psa/ recursively)
-│   └── tutors/                       # tutors' previous work (Adel): matching table + FD catalogue
+│   ├── tutors/                       # tutors' previous work (Adel): matching table + FD catalogue
+│   ├── stereo_a/                     # STEREO-A field and plasma, downloaded by scripts/31_other_instruments.py
+│   └── mex/MEX_counts.png            # Mars Express summary plot of Dec 2024 (tutors, 08/12/2026)
 ├── interim/                          # produced by scripts/: radem_psa_minutes.parquet, radem_psa_hourly.parquet
 │                                     #   (PSA pipeline), radem_hourly.pkl (older CSV version)
 └── processed/                        # windows, features, synthetic datasets
@@ -48,6 +50,16 @@ data/
     and 385 `hk` files; the data stop on 22/12/2025.
 - **NASA predictions**: lists of predicted CME impacts at JUICE from CCMC DONKI
   (https://kauai.ccmc.gsfc.nasa.gov/DONKI/), shared by the tutors.
+- **STEREO-A in-situ data** (spacecraft aligned with JUICE, PLAN Solar-MACH item, NOTES §6.4): downloaded
+  automatically by `python scripts/31_other_instruments.py` from the STEREO Science Center (public, no account;
+  URLs in config `other_instruments.stereo_a`) into `data/raw/stereo_a/` (~200 MB, ~3 min the first time):
+  merged IMPACT/PLASTIC level 2, 1 min, one file per year (`STA_L2_MAGPLASMA_1m_<year>_<version>.cdf`, 2024 and
+  2025; the 2026 file ends on 30/04/2026), otherwise PLASTIC level 2 hourly protons
+  (`STA_L2_PLA_1DMax_1hr_<YYYYMMDD>_<DOY>_V01.txt`) + IMPACT beacon magnetic field (`STA_LB_IMPACT_<YYYYMMDD>_V02.cdf`).
+  Browse plots of the same data: https://stereo-ssc.nascom.nasa.gov/beacon/beacon_insitu.shtml (link from the tutors).
+- **Mars Express**: `MEX_counts.png`, summary plot of total and background counts in December 2024 sent by the tutors
+  (email of 08/12/2026; the instrument is not named). Only a picture: read by eye, not by a script. Put it in
+  `data/raw/mex/`.
 - **Tutors' previous analysis**: `matching_date_collection_html_links_correctedv3.xlsx`
   (prediction ↔ FD manual match: Yes / Maybe / No / Unevaluated) and
   `possible forbush_noJuno.xlsx` (backward catalogue of candidate FDs with certainty).

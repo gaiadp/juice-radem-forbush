@@ -967,6 +967,28 @@ NASA predictions ─────────────────────
   (02/11/2025: onset just before the gap of 02–07/11, depth not measured). The NASA reference prediction is now the
   strongest type among the predictions within ±24 h (before: within the whole 48 h group, e.g. an Impact 42 h away);
   the four chosen events are unchanged.
+- **Aligned spacecraft (06/12 Solar-MACH check, 10/12 data; `results/solar_mach/README.md`, PLAN Solar-MACH item):**
+  RADEM alone cannot tell, for a NASA Impact prediction without an FD at JUICE, a CME that missed JUICE from a wrong
+  arrival time or a CME without a measurable FD. A spacecraft near the same radial line from the Sun can. 06/12
+  (Claudia): positions from JPL Horizons, spacecraft within 10° of JUICE for 4 of the 25 Impact groups without an FD
+  within ±24 h. 08/12 (tutors): Mars Express summary plot (Dec 2024), link to the STEREO beacon plots, BepiColombo
+  data later. 10/12 (Gaia, `scripts/31_other_instruments.py`, `src/radem_fd/insitu.py`, config `other_instruments`):
+  - Expected arrival at the other spacecraft: each CME keeps its mean speed from the Sun to JUICE (launch time from
+    the DONKI id, its own predicted arrival at JUICE), transit time ∝ distance, window ± 24 h (NASA arrival errors
+    SD 15–20 h, CMEs change speed on the way). FD rows (no launch time): radial transit from JUICE at 300–800 km/s.
+  - STEREO-A (field + proton moments, hourly; level 2 1-min merged in 2024–2025, PLASTIC level 2 + beacon field in
+    2026): CME signature = shock (jump of speed, field, density) and/or ejecta (strong smooth field, proton temperature
+    low for the speed). By eye, written in the config with a one-line note.
+  - Result: 04/01/2025 (−17°) **yes** (shock 03/01 21 h, then 1.5 d of cold, slowing plasma; at JUICE the FD comes
+    40–49 h after the prediction, after a large SEP); 24/05/2026 (+10°) and 06/06/2026 (+18°) **no** (fast-stream
+    tail / hot wind); 10/12/2024 (+8°) **unclear** (small compression, then hot fast wind). FD of 29/12/2024 without
+    prediction: nothing in its window, but a shock at STEREO-A on 31/12 23 h fits the CME of the nearest NASA
+    prediction (Glancing Blow at JUICE 31/12 04 h), and B1 has an onset at JUICE on 31/12 06 h. Mars Express
+    (10/12/2024, +0.1°): counts only, nothing distinctive in the window; its background ×10 on 18–20/12 comes with an
+    SEP at JUICE (16–19/12), so both see the same energetic particles, not that CME.
+  - Reading: too few dates for a conclusion. Of the 4 Impact groups covered by STEREO-A, one CME is seen (and JUICE
+    has an FD 40–49 h late), two are not seen, one is unclear. STEREO-A is 8–18° from JUICE and can see another part
+    of the CME (or miss it while JUICE is hit), so one spacecraft per date does not settle a case alone.
 - **Graded validation (better than yes/no):** for each prediction take the max detector score in the window → probability-like confidence, with a null distribution from random windows without predictions.
 - **Superposed epoch analysis (cheap and robust, good for the report):** **median** x_rel with SEPs masked (the mean is dominated by SEP peaks, §3), aligned on `t_pred`, separately for *Impact* and *Minor+Glancing*, with a null from random times. Shows the mean FD profile and the mean lag even if single events are buried in noise.
   **Done 03/12** (`src/radem_fd/epoch.py`, `scripts/25_superposed_epoch.py`, config `evaluation.epoch`, `tests/test_epoch.py`;

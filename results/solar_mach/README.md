@@ -128,3 +128,72 @@ finds an FD onset within ±24 h. There are 25 rows, out of 44 Impact predictions
 | `weak_10_30deg` | degrees, AU | As in file 1, at the FD onset. | `Earth/L1 (-28.0°, 1.02 AU)` |
 | `solar_mach_link` | link | As in file 1, at the FD onset. | |
 | `nasa_cme_id` | text | DONKI activity id of the CME of the nearest prediction. | `2026-06-26T21:12:00-CME-001` |
+
+---
+
+## File 3: `aligned_spacecraft_check.csv` (data of the aligned spacecraft, 10/12/2026)
+
+**Content.** What the aligned spacecraft saw. Made by `python scripts/31_other_instruments.py` (config
+`other_instruments`, code in `src/radem_fd/insitu.py`), not by hand, except the columns `signature` and `note`
+(read by eye from the figures, written in the config).
+
+**Rows.** From files 1 and 2: every spacecraft within 10° of JUICE, plus STEREO-A within 30° (the only one with
+data in hand). 11 rows. Data used:
+
+- STEREO-A (5 rows): magnetic field (IMPACT/MAG) and proton speed, density and temperature (PLASTIC) from the STEREO
+  Science Center, as hourly means (an hour needs half of its samples). Level 2 merged data at 1 min where they exist
+  (2024–2025); for 2026 the level 2 merged file ends on 30/04, so PLASTIC level 2 hourly + the beacon field
+  (near-real-time stream, link from the tutors). Figures: `results/figures/other_instruments/<YYYYMMDD>_STEREO-A.png`.
+- Mars (1 row): the Mars Express summary plot sent by the tutors (counts only, no field or plasma moments).
+- BepiColombo (1 row): requested, the tutors will send the data.
+- Psyche, Solar Orbiter, Parker Solar Probe (4 rows): no data.
+
+**Expected arrival window at the spacecraft** (approximation, to know where to look):
+
+- NASA prediction rows (file 1): every CME of the row keeps its mean speed from the Sun to JUICE (launch time from the
+  DONKI id, predicted arrival at JUICE of that CME from our NASA table). The transit time then scales with the
+  distance from the Sun: `t_spacecraft = launch + (t_JUICE − launch) × r_spacecraft / r_JUICE`. Window = earliest to
+  latest estimate of the row, ± 24 h. The 24 h cover the NASA arrival errors at JUICE (SD 15–20 h) and the change of
+  speed of a CME on the way (a fast CME slows down, a slow one speeds up).
+- FD rows (file 2): there is no launch time behind the FD. The window is the radial transit between JUICE and the
+  spacecraft at 300–800 km/s (slow solar wind to fast CME), starting at the FD onset at JUICE.
+
+**What counts as a CME signature** (looked for by eye in the window):
+
+- a shock: sudden jump of speed, field strength and density;
+- the CME material behind it: strong and smooth field (slow rotation of the components) and/or a proton temperature
+  lower than usual for that speed.
+
+A compression followed by fast, hot wind is more likely a stream interaction (fast wind reaching slow wind) than a CME.
+
+**Columns**
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `reference` | text | `NASA Impact prediction without FD` (file 1) or `FD without NASA prediction` (file 2). |
+| `reference_time_utc` | date, time (UTC) | Predicted arrival at JUICE (file 1) or FD onset (file 2), as in those files. |
+| `juice_distance_au` | AU | Distance of JUICE from the Sun. |
+| `spacecraft`, `alignment` | text | Spacecraft and its class: `aligned` (\|Δlon\| ≤ 10°) or `weak` (10–30°). |
+| `dlon_deg`, `dlat_deg`, `distance_au` | °, °, AU | As in files 1 and 2 (Δlat only when > 5°). |
+| `speed_kms` | km/s | Mean speeds from the Sun to JUICE of the CMEs of the row (range); for FD rows, the assumed range 300–800. |
+| `window_start_utc`, `window_end_utc` | date, time (UTC) | Expected arrival window at the spacecraft (see above). |
+| `data_used` | text | Data set used, or `none`. |
+| `max_B_nT`, `quiet_B_nT` | nT | STEREO-A only: highest hourly field strength in the window; median of the 3 days before it. |
+| `max_V_kms`, `quiet_V_kms` | km/s | STEREO-A only: same for the proton speed. |
+| `signature` | text | `yes` / `no` / `unclear` (CME signature in the window, by eye), `not checked` (no data). |
+| `note` | text | What the figure shows, in one line. |
+
+**Results** (by eye, figures in `results/figures/other_instruments/`):
+
+| Date | Spacecraft | Signature | In short |
+|---|---|---|---|
+| 10/12/2024 | STEREO-A (+8.0°) | unclear | small compression (field 9 → 13 nT, speed 400 → 445 km/s), then faster and hotter wind: CME flank or stream interaction |
+| 10/12/2024 | Mars (+0.1°) | unclear | counts only; nothing distinctive in the window; background ×10 on 18–20/12 together with an SEP at JUICE, 4–7 days later |
+| 29/12/2024 (FD) | STEREO-A (−11.3°) | unclear | nothing in the window; a shock 10 h after it (31/12 23 h) fits the CME of the nearest NASA prediction (Glancing Blow at JUICE on 31/12 04 h; B1 onset at JUICE 31/12 06 h) |
+| 04/01/2025 | STEREO-A (−17.2°) | yes | shock on 03/01 21 h, then 1.5 days of cold, slowing plasma: a CME passed STEREO-A; at JUICE the FD comes 40–49 h after the prediction |
+| 24/05/2026 | STEREO-A (+10.0°) | no | tail of a fast stream, no shock, no field increase |
+| 06/06/2026 | STEREO-A (+18.5°) | no | hot, moderately fast wind; a compression 1.4 days after the window looks like a stream interaction |
+
+**Limits.** One spacecraft and one direction per row; STEREO-A is 8–18° from JUICE, so it can see another part of
+the CME (or miss it while JUICE is hit, and vice versa). The windows assume a constant mean speed. The signature is
+a reading by eye, not a detector.
