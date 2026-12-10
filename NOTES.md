@@ -552,10 +552,11 @@ FDs to be used "with caution", thresholds specific to that EDAC.
 first hour after a gap: CST10721 62 counts in 555.0 days = 0.112 / day (CST10720 0.186, CST01577 0.081, sum 0.378);
 daily var / mean 1.7–3.7 (over-dispersed: Poisson is optimistic). N = n·b·T expected counts; minimum relative drop
 whose median outcome is below the one-sided 2σ Poisson quantile (background known): one FD, T = 4 d → N = 0.45, not even
-0 counts would be significant (needs N ≥ 3.8); the 12 certain / probable gold FDs × 4 d → N = 5.36, drop ≥ 87 %
-(3 counters summed: N = 18.2, ≥ 47 %); same when also ±24 h around `sep_flag` / `sep_tail` are left out (84 %, 46 %).
-Gold depths 3.2–17.7 % → no FD signature is possible. Observed in [onset, onset + 4 d) of the 12 FDs: CST10721 8
-counts vs 5.36 expected, 3 counters 29 vs 18.2 (no deficit). SWEET FD rule: 93.6 % of the 548 full days at 0; runs
+0 counts would be significant (needs N ≥ 3.8); the 11 certain / probable gold FDs (gold set of 10/12; 08/12: 12 FDs,
+N = 5.36, 87 %, 47 %) × 4 d → N = 4.92, drop ≥ 86 % (3 counters summed: N = 16.6, ≥ 48 %); same when also ±24 h
+around `sep_flag` / `sep_tail` are left out (83 %, 48 %). Gold depths 1.3–18.4 % → no FD signature is possible.
+Observed in [onset, onset + 4 d) of the 11 FDs: CST10721 10 counts vs 4.91 expected, 3 counters 31 vs 16.6 (no
+deficit). SWEET FD rule: 93.6 % of the 548 full days at 0; runs
 ≥ 3 d cover 92.5 % of them.
 **SEP** (§2). EDAC events (hours with counts, merged when < 6 h apart) vs RADEM flags; null = event list shifted by
 ±7–60 d (`evaluation.nasa`: 1000 shifts, seed 0, as script 25). 16 tests (3 counters + any; `sep_flag` or any SEP
@@ -566,6 +567,16 @@ The 6 in-data hours > 10 counts hit one counter at a time and none is in a SEP h
 median 0.62, p 0.33); the three strongest SEPs (Jan, Feb–Mar, Oct 2025; ch1 up to ×500–1500, §2.5) give 1, 0, 0
 counts of CST10721.
 Hypothesis (not checked): the memories of these EDACs are more shielded or less sensitive than the MEX one.
+**Event by event** (10/12, `notebooks/03b_edac_events.ipynb`, what Adel asked: a signature easy to see during a RADEM
+event). Windows ±5 d around the 11 certain / probable gold onsets (gold set of 10/12; they contain the 4 strongest
+SEPs: 05/01, 25/02, 03/06, 23/10/2025) and 01–31/12/2024; figures: RADEM gcr vs the 72 h before t0 (`fd_profile`), ch1 / hi2, EDAC hourly
+and cumulative counts. The counts come in bursts (one hour with 1–6 counts), so the unit of the test is the hour with
+counts (quiet rate: CST10721 0.067 / day, 3 counters 0.218 / day). FDs: 0–2 such hours of CST10721 per half window
+(0.33 expected), no flattening can be seen; strongest SEPs: 0–1 during the whole episode. Only 16–31/12/2024 stands
+out (5 hours vs 1.0, p 0.004; quarterly rate 0.3–1.5 per 10 d) during weak SEPs (ch1 ×3–×14): chosen a posteriori, not
+significant after 72 tests (12 windows × 2 counters × 3 p-values), and absent for the much stronger SEPs of 2025 →
+not read as an SEP response. Same numbers as 08/12 when rerun on our local data with the gold set of 08/12; rerun on
+10/12 with the gold set of 10/12 (numbers above).
 **Decision:** no-go (no loader, no `paths.edac` in `default.yaml`, no test); one sentence in the Discussion.
 
 ---

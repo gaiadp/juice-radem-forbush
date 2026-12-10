@@ -101,6 +101,27 @@ the team).
 **Next:** open the PR to `main`; fill the remaining `\todo` of the report (B0 row, tutors' full names, AI-usage lines, canvas).
 **AI usage:** Claude: wrote the code clean-up (helpers, function splits, docstrings), the hash-equivalence script, the README and the M1 over/underfitting text; checked the outputs against the backup and compiled the report.
 
+## 2026-12-10 — Gaia — EDAC counters event by event (branch `gaia/edac-events`)
+**Done:** branch from `claudia/edac-check` (not yet in `main`). Reran `notebooks/03_edac_quicklook_cb.ipynb` on our local
+data (worktree config: inputs read from the main working copy). New `notebooks/03b_edac_events.ipynb`: one figure per
+window (RADEM gcr vs pre-onset level, ch1 / hi2, EDAC hourly and cumulative counts with the background slope) for the
+certain / probable gold FDs and December 2024, table of hours with counts before / after the onset; figures in
+`results/figures/edac/events/`. NOTES §3, PLAN EDAC item, report sentence (Discussion), README / data README.
+**Results:** Claudia's numbers reproduced exactly (99.69 % zero hours, 62 counts in 555 d = 0.112 / day, 12 gaps / 9 in
+scope, 87 % / 47 % minimum drop, p 0.014 → 0.38 from 2025). Event by event no signature: the counts are isolated bursts;
+0–2 hours with counts of CST10721 per 5-day half window (0.33 expected), the strongest SEPs (ch1 ×400–×1600) give 0–1.
+Only 16–31/12/2024: 5 hours vs 1.0 expected (p 0.004, not significant after the Bonferroni correction, window chosen a
+posteriori), during weak SEPs. Outcome unchanged: no-go.
+*Update after the merge of `main` (gold set of 10/12, 11 certain / probable FDs instead of 12):* notebooks 03 and 03b
+rerun: N = 4.9 counts expected over 4 d, minimum visible drop 86 % (3 counters 48 %), depths 1–18 %; event by event
+0–2 hours with counts of CST10721 per half window, 72 tests (12 windows); SEP tests unchanged (they do not use the
+gold set). Report sentence and NOTES updated.
+**Problems / doubts:** the Dec 2024 excess has no explanation (counter more active then? weak SEPs?); question for Adel
+at most, not worth more time.
+**Next:** send the thank-you email to Adel and Olivier (draft ready, not sent); merge `claudia/edac-check` + this branch.
+**AI usage:** Claude: reran notebook 03, wrote notebook 03b and its figures, checked the counts, updated NOTES / PLAN /
+LOGBOOK / report sentence, drafted the email.
+
 ## 2026-12-08 — Claudia — JUICE EDAC counters: timeboxed check, no-go (branch `claudia/edac-check`)
 **Done:** read the SWEET paper (Viet et al. 2024); `notebooks/03_edac_quicklook_cb.ipynb` (power, SEP coincidence with a
 shifted-times null, counts after the gold onsets, figures `results/figures/edac/`); `paths.edac_csv` in `config/local.yaml`;

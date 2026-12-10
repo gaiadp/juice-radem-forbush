@@ -48,7 +48,7 @@ logistic regression as its baseline) and M2 (1D CNN). M1 and M2 are trained only
 │   ├── insitu.py             # spacecraft aligned with JUICE: expected CME arrival, STEREO-A field + plasma
 │   └── utils.py              # helpers shared by the scripts (load a script as a module, save a figure)
 ├── scripts/                  # pipeline steps NN_*.py, run in order (see Reproduce); hash_outputs.py = equivalence check
-├── notebooks/                # exploration: 02 tutors' plots, 03 EDAC quick look (negative result)
+├── notebooks/                # exploration: 02 tutors' plots, 03 / 03b EDAC counters (negative result)
 ├── results/{figures,tables}/ # generated outputs (tables and figures are not versioned, except the report figures)
 ├── models/                   # pre-trained fold models of M1 and M2 (m1_v4, m2_v1), versioned
 ├── report/                   # LaTeX report (4 pages + references, ethics, appendices) and its figures
@@ -146,7 +146,7 @@ differ (PDFs are skipped because matplotlib writes the date in them).
 | NASA tolerance (appendix) | 05 | `results/tables/nasa_vs_<name>_summary.csv` |
 | Superposed epoch numbers | 25 | `results/tables/superposed_epoch_summary.csv` |
 | Cohen's kappa of the annotators | 18 | `results/label_quiz/gold/agreement.csv` |
-| EDAC counters (negative result) | notebook 03 | `notebooks/03_edac_quicklook_cb.ipynb` |
+| EDAC counters (negative result) | notebooks 03, 03b | `notebooks/03_edac_quicklook_cb.ipynb`, `notebooks/03b_edac_events.ipynb` |
 
 ## Pre-trained models
 
