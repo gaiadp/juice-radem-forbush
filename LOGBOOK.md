@@ -19,6 +19,18 @@ Template (copy it):
 
 
 
+
+## 2026-12-11 — Paolo — B0 catalogue for the B0 row of Table I (branch `paolo/onset-paired`)
+**Done:** `scripts/02b_b0_catalogue.py`: B0 catalogue (`baseline_b0.run_b0`, gaps version on ch8, config `b0`,
+threshold −2 %) → `results/tables/candidates_B0_gaps_ch8.csv`, read by scripts 05, 19 and 21 like the other
+catalogues (`--mode literal` for Adel's version, not calibrated). Test
+`test_run_b0_gaps_gives_the_onsets_of_the_calibrated_detector` (same onsets as the detector "B0 ch8" of the
+calibration); `pytest -q` 173 passed. NOTES §8, PLAN, README.
+**Results:** smoke run: 17 candidates in scope at −2 % (B1 17, B2 18), so B0 can be compared at the same number of
+candidates. The scripts 05 → 19 → 21 are not rerun yet.
+**Next:** run 02b → 05 → 19 → 21 and fill the B0 row of the report.
+**AI usage:** Claude: script, test, NOTES / PLAN / README / LOGBOOK text.
+
 ## 2026-12-10 — Paolo — NASA 2024 times: offset only for times without a time zone (branch `paolo/onset-paired`)
 **Done:** `io.load_nasa_predictions` applies the −1 h of `NASA_TIME_OFFSETS` only to times written without a time zone
 (`io._has_time_zone`); test `test_loader_shifts_the_2024_list_only_without_time_zone`. NOTES §1.4 (text and file

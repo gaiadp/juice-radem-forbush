@@ -191,6 +191,8 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
     (B0 catalogue at −2 % through scripts 19, 05, 21), B0–B2 synthetic recall on the held-out windows (same set as M1),
     M1 train vs held-out AP (review item (1)) and script 17 on `m1_v4`, LR search over C, channel rule (c), EDAC
     sentence, final catalogue, e-mails and tutors' names, AI-usage appendix (each member)
+  - [ ] B0 row of Table I: *11/12 (Paolo, branch `paolo/onset-paired`): code done*, `scripts/02b_b0_catalogue.py` (B0-gaps on ch8 at −2 %, 17 candidates in scope, same functions as the
+    calibrated "B0 ch8"); still to run 02b → 05 → 19 → 21 and fill the row of `report/main.tex`
   - Division of the review (proposal): Gaia → Data, labels; Paolo → B2, NASA, superposed epoch; Claudia → M1 / M2,
     figures, ethics; everyone reads the whole draft once before the call of Fri 11 Dec
 - [ ] README reproducibility: run everything from a clean clone

@@ -52,13 +52,13 @@ logistic regression as its baseline) and M2 (1D CNN). M1 and M2 are trained only
 ├── results/{figures,tables}/ # generated outputs (tables and figures are not versioned, except the report figures)
 ├── models/                   # pre-trained fold models of M1 and M2 (m1_v4, m2_v1), versioned
 ├── report/                   # LaTeX report (4 pages + references, ethics, appendices) and its figures
-└── tests/                    # pytest, 172 tests, no real data needed
+└── tests/                    # pytest, 173 tests, no real data needed
 ```
 
 ## Setup
 
 Use the conda environment: it pins every library, including PyTorch (CUDA build if an NVIDIA GPU is found, CPU
-build otherwise; no GPU is needed). The code was run with Python 3.14 and all 172 tests pass in this environment.
+build otherwise; no GPU is needed). The code was run with Python 3.14 and all 173 tests pass in this environment.
 Run the commands from the repository root.
 
 ```bash
@@ -96,6 +96,7 @@ rounded; "–" means short (a few seconds) or not measured.
 | 01 | `python scripts/01_preprocess_psa.py` | `data/interim/radem_psa_hourly.parquet` | – |
 | 02 | `python scripts/02_baseline_detection.py --channel gcr` (B1 catalogue); also `--threshold -0.02 --out results/tables/candidates_B1_gcr_low.csv` for the dataset builder | `results/tables/candidates_B1_gcr*.csv` | – |
 | 03 | `python scripts/03_channel_selection.py` | `results/tables/chsel_*.csv`, `results/figures/chsel_*` | – |
+| 02b | `python scripts/02b_b0_catalogue.py` (B0, the tutors' method: daily sums of ch8, gaps version at config `b0.threshold` −2 %, 0.5 false alarms per month; `--mode literal` for Adel's version) | `results/tables/candidates_B0_gaps_ch8.csv` | – |
 | 12 | `python scripts/12_b2_catalogue.py` and `--threshold 6 --out results/tables/candidates_B2_gcr_low.csv` | `results/tables/candidates_B2_gcr*.csv` | ~1 min |
 | 04 | `python scripts/04_plot_candidates.py [--detector B2]` | `results/figures/candidates_*/` | – |
 | 05 | `python scripts/05_nasa_comparison.py --candidates FILE` | `results/tables/nasa_vs_<name>_*.csv` | – |
@@ -122,7 +123,7 @@ rounded; "–" means short (a few seconds) or not measured.
 | 31 | `python scripts/31_other_instruments.py` (spacecraft aligned with JUICE, Solar-MACH tables of `results/solar_mach/`; STEREO-A, Solar Orbiter and Parker Solar Probe field + plasma downloaded the first time, ~200 MB; signature read by eye, config `other_instruments.assessment`) | `results/solar_mach/aligned_spacecraft_check.csv`, `results/figures/other_instruments/<date>_<spacecraft>.png` | ~3 min (first run), then ~1 min |
 | 32 | `python scripts/32_onset_paired.py` (onset errors of the detectors of `report.detectors` on the same certain + probable gold events: bias, SD, MAE, bias measured on synthetic FDs, paired differences with bootstrap interval and sign test) | `results/tables/gold_onset_{errors,paired,events}.csv` | – |
 | report | `cd report && latexmk -pdf main.tex` | `report/main.pdf` | – |
-| tests | `pytest -q` | 172 tests | ~30 s |
+| tests | `pytest -q` | 173 tests | ~30 s |
 
 Scripts 05, 19, 20, 21 and 27 to 29 take the catalogue to use on the command line; their docstrings list the options
 and the inputs they expect. The model-comparison table of the report is built by script 21 from the outputs of 05, 11,

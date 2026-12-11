@@ -154,3 +154,23 @@ def test_run_b0_on_the_hourly_table_and_scope():
 def test_unknown_mode_is_rejected():
     with pytest.raises(ValueError):
         b0.daily_values(hourly_table(days=2), "ch8", "adel")
+
+
+def test_run_b0_gaps_gives_the_onsets_of_the_calibrated_detector():
+    # scripts/02b_b0_catalogue.py writes run_b0(mode="gaps"); its threshold comes from the calibration of the
+    # detector "B0 ch8" (calibration.detector_score / detector_onsets): both must give the same onsets
+    from radem_fd import calibration as cal
+    cfg = {"b0": {"channel": "ch8", "window_days": 14, "baseline_days": 13, "min_baseline_days": 7,
+                  "min_coverage": 0.8, "threshold": -0.02, "min_days": 2, "merge_gap_d": 2}}
+    h = hourly_table(days=60)
+    h["ch8_counts"] = 400.0 * np.repeat(fd_series(60).to_numpy() / 9000.0, 24)
+    h.loc["2025-02-10 00:00":"2025-02-10 15:00", ["ch8_counts", "n_valid_ch"]] = [np.nan, 0.0]   # a gap
+    det = next(d for d in cal.DETECTORS if d.kind == "B0")
+    for thr in (-0.02, -0.05):
+        b = {**cfg["b0"], "threshold": thr}
+        _, cand = b0.run_b0(h, "ch8", "gaps", threshold=thr, min_days=b["min_days"], window_days=b["window_days"],
+                            merge_gap_d=b["merge_gap_d"], baseline_days=b["baseline_days"],
+                            min_baseline_days=b["min_baseline_days"], min_coverage=b["min_coverage"])
+        score = cal.detector_score(det, h, cal.normal_mask(det, h), cfg)
+        on = cal.detector_onsets(det, score, thr, cfg)
+        assert pd.to_datetime(cand["onset"], utc=True).tolist() == on.tolist() and len(on) >= 1
