@@ -183,7 +183,8 @@ def fig_detectors(cfg: dict):
     ax = axs[0]
     for (_, d), (_, r) in zip(dets.iterrows(), s.iterrows()):
         y = [r[f"syn_recall_{b}"] for b in bins]
-        held_out = str(r["synthetic_source"]).startswith(("M1", "M2"))
+        # open markers and dashed lines only for the other injections (script 11), not the held-out windows
+        held_out = "held-out" in str(r["synthetic_source"])
         ax.plot(range(len(bins)), y, marker=d["marker"], color=d["color"], ms=4 if d["key"] != "M1" else 5,
                 lw=1.4 if d["key"] == "M1" else 0.9, ls="-" if held_out else (0, (3, 2)),
                 mfc=d["color"] if held_out else "white", label=d["key"])

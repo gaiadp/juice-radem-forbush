@@ -43,5 +43,9 @@ def save_figure(fig, base: Path, dpi: int, exts: tuple = ("png", "pdf"), **savef
     base = Path(base)
     base.parent.mkdir(parents=True, exist_ok=True)
     for ext in exts:
-        fig.savefig(base.parent / f"{base.name}.{ext}", dpi=dpi, **savefig_kw)
+        kw = dict(savefig_kw)
+        if ext == "pdf":
+            # no creation date: re-running a script leaves an unchanged figure byte-identical (versioned figures)
+            kw.setdefault("metadata", {"CreationDate": None})
+        fig.savefig(base.parent / f"{base.name}.{ext}", dpi=dpi, **kw)
     plt.close(fig)

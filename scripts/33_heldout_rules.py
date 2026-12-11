@@ -146,7 +146,8 @@ def main():
         print(f"fold {k} done  [{time.time() - t0:.0f} s]")
     hits = pd.DataFrame(rows)
     tab = path(cfg, "tables_dir")
-    hits.to_csv(tab / "heldout_rules_hits.csv", index=False, float_format="%.2f")
+    # 4 decimals: depths rounded to 0.01 would move FDs across the bin edges when the table is read back
+    hits.to_csv(tab / "heldout_rules_hits.csv", index=False, float_format="%.4f")
     s = summary(hits, thr)
     s.to_csv(tab / "heldout_rules_recall.csv", index=False, float_format="%.4f")
     pd.set_option("display.width", 220)

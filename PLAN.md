@@ -191,8 +191,9 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
     (B0 catalogue at −2 % through scripts 19, 05, 21), B0–B2 synthetic recall on the held-out windows (same set as M1),
     M1 train vs held-out AP (review item (1)) and script 17 on `m1_v4`, LR search over C, channel rule (c), EDAC
     sentence, final catalogue, e-mails and tutors' names, AI-usage appendix (each member)
-  - [ ] Same synthetic FDs for B0–B2 as for M1 (the `\todo` "recompute B0–B2 on the held-out windows"): *11/12 (Paolo): code done*, `scripts/33_heldout_rules.py`,
-    script 21 uses it; still to run 33 → 21 (and 30) and update the synthetic columns and sentences of the report (NOTES §8)
+  - [ ] Same synthetic FDs for B0–B2 as for M1 (the `\todo` "recompute B0–B2 on the held-out windows"): *11/12 (Paolo): done and run*, `scripts/33_heldout_rules.py`,
+    scripts 21 and 30 use it (B1 0.31 / 0.66 at 3–5 / 5–8 %, M1 0.38 / 0.71; paired test and chance lower bound in NOTES §8);
+    still to agree and write the synthetic columns, sentences and captions of the report
   - [ ] B0 row of Table I: *11/12 (Paolo, branch `paolo/onset-paired`): code done*, `scripts/02b_b0_catalogue.py` (B0-gaps on ch8 at −2 %, 17 candidates in scope, same functions as the
     calibrated "B0 ch8"); still to run 02b → 05 → 19 → 21 and fill the row of `report/main.tex`
   - Division of the review (proposal): Gaia → Data, labels; Paolo → B2, NASA, superposed epoch; Claudia → M1 / M2,

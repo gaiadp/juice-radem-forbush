@@ -16,6 +16,24 @@ Template (copy it):
 
 ---
 
+## 2026-12-11 — Paolo — Full run of script 33: B0–B2 vs M1 on the same synthetic FDs (branch `paolo/onset-paired`)
+**Done:** ran 33 (all 5 folds) → 21 → 30; paired comparison with M1 / LR on the same FDs and a check of the chance
+rate (NOTES §8). Fixes: `heldout_rules_hits.csv` now keeps 4 decimals (depths rounded to 0.01 moved FDs across the
+bin edges when the file is read back; the recall table was right); the synthetic panel of script 30 draws every
+held-out curve solid (B1 and B2 were still dashed as "other injections"); `utils.save_figure` writes PDFs without
+creation date, so re-running a script no longer changes unchanged figures. `pytest -q` 174 passed.
+**Results:** recall corrected 3–5 % / 5–8 %: B0 0.30 / 0.64, B1 0.31 / 0.66, B2 0.34 / 0.74, M1 0.38 / 0.71 (report
+before: B1 0.27 / 0.67 from other injections). On the same FDs M1 finds more 3–5 % FDs than B1 (222 vs 98 found by
+one only, p < 10⁻¹¹) and fewer above 8 % (41 vs 100, slow falls). The plain-window chance is a lower bound (plain
+windows avoid real B1 events, FD windows only those deeper than 5 %; only FD windows have SEPs): on FDs ≤ 1 % deep
+the hit rates are B1 0.07, M1 0.14, LR 0.27. With these as chance, M1 − B1 at 3–5 % is still +0.09 (+0.03 to +0.15),
+but LR falls from 0.41 to 0.30 (it fires after injected SEPs).
+**Problems / doubts:** which chance rate to give in the report (plain windows, or both); the first look on folds 0–1
+was too optimistic for B1 (raw 3–5 % recall 0.17–0.53 between folds).
+**Next:** agree the synthetic columns, sentences and captions of Table I / Fig. 2; B0 catalogue (02b → 05 → 19 → 21)
+still not run.
+**AI usage:** Claude: paired analysis, chance check, fixes, NOTES / PLAN / LOGBOOK text.
+
 
 
 
