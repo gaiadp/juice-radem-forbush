@@ -8,16 +8,15 @@ One row per catalogue (results/tables/candidates_*.csv, the low-threshold B2 one
   same fraction for the shifted prediction list (chance), p-value; share of the candidates near a prediction;
   median lag (onset - predicted arrival, hours) of the matched Impact groups, one lag per group as in
   scripts/27_nasa_lag_distribution.py, with its 95 % bootstrap interval (> 0: FD after the predicted arrival);
-- synthetic V5 injections, recall corrected for chance by depth bin:
-  B0 / B1 / B2 from scripts/11_threshold_calibration.py (results/tables/threshold_calibration_recall.csv) at the
-  false-alarm rate `--synthetic-far` (it may differ from the threshold of the catalogue: see `synthetic_threshold`);
-  M1 from the out-of-fold score series of scripts/16_train_m1.py on the held-out windows, at the threshold of its
-  catalogue (detected = a score above the threshold in [onset - 48 h, onset + 72 h], as script 11; chance from the
-  plain windows at random times).
-The two synthetic sets differ (script 11: 600 V5 injections in real hosts; M1: held-out windows of the dataset
-builder, same injector): comparable in trend, not to the second decimal.
+- synthetic V5 injections, recall corrected for chance by depth bin, all on the same windows when possible:
+  M1 / LR / M2 from their out-of-fold score series on the held-out windows of the dataset builder (scripts/16, 23),
+  at the threshold of the catalogue (detected = a score above the threshold in [onset - 48 h, onset + 72 h]; chance
+  from the plain windows at random times); B0 / B1 / B2 from scripts/33_heldout_rules.py on the same windows, at the
+  threshold of the catalogue (results/tables/heldout_rules_recall.csv), or, if that table is missing or has another
+  threshold, from the 600 injections of scripts/11_threshold_calibration.py at `--synthetic-far` (another set:
+  comparable in trend only). The column `synthetic_source` says which.
 
-Usage (from the repo root), after scripts 05 (for every catalogue), 11, 16, 18 and 20:
+Usage (from the repo root), after scripts 05 (for every catalogue), 11 or 33, 16, 18 and 20:
     python scripts/21_summary_table.py
 Output: results/tables/summary_comparison.csv
 """
@@ -107,6 +106,29 @@ def synthetic_from_script11(rec: pd.DataFrame, name: str, far: float) -> dict:
     return out
 
 
+HELDOUT_RULES = {"B0_gaps_ch8": "B0", "B1_gcr": "B1", "B2_gcr": "B2"}   # catalogue -> detector of scripts/33
+
+
+def synthetic_from_heldout(held: pd.DataFrame | None, name: str, thr) -> dict:
+    """Synthetic recall of a B0 / B1 / B2 catalogue on the held-out windows of the dataset (scripts/33), if that
+    table has the detector at the threshold of the catalogue.
+
+    Args:
+        held: heldout_rules_recall.csv or None; name: catalogue name; thr: threshold of the catalogue.
+    Returns:
+        synthetic_source, synthetic_threshold, synthetic_chance and one column per depth bin; {} otherwise.
+    """
+    det = HELDOUT_RULES.get(name)
+    if held is None or det is None or thr is None:
+        return {}
+    r = held[(held["detector"] == det) & np.isclose(held["threshold"], float(thr))]
+    if r.empty:
+        return {}
+    r = r.iloc[0]
+    return {"synthetic_source": "held-out windows (script 33)", "synthetic_threshold": r["threshold"],
+            "synthetic_chance": r["chance"], **{bin_name(lo, hi): r[bin_name(lo, hi)] for lo, hi in BINS}}
+
+
 def m1_synthetic(scores: pd.DataFrame, events: pd.DataFrame, thr: float, seed: int = 0) -> dict:
     """Recall corrected for chance of M1 on the held-out windows at threshold thr (times as float hours)."""
     t0 = pd.Timestamp("2020-01-01", tz="UTC")
@@ -174,6 +196,8 @@ def main():
     if rec11 is None:
         print("no results/tables/threshold_calibration_recall.csv (scripts/11_threshold_calibration.py): "
               "synthetic columns of B0 / B1 / B2 empty")
+    f33 = tab / "heldout_rules_recall.csv"
+    held = pd.read_csv(f33) if f33.exists() else None
     m1_cache = {}
     h = pd.read_parquet(path(cfg, "psa_hourly"), columns=["in_scope"])
     months = float(h["in_scope"].astype(bool).sum()) / 730.5
@@ -198,8 +222,10 @@ def main():
             if data is not None:
                 row.update(m1_synthetic(*data, float(c["threshold"].iloc[0]), gc["seed"]))
                 row["synthetic_source"] = f"{name[:2]} held-out windows"
-        elif rec11 is not None:
-            row.update(synthetic_from_script11(rec11, name, args.synthetic_far))
+        else:
+            thr = c["threshold"].iloc[0] if "threshold" in c and len(c) else None
+            row.update(synthetic_from_heldout(held, name, thr)
+                       or (synthetic_from_script11(rec11, name, args.synthetic_far) if rec11 is not None else {}))
         rows.append(row)
     out = pd.DataFrame(rows)
     out.to_csv(tab / "summary_comparison.csv", index=False, float_format="%.3f")

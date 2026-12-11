@@ -273,6 +273,36 @@ def detector_onsets(det: Detector, score, threshold: float, cfg: dict) -> pd.Ser
     return pd.to_datetime(c["onset"], utc=True).reset_index(drop=True)
 
 
+def window_onsets(det: Detector, wh: pd.DataFrame, threshold: float, cfg: dict,
+                  history: pd.DataFrame | None = None, smooth_h: int = 24) -> pd.Series:
+    """Candidate onsets of a rule detector on one window of the synthetic dataset (scripts/33_heldout_rules.py), in
+    the configuration of its catalogue:
+    - B1: the window's x_rel (causal baseline computed by the dataset builder over its warm-up, as
+      preprocessing.derive_hourly), hours in the detector mask removed, centred smoothing_h mean, >= 12 h below the
+      threshold (scripts/02_baseline_detection.py);
+    - B2: bank scan of the window counts with the mask hours removed (scripts/12_b2_catalogue.py);
+    - B0: daily deviation of `history` (real hours before the window: B0 needs 13 days before each day) followed by
+      the window, no mask (scripts/02b_b0_catalogue.py).
+
+    Args:
+        det: detector of DETECTORS; wh: hourly table of the window (UTC index); threshold: of the catalogue.
+        cfg: configuration; history: hours before the window with the columns of the B0 channel (B0 only).
+        smooth_h: B1 smoothing (hours).
+    Returns:
+        UTC onset times.
+    """
+    if det.kind == "B1":
+        mask = normal_mask(det, wh)
+        x = wh[f"{det.channel}_xrel"].where(~_bool(mask, wh.index))
+        x = x.rolling(smooth_h, center=True, min_periods=int(0.75 * smooth_h)).mean()
+        return detector_onsets(det, x, threshold, cfg)
+    h = wh
+    if det.kind == "B0" and history is not None:
+        cols = [f"{det.channel}_counts", f"n_valid_{group_of(det.channel)}"]
+        h = pd.concat([history.loc[history.index < wh.index.min(), cols], wh[cols]])
+    return detector_onsets(det, detector_score(det, h, normal_mask(det, h), cfg), threshold, cfg)
+
+
 # ---- false alarms ------------------------------------------------------------------------------
 
 def far_table(h: pd.DataFrame, detectors, cfg: dict, mask: pd.Series, days: float = 27) -> pd.DataFrame:

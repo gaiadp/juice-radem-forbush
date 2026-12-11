@@ -149,3 +149,26 @@ def test_whitened_b2_detector_finds_the_fd_with_a_calibrated_score():
     assert len(on) >= 1 and (abs((on - h.index[onset]) / pd.Timedelta("1h")) <= 24).any()
     quiet = scan["T"].iloc[5 * 24:40 * 24]                     # far from the FD: no large scores
     assert quiet.abs().max() < 4.0
+
+
+def test_window_onsets_on_a_dataset_window():
+    # a 14-day window as in the synthetic dataset: B1 from the window's x_rel, B2 from its counts, B0 needs the
+    # real days before the window (scripts/33_heldout_rules.py)
+    h = table(days=40, fd_depth=0.08, fd_onset_h=30 * 24, seed=3)
+    h["gcr_xrel"] = h["gcr_rate"] / h["gcr_rate"].iloc[:28 * 24].median() - 1
+    h["ch8_counts"], h["n_valid_ch"] = h["gcr_counts"], h["n_valid_gcr"]
+    cfg = {**CFG, "b0": {"min_coverage": 0.8, "baseline_days": 13, "min_baseline_days": 7, "min_days": 2,
+                         "window_days": 14, "merge_gap_d": 2}}
+    wh, hist = h.iloc[26 * 24:], h.iloc[:26 * 24]                    # window: 14 days, FD 4 days after its start
+    det = {d.kind: d for d in cal.DETECTORS if d.name in ("B0 ch8", "B1 gcr", "B2 gcr")}
+    t = h.index[30 * 24]
+    b1 = cal.window_onsets(det["B1"], wh, -0.035, cfg)
+    assert cal.hit(b1, t)[0]
+    x = wh["gcr_xrel"].rolling(24, center=True, min_periods=18).mean()   # same as scripts/02 on the window
+    assert b1.tolist() == cal.detector_onsets(det["B1"], x, -0.035, cfg).tolist()
+    masked = wh.copy()
+    masked.loc[t:t + pd.Timedelta(days=6), "sep_gcr"] = True
+    assert not cal.hit(cal.window_onsets(det["B1"], masked, -0.035, cfg), t)[0]   # hours of the mask removed
+    assert cal.hit(cal.window_onsets(det["B2"], wh, 9.5, cfg), t)[0]
+    assert cal.hit(cal.window_onsets(det["B0"], wh, -0.02, cfg, history=hist), t)[0]
+    assert not cal.hit(cal.window_onsets(det["B0"], wh, -0.02, cfg), t)[0]     # no history: no baseline yet

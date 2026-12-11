@@ -52,13 +52,13 @@ logistic regression as its baseline) and M2 (1D CNN). M1 and M2 are trained only
 ├── results/{figures,tables}/ # generated outputs (tables and figures are not versioned, except the report figures)
 ├── models/                   # pre-trained fold models of M1 and M2 (m1_v4, m2_v1), versioned
 ├── report/                   # LaTeX report (4 pages + references, ethics, appendices) and its figures
-└── tests/                    # pytest, 173 tests, no real data needed
+└── tests/                    # pytest, 174 tests, no real data needed
 ```
 
 ## Setup
 
 Use the conda environment: it pins every library, including PyTorch (CUDA build if an NVIDIA GPU is found, CPU
-build otherwise; no GPU is needed). The code was run with Python 3.14 and all 173 tests pass in this environment.
+build otherwise; no GPU is needed). The code was run with Python 3.14 and all 174 tests pass in this environment.
 Run the commands from the repository root.
 
 ```bash
@@ -121,9 +121,10 @@ rounded; "–" means short (a few seconds) or not measured.
 | 27–29 | NASA lags (27), FD details (28), folder for the tutors (29) | `results/figures/`, `results/for_tutors/` | – |
 | 30 | `python scripts/30_report_figures.py` | `report/figures/fig_{overview,detectors,epoch}.{pdf,png}` | ~10 s |
 | 31 | `python scripts/31_other_instruments.py` (spacecraft aligned with JUICE, Solar-MACH tables of `results/solar_mach/`; STEREO-A, Solar Orbiter and Parker Solar Probe field + plasma downloaded the first time, ~200 MB; signature read by eye, config `other_instruments.assessment`) | `results/solar_mach/aligned_spacecraft_check.csv`, `results/figures/other_instruments/<date>_<spacecraft>.png` | ~3 min (first run), then ~1 min |
+| 33 | `python scripts/33_heldout_rules.py` (recall of B0, B1, B2 on the synthetic FDs of the dataset windows, the same windows as M1 / LR / M2, at the thresholds of their catalogues; read by script 21) | `results/tables/heldout_rules_{hits,recall}.csv` | ~15–20 min |
 | 32 | `python scripts/32_onset_paired.py` (onset errors of the detectors of `report.detectors` on the same certain + probable gold events: bias, SD, MAE, bias measured on synthetic FDs, paired differences with bootstrap interval and sign test) | `results/tables/gold_onset_{errors,paired,events}.csv` | – |
 | report | `cd report && latexmk -pdf main.tex` | `report/main.pdf` | – |
-| tests | `pytest -q` | 173 tests | ~30 s |
+| tests | `pytest -q` | 174 tests | ~30 s |
 
 Scripts 05, 19, 20, 21 and 27 to 29 take the catalogue to use on the command line; their docstrings list the options
 and the inputs they expect. The model-comparison table of the report is built by script 21 from the outputs of 05, 11,
@@ -140,7 +141,7 @@ differ (PDFs are skipped because matplotlib writes the date in them).
 | Fig. 1 (overview, one FD in detail) | 30, from 01, 18, 02, 12, 20 | `report/figures/fig_overview.*` |
 | Fig. 2 (detectors at the same number of candidates) | 30, from 21 | `report/figures/fig_detectors.*` |
 | Fig. 3 (superposed epoch) | 30, from 25 | `report/figures/fig_epoch.*` |
-| Table I (detectors: synthetic recall, gold set, NASA) | 21, from 05, 11, 16, 19, 20, 23 | `results/tables/summary_comparison.csv` |
+| Table I (detectors: synthetic recall, gold set, NASA) | 21, from 05, 11 or 33, 16, 19, 20, 23 | `results/tables/summary_comparison.csv` |
 | Training vs held-out AP of M1, LR and M2 | 16, 23 | `results/tables/m1_cv_metrics_<version>.csv`, `m2_cv_metrics_m2_v1.csv` |
 | Hyper-parameter search of M1 (appendix, Table II) | 17 | `results/tables/m1_hyperparams_summary_m1_v4.csv` |
 | Thresholds and search ranges of B0, B1, B2 (Table II) | 11, 13 | `results/tables/threshold_calibration_thresholds.csv`, `b2_variants_*.csv` |

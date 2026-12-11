@@ -20,6 +20,20 @@ Template (copy it):
 
 
 
+
+## 2026-12-11 — Paolo — B0, B1, B2 on the same synthetic FDs as M1 (branch `paolo/onset-paired`)
+**Done:** `calibration.window_onsets` (onsets of B0 / B1 / B2 on one window of the dataset, in the configuration of
+their catalogues) and `scripts/33_heldout_rules.py` (all the windows of `dataset.version`: per-FD hits and the
+recall corrected for chance per depth bin, scored as M1 in script 21); script 21 uses this table for B0 / B1 / B2
+when it has the threshold of the catalogue (fallback: script 11). Test `test_window_onsets_on_a_dataset_window`;
+`pytest -q` 174 passed. NOTES §8, PLAN, README.
+**Results:** first look only (folds 0–1, 400 windows per type and fold, ~2.5 min): chance 0 for B0 and B1, 0.16 for
+B2 (B2 fires on quiet windows about 0.7 times per month); recall corrected 3–5 % / 5–8 %: B0 0.38 / 0.63, B1 0.41 /
+0.64, B2 0.47 / 0.70 (M1 on these windows, report: 0.39 / 0.71). If the full run confirms it, the gap between the
+rules and M1 on shallow FDs in Table I came from the two different synthetic sets.
+**Next:** full run of 33 (~15–20 min) → 21 → 30; report sentences on the synthetic recall to agree in the team.
+**AI usage:** Claude: design, code, test, first-look run, NOTES / PLAN / README / LOGBOOK text.
+
 ## 2026-12-11 — Paolo — B0 catalogue for the B0 row of Table I (branch `paolo/onset-paired`)
 **Done:** `scripts/02b_b0_catalogue.py`: B0 catalogue (`baseline_b0.run_b0`, gaps version on ch8, config `b0`,
 threshold −2 %) → `results/tables/candidates_B0_gaps_ch8.csv`, read by scripts 05, 19 and 21 like the other
