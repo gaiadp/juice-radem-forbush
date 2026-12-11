@@ -52,13 +52,13 @@ logistic regression as its baseline) and M2 (1D CNN). M1 and M2 are trained only
 ├── results/{figures,tables}/ # generated outputs (tables and figures are not versioned, except the report figures)
 ├── models/                   # pre-trained fold models of M1 and M2 (m1_v4, m2_v1), versioned
 ├── report/                   # LaTeX report (4 pages + references, ethics, appendices) and its figures
-└── tests/                    # pytest, 171 tests, no real data needed
+└── tests/                    # pytest, 172 tests, no real data needed
 ```
 
 ## Setup
 
 Use the conda environment: it pins every library, including PyTorch (CUDA build if an NVIDIA GPU is found, CPU
-build otherwise; no GPU is needed). The code was run with Python 3.14 and all 171 tests pass in this environment.
+build otherwise; no GPU is needed). The code was run with Python 3.14 and all 172 tests pass in this environment.
 Run the commands from the repository root.
 
 ```bash
@@ -122,7 +122,7 @@ rounded; "–" means short (a few seconds) or not measured.
 | 31 | `python scripts/31_other_instruments.py` (spacecraft aligned with JUICE, Solar-MACH tables of `results/solar_mach/`; STEREO-A, Solar Orbiter and Parker Solar Probe field + plasma downloaded the first time, ~200 MB; signature read by eye, config `other_instruments.assessment`) | `results/solar_mach/aligned_spacecraft_check.csv`, `results/figures/other_instruments/<date>_<spacecraft>.png` | ~3 min (first run), then ~1 min |
 | 32 | `python scripts/32_onset_paired.py` (onset errors of the detectors of `report.detectors` on the same certain + probable gold events: bias, SD, MAE, bias measured on synthetic FDs, paired differences with bootstrap interval and sign test) | `results/tables/gold_onset_{errors,paired,events}.csv` | – |
 | report | `cd report && latexmk -pdf main.tex` | `report/main.pdf` | – |
-| tests | `pytest -q` | 171 tests | ~30 s |
+| tests | `pytest -q` | 172 tests | ~30 s |
 
 Scripts 05, 19, 20, 21 and 27 to 29 take the catalogue to use on the command line; their docstrings list the options
 and the inputs they expect. The model-comparison table of the report is built by script 21 from the outputs of 05, 11,

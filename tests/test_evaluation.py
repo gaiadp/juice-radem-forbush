@@ -33,6 +33,20 @@ def test_loader_fixes_the_year_typo_and_skips_other_files(tmp_path):
     assert any("0205-08-17" in str(x.message) for x in w)
 
 
+def test_loader_shifts_the_2024_list_only_without_time_zone(tmp_path):
+    # the same file name in two versions: NASA ISO times in UTC ("Z"), or spreadsheet times 1 h late (no zone)
+    base = {"activity_id": ["2024-11-25T03:12:00-CME-001"], "link": ["x"], "impact_type": ["Impact"]}
+    (tmp_path / "utc").mkdir()
+    (tmp_path / "local").mkdir()
+    pd.DataFrame({**base, "predicted_impact_time": ["2024-11-27T11:34Z"]}).to_csv(
+        tmp_path / "utc" / "Juice_impacts_20240101_20241231.csv", index=False)
+    pd.DataFrame({**base, "predicted_impact_time": ["27/11/2024 12:34"]}).to_csv(
+        tmp_path / "local" / "Juice_impacts_20240101_20241231.csv", index=False, sep=";")
+    for d in ("utc", "local"):
+        n = load_nasa_predictions(tmp_path / d)
+        assert n.predicted_impact_time.tolist() == [T("2024-11-27 11:34", tz="UTC")], d
+
+
 def test_group_predictions_span_and_chain():
     t = pd.to_datetime(["2025-01-01 00:00", "2025-01-02 12:00", "2025-01-03 06:00", "2025-01-10 00:00"], utc=True)
     assert group_predictions(t, 48, "span").tolist() == [0, 0, 1, 2]    # 3rd is 54 h after the 1st

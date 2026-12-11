@@ -220,10 +220,16 @@ def _fix_prediction_years(raw: pd.Series, t: pd.Series, activity_id: pd.Series,
     return t
 
 
-# Clock offset of some lists, by file stem: corrected time = time in the file + offset.
-# The 2024 list (dd/mm/yyyy HH:MM, ';') has every time 1 h later than the raw NASA list
-# (checked on all 25 rows, NOTES §1.4).
+# Clock offset of some lists, by file stem: corrected time = time in the file + offset, applied only to times
+# written without a time zone. One version of the 2024 list (dd/mm/yyyy HH:MM, ';', saved from a spreadsheet) has
+# every time 1 h later than the raw NASA list (checked on all 25 rows, NOTES §1.4); another version of the same file
+# has the NASA times with "Z" (UTC, equal to the raw list) and must not be shifted.
 NASA_TIME_OFFSETS = {"Juice_impacts_20240101_20241231": pd.Timedelta(hours=-1)}
+
+
+def _has_time_zone(raw: pd.Series) -> pd.Series:
+    """True for time strings with an explicit time zone ("Z" or ±HH:MM at the end, e.g. "2024-11-27T11:34Z")."""
+    return raw.astype(str).str.strip().str.contains(r"(?:Z|[+-]\d{2}:?\d{2})$", regex=True)
 
 
 def load_nasa_predictions(nasa_dir: Path) -> pd.DataFrame:
@@ -231,8 +237,8 @@ def load_nasa_predictions(nasa_dir: Path) -> pd.DataFrame:
 
     The same CME can appear in several files and several CMEs can share the same predicted time: duplicates on
     (activity_id, predicted_impact_time) are dropped. Impact times with a wrong year are corrected from the
-    activity_id (`_fix_prediction_years`). Files listed in NASA_TIME_OFFSETS are shifted by their offset, before
-    the duplicates are dropped.
+    activity_id (`_fix_prediction_years`). Files listed in NASA_TIME_OFFSETS are shifted by their offset where the
+    times have no time zone (times with "Z" are UTC already), before the duplicates are dropped.
 
     Args:
         nasa_dir: folder of the Juice_impacts_*.{csv,xlsx} files (other files, e.g. the `:Zone.Identifier`
@@ -252,7 +258,8 @@ def load_nasa_predictions(nasa_dir: Path) -> pd.DataFrame:
     raw = df["predicted_impact_time"]
     t = _fix_prediction_years(raw, _parse_time(raw), df["activity_id"])
     stem = df["source_file"].map(lambda n: Path(n).stem)
-    df["predicted_impact_time"] = t + stem.map(NASA_TIME_OFFSETS).fillna(pd.Timedelta(0))
+    offset = stem.map(NASA_TIME_OFFSETS).fillna(pd.Timedelta(0)).where(~_has_time_zone(raw), pd.Timedelta(0))
+    df["predicted_impact_time"] = t + offset
     df["impact_type"] = df["impact_type"].astype(str).str.strip()
     df = df.drop_duplicates(subset=["activity_id", "predicted_impact_time"])
     return df.sort_values("predicted_impact_time").reset_index(drop=True)
