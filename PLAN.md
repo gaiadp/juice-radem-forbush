@@ -183,6 +183,10 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
     from the versioned models on any machine)
   - [ ] Report: onset sentences of the abstract, Results and Discussion ("M1 places the onset 7.3 h ... against
     10–12 h"; "its onset error is smaller (7 h against 10 h)") with the paired comparison: to agree in the team
+  - [ ] Gold set with other vote counts (the report `\todo` on weighting the experts): *12/12 (Paolo): done*,
+    `scripts/34_gold_schemes.py` (NOTES §8): the tutors' marks are nested, so every count gives 6–14 of the same
+    events (any vote: 25); no detector significantly better than B1 under any count, B1 = M1 on recall once the
+    three 3-of-5 events are left out, M1 onset MAE 7–8 h under all; still to write the report paragraph
 - [ ] Report draft complete, incl. ethics section and AI-usage appendix (§9); send it to the tutors by Mon 14 Dec (after the call of Fri 11 Dec)
   - *08/12 (Claudia, branch `claudia/report-draft`):* draft v0 of `report/main.tex` (all sections, 4 pages + references,
     ethics, appendices: hyper-parameters and search ranges, NASA tolerance, AI usage); figures redrawn at printed size by

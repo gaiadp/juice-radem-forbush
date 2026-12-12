@@ -276,6 +276,20 @@ gold:
   match_tol_h: 48              # detector onset vs gold onset (B1 / B2 onsets can be 12-30 h off, NOTES §7)
   bootstrap: 2000              # resamples for the 95 % intervals
   seed: 0
+  # Other ways to count the votes (src/radem_fd/gold_schemes.py, scripts/34_gold_schemes.py, NOTES §6.3): same events
+  # and onsets, only the rule that makes an event an FD changes. Evaluation only; the gold set above is unchanged.
+  schemes:
+    majority: {rule: weighted, threshold: 0.5}              # more than half of the eligible = the gold set (certain + probable)
+    unanimous: {rule: weighted, threshold: 1.0, ties: true} # every eligible annotator marked it ("unsure" allowed)
+    two_votes: {rule: min_votes, n: 2}
+    any_vote: {rule: min_votes, n: 1}                       # every event of the gold set
+    confidence: {rule: weighted, threshold: 0.5,            # a vote counts by its confidence (blank = not given = 1)
+                 confidence: {sure: 1.0, blank: 1.0, probable: 0.67, unsure: 0.33}}
+    double: {rule: weighted, threshold: 0.5, double: each}  # one annotator counts twice (one scheme per annotator)
+    double_ties: {rule: weighted, threshold: 0.5, ties: true, double: each}   # ... and half of the weight is enough
+    leave_one_out: {rule: leave_one_out, threshold: 0.5}    # majority of the others (one scheme per annotator)
+    agreement: {rule: weighted, threshold: 0.5, weights: agreement}   # weight = mean event F1 with the others
+    dawid_skene: {rule: dawid_skene, threshold: 0.5, prior: 1.0}      # weights fitted to the votes (EM)
 
 evaluation:
   # Comparison of an FD catalogue with the NASA predictions (scripts/05_nasa_comparison.py, NOTES §6.4)

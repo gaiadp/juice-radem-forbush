@@ -123,8 +123,9 @@ rounded; "–" means short (a few seconds) or not measured.
 | 31 | `python scripts/31_other_instruments.py` (spacecraft aligned with JUICE, Solar-MACH tables of `results/solar_mach/`; STEREO-A, Solar Orbiter and Parker Solar Probe field + plasma downloaded the first time, ~200 MB; signature read by eye, config `other_instruments.assessment`) | `results/solar_mach/aligned_spacecraft_check.csv`, `results/figures/other_instruments/<date>_<spacecraft>.png` | ~3 min (first run), then ~1 min |
 | 33 | `python scripts/33_heldout_rules.py` (recall of B0, B1, B2 on the synthetic FDs of the dataset windows, the same windows as M1 / LR / M2, at the thresholds of their catalogues; read by script 21) | `results/tables/heldout_rules_{hits,recall}.csv` | ~15–20 min |
 | 32 | `python scripts/32_onset_paired.py` (onset errors of the detectors of `report.detectors` on the same certain + probable gold events: bias, SD, MAE, bias measured on synthetic FDs, paired differences with bootstrap interval and sign test) | `results/tables/gold_onset_{errors,paired,events}.csv` | – |
+| 34 | `python scripts/34_gold_schemes.py` (the gold set counted in other ways, config `gold.schemes`: at least 1 or 2 votes, unanimous, one tutor counted twice, majority without one tutor, confidence / agreement weights, Dawid–Skene; metrics of `report.detectors` under every count) | `results/tables/gold_schemes_{events,metrics,annotators}.csv`, `results/figures/gold_schemes.png` | ~1 min |
 | report | `cd report && latexmk -pdf main.tex` | `report/main.pdf` | – |
-| tests | `pytest -q` | 174 tests | ~30 s |
+| tests | `pytest -q` | 181 tests | ~30 s |
 
 Scripts 05, 19, 20, 21 and 27 to 29 take the catalogue to use on the command line; their docstrings list the options
 and the inputs they expect. The model-comparison table of the report is built by script 21 from the outputs of 05, 11,

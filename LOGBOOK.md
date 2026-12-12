@@ -16,6 +16,22 @@ Template (copy it):
 
 ---
 
+## 2026-12-12 — Paolo — gold set counted in other ways (branch `main`, uncommitted)
+**Done:** `src/radem_fd/gold_schemes.py` (vote matrix of the gold events; weighted / minimum-votes / leave-one-out
+counts; Dawid–Skene by EM; agreement weights), config `gold.schemes` (22 counts after expanding "one tutor counted
+twice" and "without one tutor"), `scripts/34_gold_schemes.py` → `results/tables/gold_schemes_{events,metrics,
+annotators}.csv`, `results/figures/gold_schemes.png`; `tests/test_gold_schemes.py` (7 tests), `pytest -q` 181
+passed. NOTES §6.3, §8; PLAN; README; the report `\todo` on weighting the experts now points to the results.
+**Results:** the tutors' marks are nested (Adel marked all 25 events; Marco ⊂ Beatriz ⊂ Olivier, Marco ⊂ Miho), so
+every count keeps 6, 7, 8, 9, 10, 11 or 14 of the same events (any vote: 25); Dawid–Skene and agreement weights give
+back the 11 of the majority. B1's recall lead (10/11 vs 8/11 for M1) comes from 28/01 and 02/07/2026 (3 of 5): without
+the 3-of-5 events B1 = M1 = 1.00; with the 2-of-5 events B1 = M1 = 0.79. No paired difference with B1 is significant
+under any count (p ≥ 0.25); M1 onset MAE 7.0–8.0 h under all counts, B1 9.7–13.4 h.
+**Problems / doubts:** the report paragraph is still to write; the confidence-weighted count is unfair to tutors
+who gave confidences (blank counts as 1).
+**Next:** report paragraph on weighting the experts (team decision on what to say about the B1 vs M1 recall).
+**AI usage:** Claude: tests, NOTES text.
+
 ## 2026-12-11 — Paolo — Full run of script 33: B0–B2 vs M1 on the same synthetic FDs (branch `paolo/onset-paired`)
 **Done:** ran 33 (all 5 folds) → 21 → 30; paired comparison with M1 / LR on the same FDs and a check of the chance
 rate (NOTES §8). Fixes: `heldout_rules_hits.csv` now keeps 4 decimals (depths rounded to 0.01 moved FDs across the

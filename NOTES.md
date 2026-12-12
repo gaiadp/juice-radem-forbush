@@ -920,6 +920,12 @@ NASA predictions ─────────────────────
      25 events (2 certain / 9 probable / 14 uncertain). The quiz gold set is used only for evaluation: the training
      set leaves out the SEP episodes near the reference FDs of the config (`channel_selection.reference_fds`), not
      near the quiz events, so the models were not retrained for it.
+     **Other vote counts (12/12, `src/radem_fd/gold_schemes.py`, `scripts/34_gold_schemes.py`, config
+     `gold.schemes`, results in §8):** same events and onsets, only the rule that makes an event an FD changes: at
+     least 1 or 2 votes, every eligible tutor, votes weighted by their confidence, one tutor counted twice (strict
+     majority, or half of the weight enough), the majority without one tutor, weights from the pairwise event F1,
+     and Dawid–Skene (1979; per-tutor sensitivity and specificity fitted to the votes by EM). Evaluation only: the
+     gold set of the report is unchanged.
 
 
 *Optional extensions (only if time):* self-training (add high-confidence real detections as pseudo-labels and retrain); PU-learning using NASA *Impact* as unlabeled-positive mix — **only as an ablation**, clearly declaring the circularity.
@@ -1407,6 +1413,41 @@ All levels are relative to the **pre-anchor level** (median of [−72 h, 0), mas
   - Reading: on the real gold set the detectors date the onset equally well within the uncertainty; B1's delay is
     predicted by the injections and can be removed without the gold set. M1 vs M2: M1 closer by 4.9 h [0.6, 8.9],
     sign test p = 0.45.
+- **Other vote counts of the gold set (12/12, `scripts/34_gold_schemes.py`, `results/tables/gold_schemes_*.csv`,
+  `results/figures/gold_schemes.png`).** The gold set counts every tutor who checked the panel once, all votes equal,
+  and keeps an event as an FD if more than half marked it (11 of 25). 22 other counts (§6.3) on the same events and
+  onsets, with the catalogues of `report.detectors` (matching of scripts 19 / 21; paired recall difference with B1:
+  events found by one of the two only, exact sign test).
+  - **The tutors' marks are nested.** Every event marked by anyone was also marked by Adel (25 / 25); Marco's 6 ⊂
+    Beatriz's 9 ⊂ Olivier's 11, and Marco's 6 ⊂ Miho's 13. The tutors differ in how small an FD they still mark, hardly
+    in which FDs they see, so every count only moves a cut along one ladder: 6 events marked by all five (05/01, 25/02,
+    16/03, 02/06, 23/10/2025, 27/04/2026; depths 4–18 %) → + 2 with 4 of 5 (04/07, 03/10/2025) → + 3 with 3 of 5
+    (05/02/2025, 1.3 % deep; 28/01 and 02/07/2026, both Adel, Miho, Olivier) = the 11 of the gold set → + 3 with 2 of
+    5 (18/04, 12/08, 05/09/2025: Adel and Miho) → + 11 marked by Adel only.
+  - Positive events: all five 6; confidence-weighted 7 (Miho gave no confidences, counted as 1); Marco × 2, or
+    without Adel or without Olivier, 8; Beatriz × 2 or without Miho 9; Miho × 2 or without Beatriz 10; majority, Adel
+    × 2, Olivier × 2, agreement weights and Dawid–Skene 11; at least 2 votes, or Adel / Miho × 2 with half of the
+    weight enough, 14; any vote 25. Doubling Adel or Olivier changes nothing with the strict majority: they are in all
+    three 3-of-5 events, and their vote plus one other is half of the weight (a tie).
+  - Dawid–Skene gives back exactly the 11 events of the majority. Since Adel marked every event, his mark carries no
+    information in the model (log-likelihood ratio of a mark −0.03; Beatriz 2.5, Marco 2.3, Olivier 1.9, Miho 1.1).
+    Caveat: the model sees only the events with at least one mark. Agreement weights (mean event F1, scaled to mean
+    1): Adel 0.76, the others 1.00–1.13 → also the same 11 events.
+  - Recall on the positive events (same catalogues, 17–18 candidates): majority B1 0.91, B2 / LR / M1 0.73, M2 0.64;
+    without the three 3-of-5 events (8 events) B1 = M1 = 1.00, B2 / LR / M2 0.88; all five B1 = M1 = 1.00, the others
+    0.83; at least 2 votes B1 = M1 = 0.79, B2 / LR / M2 0.71; any vote 0.44–0.48 for all (8 of the 11 single-vote
+    events are found by no detector). B1's lead on the gold set comes from the two events only B1 finds, 28/01 and
+    02/07/2026 (3 of 5); M1 finds the three 2-of-5 events, B1 one. No paired difference with B1 is significant
+    under any count (at most 4 discordant events each way, p ≥ 0.25).
+  - Strict precision follows the number of positive events (B1 0.35 with all five → 0.59 majority → 0.71 any vote);
+    B1 has the highest point value under every count, M1 next (0.33–0.67), with overlapping intervals.
+  - Onset MAE on the positive events: M1 7.0–8.0 h under every count; B1 9.7–13.4 h, B2 7.9–16.7 h, LR 9.5–12.5 h,
+    M2 9.4–14.2 h.
+  - B2 and LR have the same recall and precision under every count by coincidence: they differ only on 16/03/2025
+    (B2) and 23/10/2025 (LR), both marked by all five.
+  - Reading: "no detector significantly better than B1 on the gold set" holds for every count; which detector has
+    the highest point recall depends on the three 3-of-5 events, so the report should not rank B1 above M1 on recall.
+    Weighting the tutors does not fix the main limit, the small number of events.
 
 ---
 
