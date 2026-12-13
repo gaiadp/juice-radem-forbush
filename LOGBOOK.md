@@ -16,6 +16,19 @@ Template (copy it):
 
 ---
 
+## 2026-12-13 — Paolo — final catalogue and NASA cases for the tutors (branch `main`, uncommitted)
+**Done:** tutors' requests (2) "a table with the list of NASA detected cases, with the time difference of the predicted
+impact" for the report and (3) "for each case a RADEM plot" (not for the report): `src/radem_fd/final_catalogue.py`
+(`catalogue_table`, `nasa_cases`, `latex_cases_table`), config `final` (detectors B1, M1; Impact predictions; ±24 h),
+`scripts/35_final_catalogue.py` → `results/tables/final_<det>_catalogue.csv`, `final_<det>_nasa_cases.csv` (versioned
+by the `final_*.csv` rule of `.gitignore`), `final_<det>_nasa_cases.tex`, `results/figures/nasa_cases_<det>/`;
+`tests/test_final_catalogue.py` (3 tests), `pytest -q` 184 passed. NOTES §6.4, PLAN, README.
+**Results:** B1: 17 FDs, 22 confirmed Impact predictions by 10 FDs (as in Table I), median Δt +7.5 h; M1: 18 FDs, 16
+predictions by 7 FDs, median +1.2 h. Several predictions share one FD (6 for 27/04/2026).
+**Problems / doubts:** the final detector is not chosen yet; B1's Δt include its onset delay (about +10 h on the gold set).
+**Next:** choose the final detector, put its table in the appendix of the report, send the case figures to the tutors.
+**AI usage:** Claude: code of the module, script and tests, NOTES text.
+
 ## 2026-12-12 — Paolo — gold set counted in other ways (branch `main`, uncommitted)
 **Done:** `src/radem_fd/gold_schemes.py` (vote matrix of the gold events; weighted / minimum-votes / leave-one-out
 counts; Dawid–Skene by EM; agreement weights), config `gold.schemes` (22 counts after expanding "one tutor counted

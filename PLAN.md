@@ -208,6 +208,7 @@ NOTES §7. Order of the C items = dependencies: dataset builder → B2 → M1 �
   - PSA data: download script (`scripts/download_psa.py`, standard library only, COSMOS account since Nov 2026) or step-by-step instructions that work on Windows too (course: "ideally automatic download scripts"); say that `00_psa_to_interim.py` needs `RADEM_data.csv` unless `--no-compare`
   - `pytest -q` passes on Windows and Linux
 - [ ] Integrate tutors' feedback
+  - [ ] Tutors' requests of 13/12: (2) table of the confirmed NASA cases with the time difference, in the report; (3) a RADEM plot of each case, not for the report. *13/12 (Paolo): code done*, `scripts/35_final_catalogue.py` (config `final`, NOTES §6.4): B1 22 Impact cases (10 FDs), M1 16 (7 FDs); still to choose the final detector and put its table in the appendix of the report, and send the figures
 - [ ] Proofreading (external person), page limit, figure labels
 - [ ] Final commit + link `.../tree/<commit-hash>`; submit on mlcourse.epfl.ch (target: 16 Dec evening)
 

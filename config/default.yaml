@@ -337,6 +337,16 @@ evaluation:
       B2: results/tables/candidates_B2_gcr.csv
       M1: results/tables/candidates_M1_m1_v4_far1.csv
 
+# Final catalogue and the NASA cases it confirms, for the ESA tutors (scripts/35_final_catalogue.py,
+# src/radem_fd/final_catalogue.py, NOTES §6.4): table of the confirmed predictions for the report, one RADEM figure
+# per case (not for the report). Detectors = keys of report.detectors (their catalogue and script-05 table).
+final:
+  detectors: [B1, M1]          # the final model first; run for every one of them
+  impact_types: [Impact]       # NASA cases listed and plotted (add "Minor Impact", "Glancing Blow" for all)
+  tol_h: 24                    # script-05 table used (main tolerance)
+  before_d: 4                  # figure window [onset - before_d, onset + after_d]
+  after_d: 8
+
 # Channel selection (scripts/03_channel_selection.py, NOTES §2.4).
 channel_selection:
   # Clear FDs of 2025: used ONLY as a coherence check of the FD response (they will be in the gold
