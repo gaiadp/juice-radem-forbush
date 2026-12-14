@@ -268,21 +268,19 @@ The data handling matters: counting missing minutes as zero creates spurious $-1
 channel more than halves the hourly noise. Beyond it, the threshold rules and the learned models find about as many of
 the 11 real FDs; what the hourly and learned detectors add can be measured only on the injected FDs: onsets to the
 hour, no constant delay (M1), and more of the 3--8\pct\ FDs (M1 0.39 against 0.30 for B0 and 0.31 for B1 at
-3--5\pct). Whether this holds on real FDs needs more expert labels. A CNN on the raw channels does not beat gradient
-boosting on hand-made features. With the final detector, about one NASA Impact prediction in five is confirmed by an FD
+3--5\pct). A CNN on the raw channels does not beat gradient boosting. With the final detector, about one NASA Impact prediction in five is confirmed by an FD
 at JUICE, with no systematic timing error, while the weaker prediction types carry no detectable signal.
 \textbf{Limitations.} The gold set is small and the experts disagree on the smallest FDs; the injected FDs recover
 faster and follow smaller SEPs than the real ones (Appendix~\ref{app:training}), which may explain why M1 misses slow
 falls; slow, recurrent decreases due to corotating
 streams can be detected as FDs; and RADEM alone cannot tell a wrong prediction from a CME that missed JUICE.
-\textbf{Future work.} More expert labels and a more realistic injector, and data of spacecraft aligned with JUICE to
-tell a missed CME from a wrong forecast: a first check (Appendix~\ref{app:aligned}) covers too few predictions, and
-the JUICE EDAC error counters~\cite{viet2024} are too sparse to replace RADEM (Appendix~\ref{app:edac}).
+\textbf{Future work.} More expert labels, a more realistic injector, and spacecraft aligned with JUICE to tell a
+missed CME from a wrong forecast (first check: Appendix~\ref{app:aligned}); the EDAC counters~\cite{viet2024} are too
+sparse to replace RADEM (Appendix~\ref{app:edac}).
 
 \section*{Acknowledgements}
-We thank our ESA tutors Olivier Witasse, Beatriz S\'anchez-Cano, Marco Pinto and Adel Malatinszky for the data, the
-tables of their own analysis and their guidance, and Miho Janvier and the other experts who labelled the FDs in our
-quiz.
+We thank our ESA tutors O.~Witasse, B.~S\'anchez-Cano, M.~Pinto and A.~Malatinszky for the data and their guidance,
+and M.~Janvier and the other experts who labelled the FDs in our quiz.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
