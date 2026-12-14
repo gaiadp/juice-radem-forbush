@@ -39,7 +39,7 @@ def main():
     gold = pd.read_csv(gdir / "gold_events.csv", parse_dates=["onset"])
     gold["onset"] = pd.to_datetime(gold["onset"], utc=True)
     panels = pd.read_csv(gdir / "panels.csv")
-    key = gs.read_key(REPO_ROOT / "results" / "label_quiz" / f"label_quiz_{cfg['label_quiz']['version']}_key.csv")
+    key = gs.read_key(gs.key_path(cfg))
     tab = path(cfg, "tables_dir")
     cats = args.catalogues or sorted(p for p in tab.glob("candidates_*.csv") if not p.stem.endswith("_low"))
     if not cats:

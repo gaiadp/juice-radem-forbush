@@ -1,24 +1,19 @@
+# Same versions as environment.yml (used for every result of the report). Python 3.14.
 # Core
-numpy>=1.26
-pandas>=2.2
-scipy>=1.12
-matplotlib>=3.8
-pyyaml>=6.0
-openpyxl>=3.1          # read the NASA / tutors .xlsx files
-cdflib>=1.3            # read the ESA PSA raw RADEM files (.cdf)
-pyarrow>=15            # Parquet files in data/interim/
+numpy==2.5.5
+pandas==3.1.1
+scipy==1.18.1
+matplotlib==3.11.2
+pyyaml==6.0.3
+openpyxl==3.1.5        # read the NASA / tutors .xlsx files
+cdflib==1.3.9          # read the ESA PSA raw RADEM files (.cdf)
+pyarrow==26.0.1        # Parquet files in data/interim/
 
 # ML
-scikit-learn>=1.4
-torch>=2.2             # M2, 1D CNN (src/radem_fd/m2.py, NOTES.md §7)
-
-# Optional / exploratory
-# ruptures             # change-point detection
-# stumpy               # matrix profile
-# tsfresh              # automatic time-series features
-# plotly               # interactive plots (like the tutors' html files)
+scikit-learn==1.9.1
+torch==2.14.1          # M2, 1D CNN (src/radem_fd/m2.py)
 
 # Dev
-jupyter
-pytest
-nbstripout             # strips notebook outputs before commit (see README)
+jupyter==1.1.1
+pytest==9.2.0
+nbstripout==0.9.1      # strips notebook outputs before commit (see README)

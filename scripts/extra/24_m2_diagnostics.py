@@ -14,7 +14,7 @@ the gold set).
    of masked hours (gap or sep_gcr) around it.
 
 Usage (from the repo root), after scripts 16, 20 (M1 and --detector M2), 23 and 18:
-    python scripts/24_m2_diagnostics.py [--tol-h 48] [--n-cand 18]
+    python scripts/extra/24_m2_diagnostics.py [--tol-h 48] [--n-cand 18]
 Output: results/tables/m2_diagnostics_consistency.csv, m2_diagnostics_real_vs_synthetic.csv,
         m2_diagnostics_gold_events.csv
 """
@@ -22,7 +22,7 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402

@@ -1,7 +1,8 @@
 # Data (not versioned)
 
-Data files are **not** committed (size + they are provided by the RADEM team).
-Each team member keeps a local copy and either
+Data files are **not** committed (size + they are provided by the RADEM team), except `data/gold/` (anonymised
+answers and key of the labelling quiz). Download and reproduction: main README, "Data". Each user keeps a local copy
+and either
 
 1. puts the files here with this layout, **or**
 2. writes their own paths in `config/local.yaml` (see `config/local.example.yaml`).
@@ -20,6 +21,8 @@ data/
 │   ├── stereo_a/                     # STEREO-A field and plasma, downloaded by scripts/31_other_instruments.py
 │   ├── solar_orbiter/, psp/          # Solar Orbiter and Parker Solar Probe hourly data (NASA SPDF), same script
 │   └── mex/MEX_counts.png            # Mars Express summary plot of Dec 2024 (tutors, 08/12/2026)
+├── gold/                             # versioned: label_quiz_v1.3_answers_anonymous.csv + label_quiz_v1.3_key.csv
+│                                     #   (scripts/07_fetch_quiz_answers.py --anonymise; read by scripts/18_gold_set.py)
 ├── interim/                          # produced by scripts/00 and 01: radem_psa_minutes.parquet, radem_psa_hourly.parquet
 └── processed/                        # windows, features, synthetic datasets
     └── synthetic_v4/                 # scripts/10_build_dataset.py (NOTES §6.3 "Dataset builder"); read with radem_fd.dataset.load
@@ -51,7 +54,7 @@ data/
     and 385 `hk` files; the data stop on 22/12/2025.
 - **NASA predictions**: lists of predicted CME impacts at JUICE from CCMC DONKI
   (https://kauai.ccmc.gsfc.nasa.gov/DONKI/), shared by the tutors.
-- **STEREO-A in-situ data** (spacecraft aligned with JUICE, PLAN Solar-MACH item, NOTES §6.4): downloaded
+- **STEREO-A in-situ data** (spacecraft aligned with JUICE, NOTES §6.4): downloaded
   automatically by `python scripts/31_other_instruments.py` from the STEREO Science Center (public, no account;
   URLs in config `other_instruments.stereo_a`) into `data/raw/stereo_a/` (~200 MB, ~3 min the first time):
   merged IMPACT/PLASTIC level 2, 1 min, one file per year (`STA_L2_MAGPLASMA_1m_<year>_<version>.cdf`, 2024 and
@@ -78,7 +81,7 @@ data/
   comma-separated text file: columns `time`, `CST10720 - AVG - 1 Non [JUICE]`, `CST10721 - …`, `CST01577 - …`; hourly
   counts obtained by forward differences of the cumulative counters, 19/05/2023 → 21/10/2026, no cleaning (12 gaps:
   the first hour after a gap holds the counts of the whole gap). Put it in `data/raw/edac/` and add
-  `edac_csv: data/raw/edac/EDAC_forward_diff.xls` to `config/local.yaml` (used only by `notebooks/03_edac_quicklook_cb.ipynb` and `03b_edac_events.ipynb`).
+  `edac_csv: data/raw/edac/EDAC_forward_diff.xls` to `config/local.yaml` (used only by `notebooks/03_edac_quicklook.ipynb` and `03b_edac_events.ipynb`).
   Reference method: Viet et al., IAC 2024 (`IAC_2024_final_viet.pdf`, sent by Olivier, same folder).
 
 ## Known format quirks (handled in `src/radem_fd/io.py` unless marked *to do*)

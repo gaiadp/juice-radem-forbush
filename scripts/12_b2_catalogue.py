@@ -17,7 +17,7 @@ Output: results/tables/candidates_B2_<channel>.csv (or --out): one row per candi
         phase-1 values (onset_p1, score, p1_depth, p1_fall_h, p1_tau_d), flags reliable, fall_at_bound,
         ci_at_edge, onset_in_sep_tail, masked_frac_ci68, fit_ok; fitted background (bg_rate, bg_slope_d)
         and fit window (fit_start, fit_end), and the scan settings (sep_mask, scan_phi), read by
-        scripts/04_plot_candidates.py --detector B2 to redraw the fit and the score. On gcr also the
+        scripts/extra/04_plot_candidates.py --detector B2 to redraw the fit and the score. On gcr also the
         phase-1 depths of ch8 and of the electron part with the same template (p1_depth_ch8,
         p1_depth_err_ch8, p1_depth_electrons, p1_depth_err_electrons; negative) and their coherence
         coherence_z (calibration.b2_parts: ~N(0, 1) for a real FD, |z| > 3 = the two detector heads

@@ -1,5 +1,4 @@
-"""Step 3: choice of the GCR channels to combine into one detection channel (NOTES §2.3-2.4,
-PLAN phase 1, track A "priority").
+"""Step 3: choice of the GCR channels to combine into one detection channel (NOTES §2.3-2.4).
 
 Usage (from the repo root):  python scripts/03_channel_selection.py
 Input : data/interim/radem_psa_hourly.parquet  (scripts/01_preprocess_psa.py)

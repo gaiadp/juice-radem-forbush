@@ -1,15 +1,15 @@
 """Standard plots (same layout as the tutors' quick-look: SEP channels on top, GCR channel below).
 
 plot_psa_event: PSA hourly table (any channel, SEP flags, B1 curve, NASA predictions), used by
-scripts/04_plot_candidates.py.
+scripts/extra/04_plot_candidates.py.
 plot_b2_event: same layout for a B2 candidate (phase-2 fit, phase-1 score), used by
-scripts/04_plot_candidates.py --detector B2.
+scripts/extra/04_plot_candidates.py --detector B2.
 plot_m1_event: same layout for an M1 candidate (cross-fitted M1 score, B1 / B2 onsets nearby), used by
-scripts/04_plot_candidates.py --detector M1.
+scripts/extra/04_plot_candidates.py --detector M1.
 plot_lag_histogram, plot_miss_histogram, plot_median_lags: FD onset - NASA predicted arrival of the matched /
 missed groups of predictions and the median per catalogue, used by scripts/27_nasa_lag_distribution.py.
 plot_fd_detail: one FD in detail for the tutors (SEP channels, gcr relative to its baseline, onsets of the
-annotators and of the detectors, NASA forecasts), used by scripts/28_fd_details.py.
+annotators and of the detectors, NASA forecasts), used by scripts/extra/28_fd_details.py.
 plot_insitu_check: solar wind at a spacecraft aligned with JUICE (field, speed, density, temperature) above the
 RADEM SEP and GCR channels of JUICE, with the expected arrival window, used by scripts/31_other_instruments.py.
 """
@@ -561,7 +561,7 @@ def plot_median_lags(labels, median, lo, hi, onset_bias=None, title: str = ""):
 
 
 # ------------------------------------------------------------------------------------------------
-# One FD in detail (scripts/28_fd_details.py)
+# One FD in detail (scripts/extra/28_fd_details.py)
 # ------------------------------------------------------------------------------------------------
 DETECTOR_STYLE = {"B1": ("#eb6834", (0, (1, 1.5))), "B2": ("#6250d6", (0, (5, 2))), "M1": ("#008300", (0, (3, 1, 1, 1))),
                   "Gold": ("#8a8780", (0, (6, 2, 1, 2)))}

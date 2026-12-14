@@ -11,9 +11,13 @@ import io
 import re
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 REQUIRED = ["received_utc", "submission_id", "record_type", "quiz_version", "annotator", "panel_id"]
+# emptied in the public copy of the answers: free text and details that may name or identify an annotator
+PRIVATE = ("received_utc", "submission_id", "background", "years_fd", "acknowledge", "panel_comment", "note",
+           "exported_utc")
 
 
 def annotator_key(name, aliases=None) -> str:
@@ -116,3 +120,30 @@ def summary(df: pd.DataFrame, aliases=None) -> pd.DataFrame:
                      "received_utc": g["received_utc"].iloc[0], "panels_checked": int((panels["panel_status"] != "not_checked").sum()),
                      "panels": len(panels), "fd_marked": int((g["record_type"] == "event").sum())})
     return pd.DataFrame(rows)
+
+
+def anonymise(answers: pd.DataFrame, team, seed: int = 0) -> pd.DataFrame:
+    """Answers without the annotators' names, for the public copy in the repository (config gold.public_dir).
+
+    The experts become expert-A, expert-B, ... (order drawn with `seed`, not alphabetical), the team members
+    team-1, team-2, ... (alphabetical); the columns of PRIVATE are emptied.
+
+    Args:
+        answers: last submission of each annotator (`latest_submissions`).
+        team: names of the team members (config label_quiz.team).
+        seed: seed of the order of the expert letters.
+    Returns:
+        The same rows, with the new names.
+    """
+    who = answers["annotator"].map(annotator_key)
+    team_keys = sorted({annotator_key(n) for n in team or []} & set(who))
+    experts = sorted(set(who) - set(team_keys))
+    order = np.random.default_rng(seed).permutation(len(experts))
+    names = {experts[i]: f"expert-{chr(65 + k)}" for k, i in enumerate(order)}
+    names.update({n: f"team-{k + 1}" for k, n in enumerate(team_keys)})
+    out = answers.copy()
+    out["annotator"] = who.map(names)
+    for c in PRIVATE:
+        if c in out:
+            out[c] = ""
+    return out

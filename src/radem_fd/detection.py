@@ -50,7 +50,7 @@ def threshold_detector(x_rel: pd.Series, threshold: float = -0.03, min_duration_
 # >= 94% of the expected matched-filter score of the exact shape (white noise, linear background, default
 # window, onset scanned hourly; checked on a grid of 45 shapes). Slow ramps score even higher with a
 # shorter template at a later onset (the start of the ramp is absorbed by the background).
-# The 100 h main phase was dropped on 29/11 (scripts/13_b2_variants.py, NOTES §7 B2): same coverage
+# The 100 h main phase was dropped on 29/11 (scripts/extra/13_b2_variants.py, NOTES §7 B2): same coverage
 # (>= 94%), but it matched slow background waves; at the same false-alarm rate the 9-template bank finds
 # as many or more injected FDs (0.25 / month: 39 more FDs above 3% depth, none lost).
 BANK_FALL_H = (3.0, 10.0, 30.0)

@@ -1,4 +1,4 @@
-"""Step 31: data of the spacecraft aligned with JUICE (PLAN phase 3 Solar-MACH item, NOTES §6.4,
+"""Step 31: data of the spacecraft aligned with JUICE (NOTES §6.4,
 results/solar_mach/README.md).
 
 Usage (from the repo root, after script 05 and the B1 / B2 / M1 catalogues):

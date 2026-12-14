@@ -19,11 +19,13 @@
 from __future__ import annotations
 
 from itertools import combinations
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from . import quiz_answers as qa
+from .config import REPO_ROOT
 from .evaluation import match_events
 
 H = pd.Timedelta("1h")
@@ -33,6 +35,33 @@ LEVELS = {"certain": ("certain",), "probable+": ("certain", "probable"), "all": 
 
 
 # ---------------------------------------------------------------------------------------------- answers
+def answers_path(cfg: dict, version: str) -> Path:
+    """Answer file of one quiz version: the anonymised copy in config gold.public_dir (versioned) if it exists,
+    otherwise the local file of scripts/07_fetch_quiz_answers.py (with the annotators' names, never versioned).
+
+    Args:
+        cfg: configuration; version: quiz version.
+    Returns:
+        Path of the answer file.
+    """
+    public = REPO_ROOT / cfg["gold"]["public_dir"] / f"label_quiz_{version}_answers_anonymous.csv"
+    return public if public.exists() else REPO_ROOT / "results" / "label_quiz" / "answers" / f"label_quiz_{version}_answers.csv"
+
+
+def key_path(cfg: dict) -> Path:
+    """Key file of the quiz (panel codes -> dates): the copy in config gold.public_dir if it exists, otherwise the
+    one written by scripts/06_label_quiz.py in results/label_quiz/.
+
+    Args:
+        cfg: configuration.
+    Returns:
+        Path of the key file.
+    """
+    name = f"label_quiz_{cfg['label_quiz']['version']}_key.csv"
+    public = REPO_ROOT / cfg["gold"]["public_dir"] / name
+    return public if public.exists() else REPO_ROOT / "results" / "label_quiz" / name
+
+
 def read_key(path) -> pd.DataFrame:
     """Key file of the quiz: panel code -> dates.
 

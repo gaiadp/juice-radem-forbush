@@ -1,4 +1,4 @@
-"""In-situ solar-wind data of spacecraft aligned with JUICE (PLAN phase 3, NOTES §6.4, results/solar_mach/README.md).
+"""In-situ solar-wind data of spacecraft aligned with JUICE (NOTES §6.4, results/solar_mach/README.md).
 
 Why: RADEM alone cannot tell a NASA Impact prediction without an FD at JUICE (CME that missed JUICE, wrong arrival
 time, or CME without a measurable FD) from one another. A spacecraft close to the same radial line from the Sun

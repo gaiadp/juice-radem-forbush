@@ -6,9 +6,12 @@ Input : the online collector (config `label_quiz.collector_url` + `export_token`
         results/label_quiz/answers/manual/ (fallback when sending from the page failed)
 Output: results/label_quiz/answers/label_quiz_<version>_collected_<UTC time>.csv  (raw copy of the collector)
         results/label_quiz/answers/label_quiz_<version>_answers.csv  (last submission of each annotator)
+        with --anonymise also data/gold/label_quiz_<version>_answers_anonymous.csv (names replaced, free text
+        removed: `quiz_answers.anonymise`) and a copy of the key file: the versioned input of scripts/18_gold_set.py
 The answers contain the annotators' names: results/ is not versioned, keep them there.
 """
 import argparse
+import shutil
 import sys
 import urllib.parse
 import urllib.request
@@ -42,6 +45,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--version", default=qc["version"])
     ap.add_argument("--no-online", action="store_true", help="only the CSV files in answers/manual/")
+    ap.add_argument("--anonymise", action="store_true", help="also write the public copy (config gold.public_dir)")
     args = ap.parse_args()
     out_dir = REPO_ROOT / "results" / "label_quiz" / "answers"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -72,6 +76,14 @@ def main():
     last.to_csv(out, index=False)
     print(qa.summary(df, aliases).to_string(index=False))
     print(f"Saved {out} (last submission of each annotator). Merge with label_quiz_{args.version}_key.csv for the dates.")
+    if args.anonymise:
+        pub = REPO_ROOT / cfg["gold"]["public_dir"]
+        pub.mkdir(parents=True, exist_ok=True)
+        anon = pub / f"label_quiz_{args.version}_answers_anonymous.csv"
+        qa.anonymise(last, qc.get("team")).to_csv(anon, index=False)
+        key = REPO_ROOT / "results" / "label_quiz" / f"label_quiz_{args.version}_key.csv"
+        shutil.copyfile(key, pub / key.name)
+        print(f"Saved {anon} and {key.name} (no names, no free text: these are versioned)")
 
 
 if __name__ == "__main__":

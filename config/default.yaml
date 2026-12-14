@@ -268,11 +268,12 @@ m2:
 
 gold:
   # Gold set from the labelling quiz (src/radem_fd/gold_set.py, scripts/18_gold_set.py and 19, NOTES §6.3)
-  versions: ["v1.3"]           # only v1.3 answers count (decision 01/12); answer files results/label_quiz/answers/label_quiz_<version>_answers.csv (script 07)
+  versions: ["v1.3"]           # only v1.3 answers count (decision 01/12); answer files: gold_set.answers_path
+  public_dir: data/gold        # anonymised answers + key file of the quiz (versioned; scripts/07 --anonymise)
   cluster_tol_h: 24            # marks of different annotators with onsets chained within this = one event
   min_annotators: 2            # "certain" needs at least this many annotators who checked the panel
-  exclude_annotators: [Gaia, paolo, Claudia Berra]   # not in the gold set: team members are not blind to the detectors (decision
-                                      # 02/12, to confirm at the call of 4 Dec); [] = everyone (sensitivity check)
+  exclude_annotators: [team-1, team-2, team-3, Gaia, paolo, Claudia Berra]   # not in the gold set: team members are not
+                               # blind to the detectors (anonymised names, then local names); [] = everyone (sensitivity check)
   match_tol_h: 48              # detector onset vs gold onset (B1 / B2 onsets can be 12-30 h off, NOTES §7)
   bootstrap: 2000              # resamples for the 95 % intervals
   seed: 0
@@ -326,7 +327,7 @@ evaluation:
     synthetic_far: 0.5         # B0 / B1 / B2: injections of scripts/11 at this false-alarm rate (that of the catalogues)
     min_depth: 0.02            # synthetic FDs deeper than this (the label threshold of the dataset builder)
     window_h: [-48, 72]        # detected = within [onset - 48 h, onset + 72 h] of the injected onset (scripts 11, 21)
-  # FDs shown in detail to the tutors (scripts/28_fd_details.py, PLAN phase 3, NOTES §6.4): gold-set onsets
+  # FDs shown in detail to the tutors (scripts/extra/28_fd_details.py, NOTES §6.4): gold-set onsets
   # (annotator consensus) of certain / probable events with a NASA forecast within +-24 h
   fd_details:
     events: ["2025-01-05 23:00", "2025-10-23 15:00", "2026-04-27 05:00", "2025-02-25 23:00"]
@@ -385,6 +386,7 @@ label_quiz:
   collector_url: ""           # Apps Script web app for the answers (scripts/apps_script/label_quiz_collector.gs); "" = CSV only. Set in config/local.yaml
   submit_token: ""            # written in the page: stops random POSTs, not a secret (config/local.yaml)
   export_token: ""            # read access for scripts/07_fetch_quiz_answers.py: only in config/local.yaml, never in the page
+  team: [Gaia, paolo, Claudia Berra]   # team members as they typed their name: team-1.. in the anonymised answers
   annotator_aliases:          # name typed in a later send -> annotator it stands for (only the last send counts)
     "Olivier test 2": "Olivier"   # 08/12: same submission_id as Olivier's send of 27/11, revised answers (decision 10/12)
 
@@ -397,7 +399,7 @@ detection:
   b1: {gcr: -0.035, ch8: -0.0475}  # scripts/02: 24 h centred mean of x_rel, >= 12 h, sep_gcr hours removed
   b2: {gcr: 9.5, ch8: 4.5}         # scripts/12: matched-filter score T, 9-template bank, sep_gcr masked
   # Noise model of the slow GCR variations for B2 "whitened" (calibration.Detector(whiten=True), NOTES §7 B2):
-  # Matern 3/2 kernel of the relative deviations of gcr on quiet hours, fitted by scripts/26_b2_noise_model.py
+  # Matern 3/2 kernel of the relative deviations of gcr on quiet hours, fitted by scripts/extra/26_b2_noise_model.py
   # (03/12: amp 4.0e-4 = slow variations of 2.0 %, ell 54 h; white part 1.40 x Poisson); n_modes principal modes
   # of the 240 h window. With it the robust std of T on quiet hours is 0.92 instead of 3.79.
   b2_noise: {amp: 4.011e-4, ell_h: 54.2, n_modes: 20, T_scale_white: 3.79, T_scale_whitened: 0.92}   # T_scale = robust std of T on quiet hours
@@ -415,7 +417,7 @@ b0:
   min_days: 2              # consecutive days below the threshold, relative to the baseline of the first one
   merge_gap_d: 2           # candidates with onsets closer than this are merged
 
-# Tutors' tables in clean form (scripts/08_tutor_tables.py, src/radem_fd/tutors.py). They contain the
+# Tutors' tables in clean form (scripts/extra/08_tutor_tables.py, src/radem_fd/tutors.py). They contain the
 # tutors' labels: do not open them before the blind labelling (NOTES §6.3).
 tutors:
   matching_out: data/processed/tutors_matching.parquet
@@ -453,8 +455,8 @@ report:
       "Impact without B1_gcr": ["Impact, no FD detected", "#d55e00"]
       "Glancing Blow": ["Glancing Blow", "#8c8c8c"]
 
-# Data of the spacecraft aligned with JUICE (scripts/31_other_instruments.py, src/radem_fd/insitu.py, PLAN phase 3
-# Solar-MACH item, NOTES §6.4, results/solar_mach/README.md). Rows: every spacecraft within 10° of JUICE in the two
+# Data of the spacecraft aligned with JUICE (scripts/31_other_instruments.py, src/radem_fd/insitu.py,
+# NOTES §6.4, results/solar_mach/README.md). Rows: every spacecraft within 10° of JUICE in the two
 # Solar-MACH tables, plus the spacecraft of `weak_spacecraft` within 30° (data received from the tutors).
 other_instruments:
   solar_mach_tables:
@@ -492,7 +494,7 @@ other_instruments:
   data_used:                                 # spacecraft without a downloadable data set here
     Mars: "Mars Express summary plot of total and background counts (sent by the tutors, 08/12/2026); MAVEN: no upstream solar wind in the window (see NOTES §6.4)"
     BepiColombo: "requested; the tutors will send it"
-  # By-eye reading of the figures of script 31 and of the MEX plot (PLAN, NOTES §6.4): signature yes / no /
+  # By-eye reading of the figures of script 31 and of the MEX plot (NOTES §6.4): signature yes / no /
   # unclear of a CME (shock: jump of speed, field and density; ejecta: strong smooth field, low temperature).
   assessment:
     - reference_time: "2024-12-10 00:00"

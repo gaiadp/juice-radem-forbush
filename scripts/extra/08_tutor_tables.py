@@ -1,7 +1,7 @@
 """Step 8: the tutors' tables in clean form, for the comparison with our gold set AFTER the blind labelling
 (NOTES §3, §6.3).
 
-Usage (from the repo root):  python scripts/08_tutor_tables.py
+Usage (from the repo root):  python scripts/extra/08_tutor_tables.py
 Input : Adel's matching table and the backward catalogue (config paths `tutors_matching_xlsx`,
         `tutors_catalogue_xlsx`), the NASA lists (`nasa_dir`) for the full activity_id
 Output: config `tutors.matching_out`, `tutors.catalogue_out` (Parquet, data/processed/, not versioned);
@@ -14,7 +14,7 @@ import sys
 import warnings
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from radem_fd import tutors  # noqa: E402
 from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
