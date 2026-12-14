@@ -2,8 +2,8 @@
 
 Usage (from the repo root, after scripts 05 (any catalogue), 18 and the catalogues of config
 evaluation.fd_details.catalogues):
-    python scripts/28_fd_details.py [--events "2025-01-05 23:00" ...]   # chosen gold-set events (default)
-    python scripts/28_fd_details.py --catalogue M1                       # every M1 FD with a NASA forecast
+    python scripts/extra/28_fd_details.py [--events "2025-01-05 23:00" ...]   # chosen gold-set events (default)
+    python scripts/extra/28_fd_details.py --catalogue M1                       # every M1 FD with a NASA forecast
 Input : data/interim/radem_psa_hourly.parquet, results/label_quiz/gold/gold_events.csv (annotator onsets),
         results/tables/nasa_vs_*_tol24h.csv (the NASA predictions and their groups, as script 05), the catalogues
 Output: default: results/figures/fd_details/fd_<YYYYMMDD>.png, results/tables/fd_details.csv;
@@ -23,7 +23,7 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import matplotlib  # noqa: E402
 matplotlib.use("Agg")

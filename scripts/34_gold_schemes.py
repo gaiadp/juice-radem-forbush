@@ -53,7 +53,7 @@ def load_inputs(cfg: dict):
     marks = pd.read_csv(gdir / "gold_marks.csv")
     panels = pd.read_csv(gdir / "panels.csv")
     agr = pd.read_csv(gdir / "agreement.csv")
-    key = gs.read_key(REPO_ROOT / "results" / "label_quiz" / f"label_quiz_{cfg['label_quiz']['version']}_key.csv")
+    key = gs.read_key(gs.key_path(cfg))
     return gold, marks, panels, agr, key
 
 

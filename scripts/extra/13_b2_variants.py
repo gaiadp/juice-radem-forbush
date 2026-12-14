@@ -4,7 +4,7 @@ Every variant sees the SAME injected windows (paired comparison). No label is us
 the tutors' tables.
 
 Usage (from the repo root):
-    python scripts/13_b2_variants.py [--n-fd 600] [--n-null 300] [--n-sep 300] [--targets 0.25 0.5 1]
+    python scripts/extra/13_b2_variants.py [--n-fd 600] [--n-null 300] [--n-sep 300] [--targets 0.25 0.5 1]
                                      [--only TEXT ...] [--tag NAME]
     --only: run only the configurations whose label contains one of the texts (the references B1 gcr |
     current and B2 gcr | current are always run); the injected windows are the same as in a full run.
@@ -27,7 +27,7 @@ Detectors: B1 gcr and B2 gcr with every flag variant; with the current flags, B2
 the 100 h main phase as well (default until 29/11), shape filter (best template falls longer than it
 recovers), sep_flag masked as well as sep_gcr, quadratic local background, coherence veto (candidates whose ch8 and
 electron depths disagree, |coherence_z| > 3 or > 4, calibration.b2_parts), whitened (noise model of the slow
-GCR variations in the fit, config detection.b2_noise, scripts/26_b2_noise_model.py; finer threshold grid,
+GCR variations in the fit, config detection.b2_noise, scripts/extra/26_b2_noise_model.py; finer threshold grid,
 its T being ~N(0, 1) on quiet hours).
 Run of 29/11 (with the previous defaults as reference, NOTES §7 B2): fallback = no change on the
 injections, one real candidate less (19/01/2026); no 100 h = better or equal at every rate; ch1
@@ -39,7 +39,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402

@@ -1,0 +1,6 @@
+config,params,ap_val_at_300,ap_val_fold_min,ap_val_fold_max,ap_train_at_300,ap_val_shallow_at_300,best_iteration,ap_val_best
+m1.gbm,{},0.8628,0.8262,0.9161,0.9698,0.4013,150,0.8656
+min_samples_leaf 500,"{""min_samples_leaf"": 500}",0.8635,0.8297,0.9180,0.9688,0.3996,200,0.8649
+"15 leaves, leaf 500","{""max_leaf_nodes"": 15, ""min_samples_leaf"": 500}",0.8645,0.8371,0.9152,0.9438,0.3894,350,0.8647
+learning_rate 0.1,"{""learning_rate"": 0.1}",0.8598,0.8247,0.9123,0.9880,0.4024,100,0.8647
+no class weight,"{""class_weight"": null}",0.8627,0.8302,0.9186,0.9747,0.4037,225,0.8647

@@ -2,6 +2,8 @@
 data/**/*
 !data/**/
 !data/README.md
+# anonymised quiz answers and key (scripts/07_fetch_quiz_answers.py --anonymise)
+!data/gold/*.csv
 !data/**/.gitkeep
 
 # ---- Personal config (local data paths)
@@ -19,6 +21,17 @@ results/**/*.parquet
 results/**/*.csv
 results/for_tutors/
 !results/tables/final_*.csv
+# tables behind the numbers of the report (README, "From the report to the code")
+!results/tables/summary_comparison.csv
+!results/tables/heldout_rules_recall.csv
+!results/tables/gold_onset_errors.csv
+!results/tables/gold_onset_paired.csv
+!results/tables/gold_schemes_metrics.csv
+!results/tables/superposed_epoch_summary.csv
+!results/tables/injector_realism_summary.csv
+!results/tables/m1_cv_metrics_m1_v4*.csv
+!results/tables/m1_hyperparams_summary_m1_v4.csv
+!results/tables/m2_cv_metrics_m2_v1.csv
 # Solar-MACH alignment tables (made by hand, see results/solar_mach/README.md)
 !results/solar_mach/*.csv
 # Figures ARE committed only if they go in the report (put them in report/figures/)
@@ -54,9 +67,3 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
-
-# ---- Claude / AI assistant files (never committed)
-.claude/
-claude*/
-Claude*/
-CLAUDE.md

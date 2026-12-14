@@ -1,16 +1,17 @@
 """Step 18: gold set = consensus of the labelling-quiz answers (NOTES §6.3 layer 3, "Aggregation").
 
-Usage (from the repo root), after scripts/07_fetch_quiz_answers.py for every quiz version in config `gold.versions`:
+Usage (from the repo root):
     python scripts/18_gold_set.py
     python scripts/18_gold_set.py --answers results/label_quiz/answers/label_quiz_v1.3_answers.csv   # other files
-Input : results/label_quiz/answers/label_quiz_<version>_answers.csv (one per version; the same annotator in two
-        versions: only the last submission counts), key file results/label_quiz/label_quiz_<label_quiz.version>_key.csv
+Input : data/gold/label_quiz_<version>_answers_anonymous.csv (versioned, one per version in config `gold.versions`),
+        or, if it is missing, results/label_quiz/answers/label_quiz_<version>_answers.csv (scripts/07, with names);
+        key file data/gold/label_quiz_<label_quiz.version>_key.csv (or results/label_quiz/, `gold_set.key_path`)
 Output: results/label_quiz/gold/gold_events.csv   one row per event: onset (median), level certain / probable /
                                                   uncertain, frac (soft label), n_marked / n_eligible, spread ...
         results/label_quiz/gold/gold_marks.csv    every mark with its event_id and `vote`
         results/label_quiz/gold/panels.csv        status of every panel for every annotator
         results/label_quiz/gold/agreement.csv     pairwise agreement (event F1, panel kappa)
-The files contain the annotators' names: results/ is not versioned, keep them there. After this step:
+From the local answers the outputs contain the annotators' names: results/ is not versioned. After this step:
 scripts/19_gold_comparison.py, and `scripts/10_build_dataset.py --gold results/label_quiz/gold/gold_events.csv`
 (windows close to gold events must not train a model tested on them, NOTES §6.3).
 """
@@ -29,12 +30,12 @@ from radem_fd.config import REPO_ROOT, load_config  # noqa: E402
 def main():
     """Merge the answers of every quiz version into the gold events and the agreement table."""
     cfg = load_config()
-    gc, qc = cfg["gold"], cfg["label_quiz"]
+    gc = cfg["gold"]
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--answers", type=Path, nargs="*", default=None)
     args = ap.parse_args()
     qdir = REPO_ROOT / "results" / "label_quiz"
-    files = args.answers or [qdir / "answers" / f"label_quiz_{v}_answers.csv" for v in gc["versions"]]
+    files = args.answers or [gs.answers_path(cfg, v) for v in gc["versions"]]
     found = [f for f in files if Path(f).exists()]
     for f in files:
         if not Path(f).exists():
@@ -42,15 +43,15 @@ def main():
     if not found:
         sys.exit("no answer files")
     answers = pd.concat([pd.read_csv(f, dtype=str, keep_default_na=False) for f in found], ignore_index=True)
-    key = gs.read_key(qdir / f"label_quiz_{qc['version']}_key.csv")
+    print("answers: " + ", ".join(str(Path(f).relative_to(REPO_ROOT)) for f in found))
+    key = gs.read_key(gs.key_path(cfg))
 
     marks, panels = gs.answer_tables(answers, key)
     ex = gc.get("exclude_annotators") or []
     if ex:
-        missing = sorted(set(ex) - set(panels["annotator"]))
+        present = sorted(set(ex) & set(panels["annotator"]))
         marks, panels = gs.exclude_annotators(marks, panels, ex)
-        print(f"excluded annotators (config gold.exclude_annotators): {ex}"
-              + (f"; not in the answers: {missing}" if missing else ""))
+        print(f"excluded annotators (config gold.exclude_annotators): {present or 'none of ' + str(ex) + ' in the answers'}")
     gold, marks = gs.consensus(marks, panels, key, gc["cluster_tol_h"], gc["min_annotators"])
     agr = gs.agreement(marks, panels, gc["cluster_tol_h"])
 

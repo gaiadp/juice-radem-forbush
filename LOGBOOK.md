@@ -16,6 +16,13 @@ Template (copy it):
 
 ---
 
+## 2026-12-14 — Claudia — final repository, final detector and report rewrite (branch `claudia/final-repo`)
+**Done:** after the call with the teaching assistant (README must explain download and reproduction, anonymous quiz file, clear narrative in the report, secondary material in the appendix, clean repository): anonymised gold set (`scripts/07_fetch_quiz_answers.py --anonymise` -> `data/gold/`, annotators expert-A..E), `gold.public_dir` and `gold.exclude_annotators` in the config, `tests/test_quiz_answers.py`; secondary scripts moved to `scripts/extra/`; PLAN.md and TUTOR_QUESTIONS.md removed; pinned `environment.yml` and `requirements.txt`; README rewritten (22-step reproduction table, data download, models); expert names removed from NOTES; full pipeline rerun (scripts 02-35); report rewritten around one story (labels without ground truth -> ladder B0, B1, B2, M1, LR, M2 -> NASA validation); `for_tutors` package rebuilt with the final detector (captions of the FD figures now built from `fd_details.csv`).
+**Results:** `pytest -q` 185 passed. Gold set 25 events (14 uncertain, 9 probable, 2 certain; kappa 0.06-0.84). Final detector M1: 18 FDs, 16 of 77 Impact predictions confirmed (chance 0.067), 7 FDs behind them; B1: 22 predictions by 10 FDs (different detector, not a change of gold set). On the 11 certain+probable events B0 and B1 have the same recall (10/11) and precision (0.59); no detector is significantly better than a threshold rule. Median lag Impact groups: M1 +1.9 h, B1 +2.0 h, gold +7.2 h. Report body fits in 4 pages (8 with appendices).
+**Problems / doubts:** B0 onset error (3.5 h) is at day resolution, 7 of 11 gold onsets are within 1.5 h of midnight UTC; permission to publish NASA lists, tutor tables and the anonymised quiz answers is still to be confirmed by the tutor; the AI-use appendix of the report is a common draft to be checked by each member.
+**Next:** Gaia reads the report (15/12), report to the tutors in the evening; 16/12 AI-use appendix, remove LOGBOOK.md from the delivered repository (copy kept outside), push after the tutor's reply, final checks; submission 17/12 16:00.
+**AI usage:** Claude: reviewed and rewrote the report and the README, drafted the anonymisation code and tests, ran the checks on the outputs, drafted the emails to the tutor and the appendix on AI use.
+
 ## 2026-12-13 — Paolo — final catalogue and NASA cases for the tutors (branch `main`, uncommitted)
 **Done:** tutors' requests (2) "a table with the list of NASA detected cases, with the time difference of the predicted
 impact" for the report and (3) "for each case a RADEM plot" (not for the report): `src/radem_fd/final_catalogue.py`

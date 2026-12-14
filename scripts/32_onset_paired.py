@@ -46,7 +46,7 @@ def load_gold(cfg: dict):
         sys.exit("no gold set: run scripts/18_gold_set.py first")
     gold = pd.read_csv(gdir / "gold_events.csv")
     gold["onset"] = pd.to_datetime(gold["onset"], utc=True)
-    key = gs.read_key(REPO_ROOT / "results" / "label_quiz" / f"label_quiz_{cfg['label_quiz']['version']}_key.csv")
+    key = gs.read_key(gs.key_path(cfg))
     return gold, pd.read_csv(gdir / "panels.csv"), key
 
 

@@ -11,7 +11,7 @@ Output: results/tables/candidates_B1_<channel>.csv (or --out): one row per candi
         used. For the ignore labels of the dataset builder: --channel gcr --threshold -0.02
         --out results/tables/candidates_B1_gcr_low.csv (same mirror false-alarm rate as the B2 catalogue
         at T > 6, ~1.5 per month; config `dataset.exclude_catalogues`, NOTES §6.3).
-Figures of the candidates: scripts/04_plot_candidates.py. Comparison with the NASA predictions:
+Figures of the candidates: scripts/extra/04_plot_candidates.py. Comparison with the NASA predictions:
 scripts/05_nasa_comparison.py (the detector never sees NASA).
 
 --channel: any channel with an `_xrel` column (config `psa.gcr_candidates`, or `gcr` = combined
@@ -76,7 +76,7 @@ def main():
     cand.insert(0, "channel", args.channel)
     if "sep_tail" in h.columns:  # onset inside an SEP tail -> uncertain (NOTES §2.5)
         cand["onset_in_sep_tail"] = h["sep_tail"].reindex(cand["onset"]).fillna(False).to_numpy(dtype=bool)
-    # B1 parameters, so that the figures (scripts/04_plot_candidates.py) redraw the same curve
+    # B1 parameters, so that the figures (scripts/extra/04_plot_candidates.py) redraw the same curve
     cand["threshold"], cand["min_duration_h"] = args.threshold, args.min_duration_h
     cand["smooth_h"], cand["sep_mask"] = args.smooth_h, mask_col or "none"
 

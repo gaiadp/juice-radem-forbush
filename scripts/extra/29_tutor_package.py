@@ -1,7 +1,7 @@
 """Step 29: one folder to send to the tutors: the selected figures, two summary tables and a README with the captions.
 
 Usage (from the repo root, after scripts 21, 27 and 28):
-    python scripts/29_tutor_package.py [--m1 M1_m1_v4_far1]
+    python scripts/extra/29_tutor_package.py [--m1 M1_m1_v4_far1]
 Input : results/tables/summary_comparison.csv (script 21), nasa_lags_tol24h_stats.csv and
         nasa_good_matches_Impact_tol24h.csv (script 27), results/figures/nasa_lags/ (27), results/figures/fd_details/ (28)
 Output: results/for_tutors/ (not versioned):
@@ -13,12 +13,13 @@ Output: results/for_tutors/ (not versioned):
                                       gold set: predicted arrival, onsets, lags
             README.md                 contents and captions
 """
+
 import argparse
 import shutil
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import pandas as pd  # noqa: E402
 
@@ -49,21 +50,26 @@ def detectors_summary(tables: Path, names: dict) -> pd.DataFrame:
     for label, name in list(names.items()) + [("Gold set (reference)", "Gold")]:
         s = summ.loc[name] if name in summ.index else pd.Series(dtype=object)
         g = lag.loc[name]
-        rows.append({
-            "detector": label, "catalogue": name if name != "Gold" else "gold_events.csv (annotators)",
-            "candidates": s.get("n_candidates"), "candidates_per_month": s.get("per_month"),
-            "gold_recall_certain": s.get("gold_recall_certain"),
-            "gold_recall_certain_probable": s.get("gold_recall_probable+"),
-            "gold_precision": s.get("gold_precision_strict"),
-            "onset_vs_gold_median_h": s.get("gold_onset_lag_median_h"),
-            "onset_vs_gold_mae_h": s.get("gold_onset_mae_h"),
-            "nasa_impact_groups_matched": f"{int(g['matched'])}/{int(g['groups'])}",
-            "nasa_impact_groups_by_chance": round(g["chance_matched"], 1),
-            "nasa_lag_median_h": round(g["median_lag_h"], 1),
-            "nasa_lag_median_ci95_h": f"[{g['median_ci95_lo']:+.0f}, {g['median_ci95_hi']:+.0f}]",
-            "nasa_lag_mae_h": round(g["mae_h"], 1),
-            "synthetic_recall_depth_3_5pct": s.get("syn_recall_3-5%"),
-            "synthetic_recall_depth_5_8pct": s.get("syn_recall_5-8%")})
+        rows.append(
+            {
+                "detector": label,
+                "catalogue": name if name != "Gold" else "gold_events.csv (annotators)",
+                "candidates": s.get("n_candidates"),
+                "candidates_per_month": s.get("per_month"),
+                "gold_recall_certain": s.get("gold_recall_certain"),
+                "gold_recall_certain_probable": s.get("gold_recall_probable+"),
+                "gold_precision": s.get("gold_precision_strict"),
+                "onset_vs_gold_median_h": s.get("gold_onset_lag_median_h"),
+                "onset_vs_gold_mae_h": s.get("gold_onset_mae_h"),
+                "nasa_impact_groups_matched": f"{int(g['matched'])}/{int(g['groups'])}",
+                "nasa_impact_groups_by_chance": round(g["chance_matched"], 1),
+                "nasa_lag_median_h": round(g["median_lag_h"], 1),
+                "nasa_lag_median_ci95_h": f"[{g['median_ci95_lo']:+.0f}, {g['median_ci95_hi']:+.0f}]",
+                "nasa_lag_mae_h": round(g["mae_h"], 1),
+                "synthetic_recall_depth_3_5pct": s.get("syn_recall_3-5%"),
+                "synthetic_recall_depth_5_8pct": s.get("syn_recall_5-8%"),
+            }
+        )
     df = pd.DataFrame(rows).round(2)
     df["candidates"] = df["candidates"].astype("Int64")
     return df
@@ -78,10 +84,15 @@ def impact_matches(tables: Path) -> pd.DataFrame:
         The table for the tutors (nasa_impact_matches.csv).
     """
     m = pd.read_csv(tables / "nasa_good_matches_Impact_tol24h.csv")
-    dets = [c[:-len("_lag_h")] for c in m.columns if c.endswith("_lag_h")]
+    dets = [c[: -len("_lag_h")] for c in m.columns if c.endswith("_lag_h")]
     m = m[m[[f"{d}_lag_h" for d in dets]].notna().any(axis=1)].copy()
-    out = pd.DataFrame({"first_prediction": fmt_time(m["first_prediction"]),
-                        "last_prediction": fmt_time(m["last_prediction"]), "n_predictions": m["n_predictions"]})
+    out = pd.DataFrame(
+        {
+            "first_prediction": fmt_time(m["first_prediction"]),
+            "last_prediction": fmt_time(m["last_prediction"]),
+            "n_predictions": m["n_predictions"],
+        }
+    )
     for d in dets:
         out[f"{d}_onset"] = fmt_time(m[f"{d}_onset"])
         out[f"{d}_lag_h"] = m[f"{d}_lag_h"].round(1)
@@ -95,7 +106,7 @@ figures for each detector) and `fd_details/`.
 **summary/median_lag_Impact.png** — Median lag (FD onset − NASA predicted arrival) of the Impact groups of predictions
 matched within ±24 h, per detector and for the gold-set onsets marked by the annotators, with 95 % bootstrap intervals.
 Right: median onset lag of each detector vs the gold set (B1 late, B2 early), which shifts its NASA lags by the same
-amount. All medians are +2…+4 h and all intervals contain 0: no detectable systematic NASA timing error.
+amount. All medians are +2…+7 h and all intervals contain 0: no detectable systematic NASA timing error.
 
 **summary/lags_Gold_Impact.png** — Lags of the Impact groups matched by the gold-set onsets (no detector involved).
 
@@ -109,6 +120,24 @@ onset (outer bins = beyond ±7 days). Few misses have an FD just outside the tol
 """
 
 
+def fd_captions(table: Path) -> str:
+    """One line per FD of the detail figures (table of script 28)."""
+    if not table.exists():
+        return ""
+    d = pd.read_csv(table, parse_dates=["onset", "nasa_predicted_impact_time"])
+    lines = []
+    for _, r in d.iterrows():
+        lag = lambda c: "not found" if pd.isna(r[c]) else f"{r[c]:+.0f} h"
+        lines.append(
+            f"**fd_{r.onset:%Y%m%d}.png** — FD with gold-set onset {r.onset:%d/%m/%Y %H:%M} UTC ({r.gold_level}, marked by "
+            f"{r.gold_annotators_marked} experts), depth {r.depth_pct:.1f} %, main phase {r.main_phase_h:.0f} h. NASA "
+            f"{r.nasa_impact_type} prediction of {r.nasa_predicted_impact_time:%d/%m %H:%M} UTC ({r.nasa_predictions_in_group} "
+            f"forecasts in the group): FD onset {r.nasa_lag_h:+.0f} h after the predicted arrival. Detector onset minus "
+            f"gold onset: B1 {lag('B1_onset_lag_h')}, B2 {lag('B2_onset_lag_h')}, M1 {lag('M1_onset_lag_h')}.\n"
+        )
+    return "\n".join(lines)
+
+
 def main():
     """Copy the selected figures, write the two summary tables and the README of the package."""
     cfg = load_config()
@@ -117,7 +146,9 @@ def main():
     args = ap.parse_args()
     tables, figs = path(cfg, "tables_dir"), path(cfg, "figures_dir")
     out = REPO_ROOT / "results" / "for_tutors"
-    (out / "figures").mkdir(parents=True, exist_ok=True)       # files are overwritten, nothing is deleted
+    (out / "figures").mkdir(
+        parents=True, exist_ok=True
+    )  # files are overwritten, nothing is deleted
 
     names = {**DETECTORS, "M1": args.m1}
     detectors_summary(tables, names).to_csv(out / "detectors_summary.csv", index=False)
@@ -125,10 +156,18 @@ def main():
 
     lag_dir, fd_dir = figs / "nasa_lags", figs / "fd_details"
     # same figures for every detector, one subfolder each; summary and FD details in their own subfolders
-    selected = {"summary": [lag_dir / "median_lag_Impact.png", lag_dir / "lags_Gold_Impact.png"],
-                "fd_details": sorted(fd_dir.glob("fd_*.png"))}
+    selected = {
+        "summary": [
+            lag_dir / "median_lag_Impact.png",
+            lag_dir / "lags_Gold_Impact.png",
+        ],
+        "fd_details": sorted(fd_dir.glob("fd_*.png")),
+    }
     for d, name in names.items():
-        selected[d] = [lag_dir / f"lags_{name}_{k}.png" for k in ("all", "Impact", "MinorImpact_GlancingBlow")]
+        selected[d] = [
+            lag_dir / f"lags_{name}_{k}.png"
+            for k in ("all", "Impact", "MinorImpact_GlancingBlow")
+        ]
         selected[d] += [lag_dir / f"misses_{name}_Impact.png"]
     n_fig = 0
     for sub, files in selected.items():
@@ -140,7 +179,7 @@ def main():
             else:
                 print(f"missing: {f.relative_to(REPO_ROOT)} (run scripts 27 / 28)")
 
-    fd_caps = (fd_dir / "captions.md").read_text(encoding="utf-8").split("\n", 1)[1] if (fd_dir / "captions.md").exists() else ""
+    fd_caps = fd_captions(Path("results/tables/fd_details.csv"))
     readme = f"""# JUICE / RADEM Forbush decreases — material for the tutors
 
 Detectors: B1 = threshold on the combined GCR channel (`B1_gcr`), B2 = matched filter (`B2_gcr`), M1 = gradient
@@ -152,7 +191,7 @@ NASA: DONKI predicted arrivals at JUICE, grouped in bursts of 48 h; match tolera
 are grouped in 117 groups of predictions within 48 h (44 Impact, 27 Minor Impact, 46 Glancing Blow; a group takes the
 strongest type of its predictions). Groups whose ±24 h window is mostly data gap or SEP-contaminated and without a
 detected FD are left out (4 for M1), hence "of 113" groups of all types and "of 44" (or 43) Impact groups in the
-figures. The per-prediction numbers often quoted (e.g. Impact 18 / 77 for M1) count single predictions instead:
+figures. The per-prediction numbers often quoted (e.g. Impact 16 / 77 for M1) count single predictions instead:
 77 = 79 Impact predictions minus 2 undeterminable.
 
 ## Main result: does NASA predict the arrival too early or too late?
@@ -160,8 +199,9 @@ For every NASA Impact prediction matched within ±24 h, we computed the lag betw
 seen by RADEM and the arrival time predicted by NASA. A positive lag means the decrease started after the predicted
 arrival (NASA early); a negative lag means it started before (NASA late).
 
-The median lag is between +2 and +4 h for all three detectors (B1, B2, M1). We get the same result, +3 h, using the
-onsets marked by hand by the annotators, which do not depend on how each detector estimates the onset. Each median is
+The median lag is between +2 and +4 h for all three detectors (B1, B2, M1). With the onsets marked by hand by the
+annotators, which do not depend on how each detector estimates the onset, it is +7 h for the Impact groups (+3.5 h
+for all types). Each median is
 based on only 9–14 matched events, so its 95 % confidence interval is wide (roughly ±10 h) and always includes zero. We
 therefore see **no systematic tendency of NASA to predict the arrival too early or too late**: any such bias would be
 smaller than about 10 h. Individual predictions are typically off by 8–10 h in either direction (mean absolute lag).

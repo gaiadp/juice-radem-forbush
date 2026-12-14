@@ -1,0 +1,6 @@
+detector,catalogue,n_gold,n_matched,bias_h,median_h,sd_h,mae_h,rmse_h,syn_source,syn_n_detected,syn_bias_h,syn_err_q25_h,syn_err_q75_h,bias_corrected_h,mae_corrected_h,rmse_corrected_h
+B1,B1_gcr,11,10,10.25,10.00,4.70,10.25,11.18,script 11 at 0.5/month (476 FDs),318,11.00,3.00,21.00,-0.75,3.65,4.52
+B2,B2_gcr,11,8,-10.06,-12.75,7.22,10.56,12.12,script 11 at 0.5/month (476 FDs),344,7.50,1.00,21.00,-17.56,17.56,18.82
+LR,M1_m1_v4_logreg_n18_as_B2_gcr,11,8,-0.06,-5.00,15.06,10.19,14.09,M1 held-out windows (4695 FDs),3581,0.00,-5.00,11.00,-0.06,10.19,14.09
+M1,M1_m1_v4_n18_as_B2_gcr,11,8,-6.06,-6.50,6.21,7.31,8.40,M1 held-out windows (4695 FDs),3297,-2.00,-6.00,5.00,-4.06,5.81,7.09
+M2,M2_m2_v1_n18_as_B2_gcr,11,7,-11.50,-10.00,7.90,11.50,13.63,M2 held-out windows (4695 FDs),3446,-1.00,-7.00,4.00,-10.50,10.64,12.80

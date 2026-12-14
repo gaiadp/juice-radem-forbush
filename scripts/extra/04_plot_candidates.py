@@ -1,8 +1,8 @@
 """Step 4: quick-look figures of the B1, B2 or M1 candidates (layout of the tutors' plots, NOTES §7).
 
 Usage (from the repo root):
-    python scripts/04_plot_candidates.py [--detector B1|B2] [--channel gcr] [--before-d 5] [--after-d 10]
-    python scripts/04_plot_candidates.py --detector M1 --tag m1_v4_n18_as_B2_gcr
+    python scripts/extra/04_plot_candidates.py [--detector B1|B2] [--channel gcr] [--before-d 5] [--after-d 10]
+    python scripts/extra/04_plot_candidates.py --detector M1 --tag m1_v4_n18_as_B2_gcr
 Input : results/tables/candidates_<detector>_<channel>.csv (B1: scripts/02_baseline_detection.py,
         B2: scripts/12_b2_catalogue.py) or results/tables/candidates_M1_<tag>.csv (scripts/20_m1_catalogue.py,
         with the score series null_scores.parquet of its `source` folder), data/interim/radem_psa_hourly.parquet,
@@ -32,7 +32,7 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import matplotlib  # noqa: E402
 

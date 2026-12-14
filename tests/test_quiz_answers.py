@@ -70,3 +70,15 @@ def test_collector_error_is_raised():
         assert "bad token" in str(e)
     else:
         raise AssertionError("no error")
+
+
+def test_anonymise_removes_names_and_free_text():
+    text = "\n".join([HEAD] + _rows("2026-11-23T10:00:00.000Z", "s1", "Ann Lee", "fd_marked", events=1)
+                     + _rows("2026-11-23T11:00:00.000Z", "s2", "Bob", "no_fd")
+                     + _rows("2026-11-23T12:00:00.000Z", "s3", "Gaia", "no_fd"))
+    last = qa.latest_submissions(qa.read_collector_csv(text))
+    anon = qa.anonymise(last, team=["gaia"])
+    assert set(anon["annotator"]) == {"expert-A", "expert-B", "team-1"}
+    assert not anon.astype(str).apply(lambda c: c.str.contains("Ann|Bob|Gaia")).any().any()
+    assert (anon[list(qa.PRIVATE)] == "").all().all()
+    assert len(qa.latest_submissions(anon)) == len(anon)

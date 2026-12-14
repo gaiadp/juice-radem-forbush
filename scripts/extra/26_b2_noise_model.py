@@ -8,7 +8,7 @@ if the model is right; one template, fall 10 h / recovery 2.5 d, so that T is no
 The fitted values go into config `detection.b2_noise` (by hand, so that every run uses the same model).
 
 Usage (from the repo root):
-    python scripts/26_b2_noise_model.py [--channel gcr] [--max-fit-lag 96] [--n-modes 20]
+    python scripts/extra/26_b2_noise_model.py [--channel gcr] [--max-fit-lag 96] [--n-modes 20]
 Input : data/interim/radem_psa_hourly.parquet
 Output: results/tables/b2_noise_acov.csv (lag, measured autocovariance, kernel), b2_noise_model.csv (fit, modes,
         calibration of T), results/figures/b2_noise_acov.png
@@ -17,7 +17,7 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
