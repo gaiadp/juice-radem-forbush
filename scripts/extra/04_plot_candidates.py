@@ -1,4 +1,4 @@
-"""Step 4: quick-look figures of the B1, B2 or M1 candidates (layout of the tutors' plots, NOTES §7).
+"""Step 4: quick-look figures of the B1, B2 or M1 candidates (layout of the tutors' plots).
 
 Usage (from the repo root):
     python scripts/extra/04_plot_candidates.py [--detector B1|B2] [--channel gcr] [--before-d 5] [--after-d 10]
@@ -21,7 +21,7 @@ B2 (plotting.plot_b2_event): (2) rate with the phase-2 fit (FD model and backgro
     and the phase-1 depths of ch8 and of the electron part with their coherence (if in the table),
     (3) phase-1 score T (best template of the bank) with the threshold and the peak of the candidate;
     onset of the catalogue (solid) and the other estimate (dashed), phase-2 profile intervals (green
-    bands, too narrow: NOTES §7 B2). The score is recomputed on the whole table with the settings stored
+    bands, too narrow). The score is recomputed on the whole table with the settings stored
     in the candidate table (threshold, sep_mask, scan_phi).
 M1 (plotting.plot_m1_event): (2) rate of gcr with 6 h rate and baseline, and the onsets of the B1 / B2 gcr
     catalogues nearby, (3) cross-fitted M1 score with the threshold of the catalogue and its peak. The title

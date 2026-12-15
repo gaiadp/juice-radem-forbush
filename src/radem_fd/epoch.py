@@ -1,5 +1,5 @@
 """Superposed epoch analysis of the GCR rate around reference times, e.g. the NASA predicted arrivals
-(NOTES §6.4 "Superposed epoch analysis", scripts/25_superposed_epoch.py).
+(scripts/25_superposed_epoch.py).
 
 Each event k has a reference time t_k (one per group of predictions). On the hourly rate r(t):
     x_k(tau) = r(t_k + tau) / L_k - 1,      tau = -pre_h ... post_h - 1 hours,

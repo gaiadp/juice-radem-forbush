@@ -1,8 +1,8 @@
 """The tutors' previous work in clean tables: Adel's matching table, the backward catalogue of possible
-FDs, and the data embedded in Adel's html plots (NOTES §3, §6.1).
+FDs, and the data embedded in Adel's html plots.
 
 The tables contain the tutors' labels. They are used only to compare with our gold set AFTER the
-blind labelling (NOTES §6.3): never as training data or to tune a detector.
+blind labelling: never as training data or to tune a detector.
 """
 import base64
 import json

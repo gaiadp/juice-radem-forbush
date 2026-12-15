@@ -1,4 +1,4 @@
-"""Step 15: M1 window features (NOTES §7.2) on the synthetic dataset and on the null data, plus a check of
+"""Step 15: M1 window features on the synthetic dataset and on the null data, plus a check of
 every feature alone: how well it separates positive from negative anchors in each fold (AUC), how often it
 is NaN, and which features look suspicious (too good, or NaN much more often in one class).
 

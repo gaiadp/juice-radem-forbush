@@ -1,10 +1,9 @@
-"""Step 3: choice of the GCR channels to combine into one detection channel (NOTES §2.3-2.4).
+"""Step 3: choice of the GCR channels to combine into one detection channel.
 
 Usage (from the repo root):  python scripts/03_channel_selection.py
 Input : data/interim/radem_psa_hourly.parquet  (scripts/01_preprocess_psa.py)
         data/interim/radem_psa_minutes.parquet (scripts/00_psa_to_interim.py)
-Output: results/tables/chsel_*.csv, results/figures/chsel_*.{pdf,png} (what each figure shows and what we
-        conclude: NOTES §2.4)
+Output: results/tables/chsel_*.csv, results/figures/chsel_*.{pdf,png}
 
 Two kinds of "noise" must be kept apart:
   - counting (Poisson) noise: independent between channels -> REDUCED by summing channels;
@@ -22,7 +21,7 @@ Criteria (parameters in config `channel_selection`):
   3. SEP contamination: 95th percentile of hourly x_rel in SEP-flagged hours, relative to ch8.
   4. FD response on a few clear FDs of 2025 (config `reference_fds`), per PSA GROUP (single
      channels are too noisy): depth and half-depth time relative to ch8. These events will be in
-     the gold set -> loose coherence check only, never optimised on (leakage, NOTES §2.4).
+     the gold set -> loose coherence check only, never optimised on (leakage).
   5. independence: correlation of per-minute count residuals (counts minus their hourly mean) on
      quiet hours. Large corr -> the channels count the same particles (e.g. CUSTOM bins contain
      other bins) -> never sum both.
@@ -220,7 +219,7 @@ def reference_events(cs: dict) -> list:
 
 def quiet_masks(h: pd.DataFrame, ref: list):
     """Quiet days (fully in scope, no SEP flag, outside the reference FDs) and the in-scope hours of those days
-    without SEP flag. The reference FDs are left out so that no criterion is tuned on them (NOTES §2.4)."""
+    without SEP flag. The reference FDs are left out so that no criterion is tuned on them."""
     scope = h["in_scope"].astype(bool)
     sep = h["sep_flag"].astype(bool)
     in_ref = pd.Series(False, index=h.index)
@@ -417,7 +416,7 @@ def final_checks(comb: Combiner, mq, sel, x8, quiet_hour, quiet_day, ref, rows):
 
 
 # ----------------------------------------------------------------------------------------------------
-# Figures (results/figures/chsel_*; what each one shows: NOTES §2.4)
+# Figures (results/figures/chsel_*)
 # ----------------------------------------------------------------------------------------------------
 def scatter_groups(ax, df, xcol, ycol, gp):
     """Scatter of the channels coloured by PSA group (groups `gp`), with the LABELLED channels annotated."""

@@ -1,16 +1,16 @@
 """Step 20: M1 catalogue on the real series, from the cross-fitted score series of scripts/16_train_m1.py.
 
 `null_scores.parquet` holds the M1 score at every real hour of Config 2, each month scored by the model of the fold
-that did not use that month (cross-fitting, NOTES §7.1). Candidates = peaks of the score series: hours with the
+that did not use that month (cross-fitting). Candidates = peaks of the score series: hours with the
 highest score within +-`nms_h` / 2, then greedy non-maximum suppression (peaks closer than `nms_h` merged, the
 highest kept); onset = peak hour.
 
 Operating points (one catalogue each, all compared by scripts/19_gold_comparison.py):
-  --n-match FILE ...  same number of candidates as each catalogue FILE (NOTES §7.4 "second view": compares detectors
+  --n-match FILE ...  same number of candidates as each catalogue FILE (compares detectors
                       at the same number of candidates, no false-alarm estimate needed); default: the B1 and B2 `gcr`
                       catalogues present in results/tables
   --far X ...         X false alarms per month on the null hours far from known events (`near_real` = 0): the
-                      peaks there are counted as false alarms. Biased in favour of M1 (NOTES §7.4: real FDs missing
+                      peaks there are counted as false alarms. Biased in favour of M1 (real FDs missing
                       from the catalogues behind `near_real` lower the estimate; B2 T > 6 events are not in it)
 Usage (from the repo root):
     python scripts/20_m1_catalogue.py

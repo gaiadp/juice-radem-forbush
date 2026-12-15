@@ -12,7 +12,6 @@ def load_radem(csv_path: Path) -> pd.DataFrame:
     """Minute raw counts of the tutors' CSV.
 
     The original header carries the *theoretical* energies (e.g. "ch8:>125 MeV"); we keep only the channel name.
-    Real energies: NOTES.md §2.3.
 
     Args:
         csv_path: RADEM_data.csv.
@@ -31,7 +30,7 @@ def load_radem(csv_path: Path) -> pd.DataFrame:
 # Science variables of the PSA `sc` files -> column prefix. PROTONS keep the names ch1..ch8 of
 # RADEM_data.csv (same channels: checked by scripts/00_psa_to_interim.py).
 PSA_GROUPS = {"PROTONS": "ch", "ELECTRONS": "e", "HEAVY_IONS": "hi", "DD": "dd", "CUSTOM": "cu"}
-# Bins without useful counts (PSA readme, NOTES §2.3): first heavy-ion diode dead since launch,
+# Bins without useful counts (PSA readme): first heavy-ion diode dead since launch,
 # DD sensors masked/shadowed by the spacecraft.
 PSA_UNUSABLE = ["hi1", "dd8", "dd9", "dd16", "dd17", "dd18", "dd19", "dd25", "dd26", "dd27", "dd28"]
 # Detector head(s) behind each column prefix, for the housekeeping quality mask.
@@ -124,7 +123,7 @@ def _concat_days(frames: list[pd.DataFrame]) -> pd.DataFrame:
 
 def load_radem_psa(psa_dir: Path, start=None, end=None, drop_unusable: bool = True,
                    with_hk: bool = True) -> pd.DataFrame:
-    """One minute table from the PSA raw RADEM files (NOTES §3), UTC index floored to the minute.
+    """One minute table from the PSA raw RADEM files, UTC index floored to the minute.
 
     Missing minutes are missing rows (preprocessing.to_minute_grid makes the regular grid). When two records fall
     in the same minute after flooring, the first one is kept.
@@ -222,7 +221,7 @@ def _fix_prediction_years(raw: pd.Series, t: pd.Series, activity_id: pd.Series,
 
 # Clock offset of some lists, by file stem: corrected time = time in the file + offset, applied only to times
 # written without a time zone. One version of the 2024 list (dd/mm/yyyy HH:MM, ';', saved from a spreadsheet) has
-# every time 1 h later than the raw NASA list (checked on all 25 rows, NOTES §1.4); another version of the same file
+# every time 1 h later than the raw NASA list (checked on all 25 rows); another version of the same file
 # has the NASA times with "Z" (UTC, equal to the raw list) and must not be shifted.
 NASA_TIME_OFFSETS = {"Juice_impacts_20240101_20241231": pd.Timedelta(hours=-1)}
 

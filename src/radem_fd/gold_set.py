@@ -1,4 +1,4 @@
-"""Gold set from the labelling quiz (NOTES §6.3, layer 3) and comparison of the detector catalogues with it.
+"""Gold set from the labelling quiz (layer 3) and comparison of the detector catalogues with it.
 
 1. Answers -> absolute times: onset and minimum of every marked FD are hours from the panel start (`t0` of the
    key file). Only the last submission of each annotator counts (`quiz_answers.latest_submissions`).
@@ -7,7 +7,7 @@
    Votes are counted only among the annotators who checked the panel of the event (`n_eligible`).
    A mark with its onset before the earliest minimum of the current event also joins it (same decrease, onset
    put at different points of the main phase). Confidence left blank = not given (not "unsure").
-   Levels (NOTES §6.3 "Aggregation"): *certain* = every eligible annotator marked it, none with "unsure", and at
+   Levels: *certain* = every eligible annotator marked it, none with "unsure", and at
    least `min_annotators` eligible; *probable* = more than half; *uncertain* = the rest. `frac` = soft label.
    Onset / minimum / depth = medians of the marks; `onset_spread_h` = max - min of the marked onsets.
 3. Comparison of a catalogue (column `onset`) with the gold events, only inside the labelled parts of the panels:

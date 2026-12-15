@@ -1,4 +1,4 @@
-"""Threshold calibration of the detectors at a fixed false-alarm rate (NOTES §7.4), without labels.
+"""Threshold calibration of the detectors at a fixed false-alarm rate, without labels.
 
 - False alarms: mirror test. The hourly counts are reflected around a slow reference c (centred
   median of the rate over `days`): N' = 2 c n - N. On time scales shorter than the reference window,
@@ -342,7 +342,7 @@ NULL_ESTIMATES = ("raw", "others", "reference")
 
 
 def null_far_table(h: pd.DataFrame, detectors, cfg: dict, real: pd.DataFrame, pad_d: float = 3) -> pd.DataFrame:
-    """False alarms on the null data (NOTES §7.4): the real hourly table unchanged, every detector in its normal
+    """False alarms on the null data: the real hourly table unchanged, every detector in its normal
     configuration (normal_mask), candidates with onset in scope. Three estimates per detector and threshold, each =
     candidates per month of exposure (in-scope hours with valid data of the channel and not masked), the
     candidates and the exposure within pad_d of a known real event left out:

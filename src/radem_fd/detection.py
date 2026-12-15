@@ -1,4 +1,4 @@
-"""Non-ML detectors (baselines B0-B2, NOTES.md §7). They output a list of candidate onsets."""
+"""Non-ML detectors (baselines B0-B2). They output a list of candidate onsets."""
 import numpy as np
 import pandas as pd
 
@@ -41,7 +41,7 @@ def threshold_detector(x_rel: pd.Series, threshold: float = -0.03, min_duration_
 
 
 # ------------------------------------------------------------------------------------------------
-# B2, phase 1: matched filter with a local linear background (NOTES §7). Phase 2 (Poisson fit of
+# B2, phase 1: matched filter with a local linear background. Phase 2 (Poisson fit of
 # onset, depth and time scales around each candidate) is `poisson_fd_fit` below.
 # ------------------------------------------------------------------------------------------------
 
@@ -50,7 +50,7 @@ def threshold_detector(x_rel: pd.Series, threshold: float = -0.03, min_duration_
 # >= 94% of the expected matched-filter score of the exact shape (white noise, linear background, default
 # window, onset scanned hourly; checked on a grid of 45 shapes). Slow ramps score even higher with a
 # shorter template at a later onset (the start of the ramp is absorbed by the background).
-# The 100 h main phase was dropped on 29/11 (scripts/extra/13_b2_variants.py, NOTES §7 B2): same coverage
+# The 100 h main phase was dropped on 29/11 (scripts/extra/13_b2_variants.py): same coverage
 # (>= 94%), but it matched slow background waves; at the same false-alarm rate the 9-template bank finds
 # as many or more injected FDs (0.25 / month: 39 more FDs above 3% depth, none lost).
 BANK_FALL_H = (3.0, 10.0, 30.0)
@@ -208,7 +208,7 @@ def matched_filter_scan(counts: pd.Series, n_valid: pd.Series, mask: pd.Series |
                         post_h: int = 168, phi: float = 1.25, level_h: int = 168,
                         min_pre_h: int = 24, min_energy: float = 0.5, quadratic: bool = False,
                         red_modes: np.ndarray | None = None, red_var: np.ndarray | None = None) -> pd.DataFrame:
-    """B2 phase 1 with ONE template shape (NOTES §7). For every hour t0 taken as the onset, weighted least-squares
+    """B2 phase 1 with ONE template shape. For every hour t0 taken as the onset, weighted least-squares
     fit of the rate y_i = N_i / n_i (counts per valid minute) in the window [t0 - pre_h, t0 + post_h), the same for
     every template shape (so that the scores of different shapes at the same t0 compare the same data):
 
@@ -249,7 +249,7 @@ def matched_filter_scan(counts: pd.Series, n_valid: pd.Series, mask: pd.Series |
         quadratic: background b0 + b1 u + b2 u^2 (u = days after t0) instead of linear: follows the curvature of
             slow variations, at the cost of part of the signal of slow FDs (T still N(0, 1) under the null with
             Poisson noise).
-        red_modes, red_var: "whitened" B2 (NOTES §7 B2). Principal modes U (window hours x r) and variances
+        red_modes, red_var: "whitened" B2. Principal modes U (window hours x r) and variances
             lambda (relative units, noise.red_modes) of the slow GCR variations: they are added to the background
             with a Gaussian prior of variance lambda_j * level(t0)^2, which is the generalised least-squares fit
             with noise covariance diag(phi r / n) + level^2 U diag(lambda) U^T (mixed-model equations / Woodbury
@@ -351,15 +351,15 @@ def b2_candidates(scan: pd.DataFrame, threshold: float, col: str = "T",
 
 
 # ------------------------------------------------------------------------------------------------
-# B2 on the two parts of gcr (NOTES §7 B2, §7.2 "Coherence"): ch8 (proton head) and the electron part
+# B2 on the two parts of gcr: ch8 (proton head) and the electron part
 # e3-e7 (electron head) measure the same GCR flux with independent counting noise. A real FD lowers
 # both; an artefact of one detector head lowers one only; the decay of an SEP lowers ch8 more (SEP
-# excess of ch8 1.0-1.7 x that of gcr, NOTES §6.3).
+# excess of ch8 1.0-1.7 x that of gcr).
 # ------------------------------------------------------------------------------------------------
 
 # Depth of the electron part relative to ch8 for a real FD: mean and std of the uniform range 0.8-1.05
 # of the injector (config synthetic.fd.channel_ratio.electrons; 0.99 on the reference FDs of 2025,
-# 0.8 in January, NOTES §2.4).
+# 0.8 in January).
 ELECTRON_RATIO = (0.925, 0.072)
 
 
@@ -424,7 +424,7 @@ def coherence_z(depth_ref, err_ref, depth_other, err_other, ratio: float = ELECT
 
 
 # ------------------------------------------------------------------------------------------------
-# B2, phase 2: Poisson fit around a candidate (NOTES §7 B2, §6.4): onset with a profile-likelihood
+# B2, phase 2: Poisson fit around a candidate: onset with a profile-likelihood
 # interval, depth, main-phase duration and recovery time, on the hourly COUNTS.
 # ------------------------------------------------------------------------------------------------
 
@@ -613,7 +613,7 @@ def poisson_fd_fit(counts: pd.Series, n_valid: pd.Series, onset_guess: pd.Timest
     reliable = False when the fitted main phase is at its bounds (1 h or 120 h), the 95 % interval
     touches the search range or phi > phi_max_reliable: then the phase-1 onset is the better estimate.
 
-    Checked on 155 V5 injections into the real gcr counts (27/11, NOTES §7 B2): median onset error +1 h
+    Checked on 155 V5 injections into the real gcr counts (27/11): median onset error +1 h
     (phase 1: +7 h), 68 % of the errors within 11.5 h (phase 1: 20 h), 5.5 h above 14 % depth; but a
     tail of early onsets (fitted ramp too long; 17 % beyond 24 h) and intervals much too narrow:
     coverage 25 % (68 % interval) and 46 % (95 %) -> use them only as a relative measure; t0 is not a

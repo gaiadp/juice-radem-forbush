@@ -1,11 +1,11 @@
-"""Step 17: sensitivity of M1 to its hyper-parameters (NOTES §7), on the same group k-fold as scripts/16_train_m1.py.
+"""Step 17: sensitivity of M1 to its hyper-parameters, on the same group k-fold as scripts/16_train_m1.py.
 
 Every configuration of config `m1.sweep.configs` (changes to `m1.gbm`) is trained on the other folds and scored on
 the held-out anchors of each fold; the average precision (AP) on the training and held-out anchors is recorded
 every `m1.sweep.every` boosting iterations up to `m1.sweep.max_iter` (staged predictions: one fit per config and
 fold gives the whole learning curve). Purpose: justify the choice of `m1.gbm` (flat curves =
 insensitive; the held-out AP should reach its plateau before `m1.gbm.max_iter`). The same folds choose and
-evaluate: keep the grid small (NOTES §7.1).
+evaluate: keep the grid small.
 
 Usage (from the repo root):
     python scripts/17_m1_hyperparams.py               # all folds (~20 min on 2 CPUs)

@@ -1,4 +1,4 @@
-"""Step 18: gold set = consensus of the labelling-quiz answers (NOTES §6.3 layer 3, "Aggregation").
+"""Step 18: gold set = consensus of the labelling-quiz answers.
 
 Usage (from the repo root):
     python scripts/18_gold_set.py
@@ -13,7 +13,7 @@ Output: results/label_quiz/gold/gold_events.csv   one row per event: onset (medi
         results/label_quiz/gold/agreement.csv     pairwise agreement (event F1, panel kappa)
 From the local answers the outputs contain the annotators' names: results/ is not versioned. After this step:
 scripts/19_gold_comparison.py, and `scripts/10_build_dataset.py --gold results/label_quiz/gold/gold_events.csv`
-(windows close to gold events must not train a model tested on them, NOTES §6.3).
+(windows close to gold events must not train a model tested on them).
 """
 import argparse
 import sys

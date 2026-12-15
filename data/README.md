@@ -25,7 +25,7 @@ data/
 │                                     #   (scripts/07_fetch_quiz_answers.py --anonymise; read by scripts/18_gold_set.py)
 ├── interim/                          # produced by scripts/00 and 01: radem_psa_minutes.parquet, radem_psa_hourly.parquet
 └── processed/                        # windows, features, synthetic datasets
-    └── synthetic_v4/                 # scripts/10_build_dataset.py (NOTES §6.3 "Dataset builder"); read with radem_fd.dataset.load
+    └── synthetic_v4/                 # scripts/10_build_dataset.py; read with radem_fd.dataset.load
 ```
 
 ## Sources
@@ -54,7 +54,7 @@ data/
     and 385 `hk` files; the data stop on 22/12/2025.
 - **NASA predictions**: lists of predicted CME impacts at JUICE from CCMC DONKI
   (https://kauai.ccmc.gsfc.nasa.gov/DONKI/), shared by the tutors.
-- **STEREO-A in-situ data** (spacecraft aligned with JUICE, NOTES §6.4): downloaded
+- **STEREO-A in-situ data** (spacecraft aligned with JUICE): downloaded
   automatically by `python scripts/31_other_instruments.py` from the STEREO Science Center (public, no account;
   URLs in config `other_instruments.stereo_a`) into `data/raw/stereo_a/` (~200 MB, ~3 min the first time):
   merged IMPACT/PLASTIC level 2, 1 min, one file per year (`STA_L2_MAGPLASMA_1m_<year>_<version>.cdf`, 2024 and
@@ -70,7 +70,7 @@ data/
   June–July 2026 have no values yet (10/12/2026).
 - **MAVEN** (Mars, checked and not used): in-situ key parameters
   https://spdf.gsfc.nasa.gov/pub/data/maven/insitu/kp-4sec/cdfs/2024/12/ (~3.7 MB per day); in the window of the
-  10/12/2024 prediction MAVEN is inside the Martian bow shock (NOTES §6.4).
+  10/12/2024 prediction MAVEN is inside the Martian bow shock.
 - **Mars Express**: `MEX_counts.png`, summary plot of total and background counts in December 2024 sent by the tutors
   (email of 08/12/2026; the instrument is not named). Only a picture: read by eye, not by a script. Put it in
   `data/raw/mex/`.
@@ -96,12 +96,12 @@ data/
   minute table): one file per day and type, 1440 records;
   `TIME_UTC` a few seconds after the minute (round to the minute); fill value 4294967295; version
   `__1_0` or `__1_1` (one per day); phase folders `cruise`, `payload_checkout`,
-  `planetary_flybys/venus_flyby`. HEAVY_IONS bin 1 is dead; DD bins 8, 9, 16–19, 25–28 are shadowed
-  (see NOTES.md §2.3). Missing days 29–31/10/2025 (`hk` has 29/10) and from 23/12/2025; partial days
+  `planetary_flybys/venus_flyby`. HEAVY_IONS bin 1 is dead; DD bins 8, 9, 16–19, 25–28 are shadowed.
+   Missing days 29–31/10/2025 (`hk` has 29/10) and from 23/12/2025; partial days
   28/10, 01/11 and 22/12/2025. The few minutes of safe mode (Nov–Dec 2025) have no science records:
-  they are already gaps (see NOTES.md §3).
+  they are already gaps.
 - `RADEM_data.csv`: header uses the *theoretical* energy ranges (e.g. "ch8:>125 MeV"),
-  which are **not** the real ones (see NOTES.md §2.3). Missing minutes are missing rows. Times are UTC.
+  which are **not** the real ones. Missing minutes are missing rows. Times are UTC.
   On **14/10/2025 00:00 → 19:15 all channels are doubled** with respect to the PSA files: for 2025 use
   the PSA files.
 
@@ -116,7 +116,7 @@ python scripts/01_preprocess_psa.py   # -> data/interim/radem_psa_hourly.parquet
 ```
 
 Period: `config/default.yaml` → `period`, from `warmup_start` (15/11/2024) to `end` (06/07/2026, last day with
-`CONFIGURATION_ID` 2 only; NOTES §1.4). Gaps: see the quirks above. Read them with pandas (needs `pyarrow`); `columns=` loads only what you need:
+`CONFIGURATION_ID` 2 only). Gaps: see the quirks above. Read them with pandas (needs `pyarrow`); `columns=` loads only what you need:
 
 ```python
 import pandas as pd
@@ -132,22 +132,22 @@ for several time shifts).
 ### Common conventions
 - **Index:** timezone-aware UTC timestamps (`datetime64[us, UTC]`): start of the minute / of the hour.
 - **Counts** are stored as `float64` so that missing values can be `NaN`; the values are integers ≥ 0.
-- **Channel names:** the prefix is the PSA variable, i.e. the detector head (energies: NOTES.md §2.3).
+- **Channel names:** the prefix is the PSA variable, i.e. the detector head.
 
 | Prefix | PSA variable | Columns | Detector head | Notes (Config 2) |
 |---|---|---|---|---|
 | `ch` | PROTONS, bins 1–8 | `ch1`–`ch8` | PIDH (proton & heavy-ion head) | same channels as ch1–ch8 of `RADEM_data.csv`. `ch1` (5.7–8.9 & >70 MeV) is the SEP channel; `ch8` (protons >56 MeV, integral) counts GCR; ch2–ch7 are zero most of the time |
 | `e` | ELECTRONS, bins 1–8 | `e1`–`e8` | EDH (electron head) | electrons above thresholds; all bins also count protons >~45–70 MeV, i.e. GCR (`e2`–`e8`: 10,700–14,400 counts/day each) |
-| `hi` | HEAVY_IONS, bin 2 | `hi2` | PIDH | ions 30.9–90 and >100 MeV/n; the most SEP-sensitive channel (NOTES.md §2.5). Bin 1 is dead and not loaded |
+| `hi` | HEAVY_IONS, bin 2 | `hi2` | PIDH | ions 30.9–90 and >100 MeV/n; the most SEP-sensitive channel. Bin 1 is dead and not loaded |
 | `dd` | DD (directional) sensors | 20 columns: `dd1`–`dd7`, `dd10`–`dd15`, `dd20`–`dd24`, `dd29`–`dd31` | DDH (directional head) | electrons >0.3–0.5 MeV, also protons >~40–50 MeV. Sensors 8, 9, 16–19, 25–28 (shadowed by the spacecraft) are not loaded |
 | `cu` | CUSTOM, bins 1–12 | `cu1`–`cu12` | EDH + PIDH | combinations of other bins: never add them to the channels they contain. `cu7` and `cu10` are almost always 0 |
-| `gcr` | combined GCR channel (hourly table only) | `gcr` | PIDH + EDH | minute sum of `ch8` + `e3`–`e7` (config `psa.gcr_combined`, NOTES.md §2.4; e2 dropped 21/11); ~3,060 counts/h. Not exactly Poisson: var/mean of the sum 1.28 |
+| `gcr` | combined GCR channel (hourly table only) | `gcr` | PIDH + EDH | minute sum of `ch8` + `e3`–`e7` (config `psa.gcr_combined`; e2 dropped 21/11); ~3,060 counts/h. Not exactly Poisson: var/mean of the sum 1.28 |
 
 ⚠️ **Stuck counters:** `e8`, `cu5` (from 02/11/2025 01:32) and `cu4` (from 02/12/2025 19:03) count ~10⁷
 per minute until the end of the data. The minute table keeps the raw values; in the hourly table these
-channels are NaN from those hours on (config `psa.channel_masks`, NOTES.md §2.3).
+channels are NaN from those hours on (config `psa.channel_masks`).
 `e2` steps up by about +30% from 10/11/2025 ~15 UTC to the end of the data; it is not masked, but it is
-no longer part of `gcr` (NOTES.md §2.3, §2.4).
+no longer part of `gcr`.
 
 ### `radem_psa_minutes.parquet` — one row per science record
 551,249 rows × 62 columns (01/12/2024 00:00 → 22/12/2025 15:33). Index `time`: minute of the record
@@ -176,7 +176,7 @@ that minute (38 minutes).
 9,280 rows × 267 columns (01/12/2024 00:00 → 22/12/2025 15:00). Index (unnamed): start of the hour.
 **Every hour of the period is present**; hours without enough data are NaN.
 
-How it is built (`scripts/01_preprocess_psa.py`, NOTES.md §5):
+How it is built (`scripts/01_preprocess_psa.py`):
 1. **Quality mask**, per detector head: minutes with `radem_mode` ≠ 15, with the head of the group OFF or
    with `integration_s` ≠ 60 are removed for that group. In this period it removes nothing (the safe-mode
    minutes have no science record).
@@ -203,8 +203,8 @@ How it is built (`scripts/01_preprocess_psa.py`, NOTES.md §5):
 | `n_valid_ch`, `n_valid_e`, `n_valid_hi`, `n_valid_dd`, `n_valid_cu`, `n_valid_gcr` | int | valid minutes in the hour for that group (0–60) |
 | `config_id` | float | highest `config_id` in the hour (NaN = no data) |
 | `phase` | category | mission phase of the first record of the hour |
-| `in_scope` | bool | True from 01/01/2025 (main scope, NOTES.md §1.4); December 2024 is only the warm-up of the baseline |
-| `sep_flag` | bool | **SEP context**: the hourly rate of `ch1` or `ch2` is more than 5 robust σ (1.4826 × MAD) above its rolling 14-day median (9.9% of the 2025 hours). These hours are excluded from the baseline. ⚠️ It also covers whole FD days after strong SEPs: do not use it to remove hours in the detectors or to declare predictions undeterminable (NOTES.md §2.5) |
+| `in_scope` | bool | True from 01/01/2025 (main scope); December 2024 is only the warm-up of the baseline |
+| `sep_flag` | bool | **SEP context**: the hourly rate of `ch1` or `ch2` is more than 5 robust σ (1.4826 × MAD) above its rolling 14-day median (9.9% of the 2025 hours). These hours are excluded from the baseline. ⚠️ It also covers whole FD days after strong SEPs: do not use it to remove hours in the detectors or to declare predictions undeterminable |
 | `sep_gcr` | bool | **SEP contamination** of the combined channel: `gcr_z` above 3 × its robust std on quiet hours, counted only within ±6 h of `sep_flag` or `sep_tail` (without an SEP, `gcr` above its baseline is baseline lag or an instrumental step), then extended by ±3 h (config `psa.sep`; 2.6% of the 2025 hours). The detectors remove these hours |
 | `sep_tail` | bool | **SEP tail**: 6 h centred mean of `hi2_xrel` above +50% (4.3% of the 2025 hours). Hours kept, but an FD onset found there is uncertain (an SEP tail can compensate the start of an FD) |
 | `<c>_baseline` (34) | float | causal baseline in counts per minute: median of `<c>_rate` over the **previous** 14 days, SEP hours excluded, never across a `config_id` change, at least 168 valid hours (50% of the window); values ≤ 0 → NaN |
@@ -217,8 +217,8 @@ NaN until 08/12/2024 01:00 (the baseline needs 168 valid hours), in the gaps and
 from the start of the mask (their rate is NaN).
 
 **`z` is not N(0, 1) on real data.** Its robust std on quiet hours of 2025 is ~1.14 for ch8 and ~1.9 for
-`gcr`: on top of the Poisson noise, x_rel contains slow GCR variations relative to the causal baseline
-(NOTES.md §3), and the electron bins of `gcr` share some counts. Calibrate thresholds on quiet data.
+`gcr`: on top of the Poisson noise, x_rel contains slow GCR variations relative to the causal baseline,
+ and the electron bins of `gcr` share some counts. Calibrate thresholds on quiet data.
 
 ### Coarser resolutions (6 h, 12 h, 1 day)
 They are not stored: `preprocessing.aggregate` derives them **exactly** from the hourly table, by

@@ -18,7 +18,7 @@ paths:
   models_dir: models
 
 # RADEM instrument configuration periods (EAICD v1.0, Annex A). UTC.
-# TODO: C3 / C4 dates and energies -> ask tutors (open question, see NOTES.md §1.3)
+# TODO: C3 / C4 dates and energies -> ask tutors (open question)
 configurations:
   - {id: 0, start: "2023-04-16", end: "2023-08-30", name: "commissioning/pre-C1"}
   - {id: 1, start: "2023-08-30", end: "2024-07-09", name: "C1"}
@@ -39,7 +39,7 @@ preprocessing:
   sep_sigma: 5.0               # SEP flag threshold (robust z-score on SEP channels)
   baseline_min_frac: 0.5       # PSA pipeline: min fraction of valid bins in the baseline window (fixed min_periods)
 
-# Analysis period (NOTES §1.4): all of Config 2 covered by the PSA data (decision 21/11). Data from
+# Analysis period: all of Config 2 covered by the PSA data (decision 21/11). Data from
 # warmup_start are loaded only to initialise the causal baseline (no results on them). end = last day
 # with CONFIGURATION_ID 2 only (results/tables/psa_configuration_ids.csv: id 3 from 07/07/2026 17:40).
 # Dates inclusive, UTC.
@@ -53,18 +53,18 @@ psa:
   # PSA HTTP archive of the raw RADEM files (scripts/download_psa.py).
   download_url: https://archives.esac.esa.int/psa/ftp/Juice/juice_radem/data_raw/
   sep_channels: ["ch1", "ch2"]
-  # Candidate GCR channels in Config 2 (NOTES §2.3): baseline, x_rel and z-score are computed for
+  # Candidate GCR channels in Config 2: baseline, x_rel and z-score are computed for
   # all of them, to choose which ones to combine. Dead/shadowed bins are dropped at loading.
   gcr_candidates: ["ch8", "hi2",
                    "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8",
                    "dd1", "dd2", "dd3", "dd4", "dd5", "dd6", "dd7", "dd10", "dd11", "dd12",
                    "dd13", "dd14", "dd15", "dd20", "dd21", "dd22", "dd23", "dd24", "dd29", "dd30", "dd31",
                    "cu4", "cu5"]
-  # Chosen combined GCR channel (scripts/03_channel_selection.py, NOTES §2.4, 18/11): sum of counts.
-  # e2 dropped on 21/11 (instrumental step of ~+30% from 10/11/2025 ~15 UTC, NOTES §2.3).
+  # Chosen combined GCR channel (scripts/03_channel_selection.py, 18/11): sum of counts.
+  # e2 dropped on 21/11 (instrumental step of ~+30% from 10/11/2025 ~15 UTC).
   # scripts/01_preprocess_psa.py adds it to the hourly table as channel "gcr".
   gcr_combined: ["ch8", "e3", "e4", "e5", "e6", "e7"]
-  # Per-channel masks for anomalous counters (NOTES §2.3). In scripts/01_preprocess_psa.py the hourly
+  # Per-channel masks for anomalous counters. In scripts/01_preprocess_psa.py the hourly
   # values of the channel are set to NaN in every hour touched by the period; the other channels of
   # the same group are kept. end: null = until the end of the data. UTC.
   channel_masks:
@@ -80,7 +80,7 @@ psa:
   # anomaly_factor x median + anomaly_offset; compared with channel_masks.
   anomaly_factor: 20
   anomaly_offset: 50
-  # SEP flags of the hourly table (NOTES §2.5). sep_flag (ch1/ch2, `sep_channels` above) = SEP
+  # SEP flags of the hourly table. sep_flag (ch1/ch2, `sep_channels` above) = SEP
   # context: excluded from the baseline, used as feature. Two more levels:
   sep:
     gcr_channel: "gcr"     # sep_gcr: hours in which this channel is ABOVE its baseline ...
@@ -108,7 +108,7 @@ synthetic:
   fall_time_h: [2, 24]
   recovery_tau_d: [2, 10]
   two_step_prob: 0.4
-  # v2 injector (synthetic.sample_fd_v2 / sample_sep_v2 / inject_v2, NOTES §6.3). Ranges: [low, high];
+  # v2 injector (synthetic.sample_fd_v2 / sample_sep_v2 / inject_v2). Ranges: [low, high];
   # "log" ranges are sampled log-uniform (depth, fall_h, tau_d, step_delay_h, plateau_h, lead_h).
   fd:
     depth: [0.01, 0.30]        # depth of ch8 (gcr: mix of ch8 and electrons, see channel_ratio)
@@ -124,7 +124,7 @@ synthetic:
     pre_prob: 0.15             # small pre-decrease (loss cone) before the onset
     pre_depth: [0.003, 0.015]
     pre_h: [3, 12]
-    channel_ratio:             # depth relative to ch8 (uniform); NOTES §2.4, chsel_* tables
+    channel_ratio:             # depth relative to ch8 (uniform), chsel_* tables
       ch8: [1.0, 1.0]
       electrons: [0.8, 1.05]   # e3-e7 (0.99x on the reference FDs, 0.8x in January)
       hi2: [0.4, 0.8]          # 0.62x
@@ -142,7 +142,7 @@ synthetic:
   hosts:
     mode: "any"                # "quiet": no SEP flag from -7 d to +10 d; "any": any background
     exclude_around_d: 14       # no host within +-14 d of a reference FD or of a B1 candidate deeper than
-    strong_depth: -0.05        # this (real events, gold-set buffer: NOTES §6.3)
+    strong_depth: -0.05        # this (real events, gold-set buffer)
     window_before_d: 21        # window cut around the onset (>= 14 d of baseline before the onset)
     window_after_d: 14
     min_valid_frac: 0.8        # valid gcr hours in the window
@@ -151,7 +151,7 @@ synthetic:
   second_fd_depth_ratio: [0.3, 1.0]
 
 dataset:
-  # Synthetic training set (src/radem_fd/dataset.py, scripts/10_build_dataset.py, NOTES §6.3 "Dataset builder").
+  # Synthetic training set (src/radem_fd/dataset.py, scripts/10_build_dataset.py).
   # Injector = V5 (block `synthetic` above). Output: <processed_dir>/<version>/
   version: synthetic_v4          # v1 (24/11) had a train/val/test split, replaced by the folds; v2 (01/12): new
                                  # SEP flags + B2 ignore labels (trained M1 m1_v1); v3 (01/12): + mirror windows
@@ -164,7 +164,7 @@ dataset:
   n_windows: 12000             # all used in the cross-validation
   type_frac: {fd: 0.50, sep: 0.20, plain: 0.15, mirror: 0.15}  # 24/11: fd / sep / plain 0.50 / 0.25 / 0.25;
                                # 01/12: + mirror = hard negatives (real host, GCR counts reflected around the
-                               # 27-day median as in the mirror test: real rises become non-FD decreases, NOTES §6.3)
+                               # 27-day median as in the mirror test: real rises become non-FD decreases)
   mirror_days: 27              # slow reference of the reflection (calibration.mirror_table)
   mirror_clear_h: 72           # mirror hosts: no SEP flag from this long before the visible span to its end
   visible_d: 14                # span the models see (= M2 crop), entirely inside one month ...
@@ -182,7 +182,7 @@ dataset:
   # results/tables/candidates_B1_gcr_low.csv) and B2 gcr T > 6 (scripts/12_b2_catalogue.py --threshold 6
   # --out results/tables/candidates_B2_gcr_low.csv). Only labels_only: as host exclusions they would halve
   # the negative windows, about half of their events are false alarms (mirror test), and in near_real they
-  # would hide the false alarms of the detectors compared with them (NOTES §6.3, §7.4).
+  # would hide the false alarms of the detectors compared with them.
   # Gold-set events once the quiz is done (check with dataset.gold_overlap), then regenerate.
   exclude_catalogues:
     - {file: results/tables/candidates_B1_gcr.csv}
@@ -196,7 +196,7 @@ dataset:
   labels: {pos_h: 6, ignore_h: 24, min_depth: 0.02}   # applied at loading time (dataset.anchor_labels)
 
 features:
-  # M1 window features (src/radem_fd/features.py, scripts/15_m1_features.py, NOTES §7.2).
+  # M1 window features (src/radem_fd/features.py, scripts/15_m1_features.py).
   # Output: <processed_dir>/<dataset.version>/<features.version>/
   version: m1_features_v2        # v1: no B2 columns (m1_v1 - m1_v3); v2: + B2 (m1_v4)
   pre_h: 72                    # window = [anchor - pre_h, anchor + post_h)
@@ -210,8 +210,8 @@ features:
   fall_frac: 0.8               # fall time = anchor -> fall_frac of the depth
   rec_frac: 0.5                # recovery half-time = minimum -> back to rec_frac of the depth
   rec_slope_h: 48              # recovery slope over this many hours after the minimum
-  sep_pre_h: 72                # SEP context in [anchor - sep_pre_h, anchor + sep_post_h] (NOTES §7.2 says
-  sep_post_h: 24               # 96 h before: 72 h keeps it inside the visible span of every training anchor)
+  sep_pre_h: 72                # SEP context in [anchor - sep_pre_h, anchor + sep_post_h] (not 96 h
+  sep_post_h: 24               # before: 72 h keeps it inside the visible span of every training anchor)
   # B2 (features.b2_hourly, the same matched filter as scripts/12_b2_catalogue.py, computed on the window hours and
   # on the real series): hourly column -> feature name, and the score column. b2_score_max = max of the score within
   # +-b2_max_h of the anchor; the other columns are read at the hour of that maximum. {} / null = no B2 features.
@@ -223,7 +223,7 @@ features:
   chunk: 50000                 # anchors per block of the matrix computations (memory)
 
 m1:
-  # M1 = HistGradientBoosting on the window features (src/radem_fd/models.py, scripts/16_train_m1.py, NOTES §7).
+  # M1 = HistGradientBoosting on the window features (src/radem_fd/models.py, scripts/16_train_m1.py).
   # Output: <processed_dir>/<dataset.version>/<features.version>/<m1.version>/ and <models_dir>/<m1.version>/
   version: m1_v4                # m1_v1: dataset synthetic_v2 (no mirror windows); m1_v2: synthetic_v3;
                                 # m1_v3: synthetic_v4; m1_v4: synthetic_v4 + B2 features (features m1_features_v2)
@@ -247,11 +247,11 @@ m1:
       no class weight: {class_weight: null}
 
 m2:
-  # M2 = 1D CNN on 14-day crops of hourly channels (src/radem_fd/m2.py, scripts/23_train_m2.py, NOTES §7, §7.1).
+  # M2 = 1D CNN on 14-day crops of hourly channels (src/radem_fd/m2.py, scripts/23_train_m2.py).
   # Output: <processed_dir>/<dataset.version>/m2/<m2.version>/ and <models_dir>/<m2.version>/
   version: m2_v1
   width: 32                    # channels of the hidden layers
-  dilations: [1, 2, 4, 8, 16, 32, 64]   # receptive field 1 + (kernel - 1) * sum = 255 h (> 7 days, NOTES §7)
+  dilations: [1, 2, 4, 8, 16, 32, 64]   # receptive field 1 + (kernel - 1) * sum = 255 h (> 7 days)
   kernel: 3
   dropout: 0.1
   clip: 1.0                    # GCR inputs log(rate / crop median) clipped to +-clip
@@ -267,17 +267,17 @@ m2:
   seed: 42
 
 gold:
-  # Gold set from the labelling quiz (src/radem_fd/gold_set.py, scripts/18_gold_set.py and 19, NOTES §6.3)
+  # Gold set from the labelling quiz (src/radem_fd/gold_set.py, scripts/18_gold_set.py and 19)
   versions: ["v1.3"]           # only v1.3 answers count (decision 01/12); answer files: gold_set.answers_path
   public_dir: data/gold        # anonymised answers + key file of the quiz (versioned; scripts/07 --anonymise)
   cluster_tol_h: 24            # marks of different annotators with onsets chained within this = one event
   min_annotators: 2            # "certain" needs at least this many annotators who checked the panel
   exclude_annotators: [team-1, team-2, team-3, Gaia, paolo, Claudia Berra]   # not in the gold set: team members are not
                                # blind to the detectors (anonymised names, then local names); [] = everyone (sensitivity check)
-  match_tol_h: 48              # detector onset vs gold onset (B1 / B2 onsets can be 12-30 h off, NOTES §7)
+  match_tol_h: 48              # detector onset vs gold onset (B1 / B2 onsets can be 12-30 h off)
   bootstrap: 2000              # resamples for the 95 % intervals
   seed: 0
-  # Other ways to count the votes (src/radem_fd/gold_schemes.py, scripts/34_gold_schemes.py, NOTES §6.3): same events
+  # Other ways to count the votes (src/radem_fd/gold_schemes.py, scripts/34_gold_schemes.py): same events
   # and onsets, only the rule that makes an event an FD changes. Evaluation only; the gold set above is unchanged.
   schemes:
     majority: {rule: weighted, threshold: 0.5}              # more than half of the eligible = the gold set (certain + probable)
@@ -293,9 +293,9 @@ gold:
     dawid_skene: {rule: dawid_skene, threshold: 0.5, prior: 1.0}      # weights fitted to the votes (EM)
 
 evaluation:
-  # Comparison of an FD catalogue with the NASA predictions (scripts/05_nasa_comparison.py, NOTES §6.4)
+  # Comparison of an FD catalogue with the NASA predictions (scripts/05_nasa_comparison.py)
   nasa:
-    tolerances_h: [24, 12, 36, 48]   # +-24 h main (tutors' email, NOTES §1.2); 12, 36, 48 h sensitivity
+    tolerances_h: [24, 12, 36, 48]   # +-24 h main (tutors' email); 12, 36, 48 h sensitivity
     group_span_h: 48           # predictions within 48 h of the first one of a group = one group ...
     group_rule: "span"         # ... ("chain": within 48 h of the previous one; chains last days)
     max_bad_frac: 0.5          # undeterminable: > 50% of the window is gap / no baseline / sep_gcr
@@ -305,7 +305,7 @@ evaluation:
     null_shift_d: [7, 60]      # ... by +-7 to 60 days, wrapped around inside the period
     seed: 0
   # Superposed epoch analysis of the gcr rate around the predicted arrivals (scripts/25_superposed_epoch.py,
-  # src/radem_fd/epoch.py, NOTES §6.4). Events = groups of predictions (group_span_h above), reference time =
+  # src/radem_fd/epoch.py). Events = groups of predictions (group_span_h above), reference time =
   # earliest prediction of the strongest type; null = the event list shifted as null_shift_d above, or uniform times.
   epoch:
     pre_h: 72                  # window [t - pre_h, t + post_h); level = median of the pre_h hours before t
@@ -321,13 +321,13 @@ evaluation:
     n_boot: 2000               # bootstrap resamples of the events (95 % interval of W)
     n_uniform: 1000            # draws of uniform random times (second null)
   # Onset errors of the detectors of `figures.detectors` on the same certain + probable gold events
-  # (scripts/32_onset_paired.py, NOTES §8). The onset bias of each detector is measured on synthetic FDs only,
+  # (scripts/32_onset_paired.py). The onset bias of each detector is measured on synthetic FDs only,
   # never on the gold set; bootstrap resamples and seed from `gold`.
   onset_paired:
     synthetic_far: 0.5         # B0 / B1 / B2: injections of scripts/11 at this false-alarm rate (that of the catalogues)
     min_depth: 0.02            # synthetic FDs deeper than this (the label threshold of the dataset builder)
     window_h: [-48, 72]        # detected = within [onset - 48 h, onset + 72 h] of the injected onset (scripts 11, 21)
-  # FDs shown in detail to the tutors (scripts/extra/28_fd_details.py, NOTES §6.4): gold-set onsets
+  # FDs shown in detail to the tutors (scripts/extra/28_fd_details.py): gold-set onsets
   # (annotator consensus) of certain / probable events with a NASA forecast within +-24 h
   fd_details:
     events: ["2025-01-05 23:00", "2025-10-23 15:00", "2026-04-27 05:00", "2025-02-25 23:00"]
@@ -339,7 +339,7 @@ evaluation:
       M1: results/tables/candidates_M1_m1_v4_far1.csv
 
 # Final catalogue and the NASA cases it confirms, for the ESA tutors (scripts/35_final_catalogue.py,
-# src/radem_fd/final_catalogue.py, NOTES §6.4): table of the confirmed predictions (CSV and LaTeX), one RADEM
+# src/radem_fd/final_catalogue.py): table of the confirmed predictions (CSV and LaTeX), one RADEM
 # figure per case. Detectors = keys of figures.detectors (their catalogue and script-05 table).
 final:
   detectors: [B1, M1]          # the final model first; run for every one of them
@@ -348,7 +348,7 @@ final:
   before_d: 4                  # figure window [onset - before_d, onset + after_d]
   after_d: 8
 
-# Channel selection (scripts/03_channel_selection.py, NOTES §2.4).
+# Channel selection (scripts/03_channel_selection.py).
 channel_selection:
   # Clear FDs of 2025: used ONLY as a coherence check of the FD response (they will be in the gold
   # set -> never used to optimise the selection). Oct ends on 28/10 (data gap 28/10 -> 01/11).
@@ -368,7 +368,7 @@ channel_selection:
   fd_lag_max_h: 12             # |lag| of the group's FD half-depth time relative to ch8
   greedy_min_gain: 0.02        # stop when adding a channel reduces the hourly counting noise by < 2%
 
-# Labelling quiz for experts and team members (scripts/06_label_quiz.py, NOTES §6.3): one offline HTML page.
+# Labelling quiz for experts and team members (scripts/06_label_quiz.py): one offline HTML page.
 label_quiz:
   version: "v1.3"             # v1.1: blind to dates; v1.2: Send answers; v1.3: 7-day tail on the right
   storage_version: "v1.2"     # browser storage key: annotators who started v1.2 keep their answers in v1.3
@@ -381,7 +381,7 @@ label_quiz:
   gcr_channels: ["gcr", "ch8"]   # shown as % relative to the panel median, same y range
   sep_channels: ["ch1", "hi2"]   # shown as hourly counts, log scale
   y_limits_pct: [-20, 15]     # fixed range of the GCR panels; points outside are drawn on the border
-  err_scale: {gcr: 1.13}      # error bars = Poisson x this (summed channels share counts, NOTES §2.4)
+  err_scale: {gcr: 1.13}      # error bars = Poisson x this (summed channels share counts)
   example_seed: 7             # simulated practice panel
   collector_url: ""           # Apps Script web app for the answers (scripts/apps_script/label_quiz_collector.gs); "" = CSV only. Set in config/local.yaml
   submit_token: ""            # written in the page: stops random POSTs, not a secret (config/local.yaml)
@@ -392,19 +392,19 @@ label_quiz:
 
 # Detector thresholds at the operating point, 0.5 false alarms per month (calibrated 30/11 on all of
 # Config 2: mirror test of scripts/11_threshold_calibration.py; the null-data estimates of
-# scripts/14_null_thresholds.py bracket them; NOTES §7.4). Rerun 11 and 14 after any change of the
+# scripts/14_null_thresholds.py bracket them). Rerun 11 and 14 after any change of the
 # pipeline (channels, flags, detector settings) and update these values. B0: block `b0` below.
 detection:
   target_far: 0.5                  # false alarms per month of these thresholds
   b1: {gcr: -0.035, ch8: -0.0475}  # scripts/02: 24 h centred mean of x_rel, >= 12 h, sep_gcr hours removed
   b2: {gcr: 9.5, ch8: 4.5}         # scripts/12: matched-filter score T, 9-template bank, sep_gcr masked
-  # Noise model of the slow GCR variations for B2 "whitened" (calibration.Detector(whiten=True), NOTES §7 B2):
+  # Noise model of the slow GCR variations for B2 "whitened" (calibration.Detector(whiten=True)):
   # Matern 3/2 kernel of the relative deviations of gcr on quiet hours, fitted by scripts/extra/26_b2_noise_model.py
   # (03/12: amp 4.0e-4 = slow variations of 2.0 %, ell 54 h; white part 1.40 x Poisson); n_modes principal modes
   # of the 240 h window. With it the robust std of T on quiet hours is 0.92 instead of 3.79.
   b2_noise: {amp: 4.011e-4, ell_h: 54.2, n_modes: 20, T_scale_white: 3.79, T_scale_whitened: 0.92}   # T_scale = robust std of T on quiet hours
 
-# B0 = the tutors' method on daily sums (src/radem_fd/baseline_b0.py, NOTES §7). Definition reconstructed
+# B0 = the tutors' method on daily sums (src/radem_fd/baseline_b0.py). Definition reconstructed
 # from the data in Adel's html plots of 2025 (baseline and deviation reproduced in all 154 plots).
 b0:
   channel: "ch8"
@@ -418,7 +418,7 @@ b0:
   merge_gap_d: 2           # candidates with onsets closer than this are merged
 
 # Tutors' tables in clean form (scripts/extra/08_tutor_tables.py, src/radem_fd/tutors.py). They contain the
-# tutors' labels: do not open them before the blind labelling (NOTES §6.3).
+# tutors' labels: do not open them before the blind labelling.
 tutors:
   matching_out: data/processed/tutors_matching.parquet
   catalogue_out: data/processed/tutors_catalogue.parquet
@@ -426,7 +426,7 @@ tutors:
 figures:
   # Main figures (scripts/30_main_figures.py): read only outputs of earlier steps, drawn at printed size.
   gold_events: results/label_quiz/gold/gold_events.csv
-  sep_mask: [sep_gcr]          # hours left out of the GCR curves (SEP contamination of the GCR channels, NOTES §2.5)
+  sep_mask: [sep_gcr]          # hours left out of the GCR curves (SEP contamination of the GCR channels)
   overview_bin_h: 6            # means of the overview panel
   overview_ylim: [-21, 13]     # % (SEP hours are masked, so nothing larger is left)
   event:                       # FD shown in detail: certain gold event with a NASA Impact arrival within +-24 h
@@ -456,7 +456,7 @@ figures:
       "Glancing Blow": ["Glancing Blow", "#8c8c8c"]
 
 # Data of the spacecraft aligned with JUICE (scripts/31_other_instruments.py, src/radem_fd/insitu.py,
-# NOTES §6.4, results/solar_mach/README.md). Rows: every spacecraft within 10° of JUICE in the two
+# results/solar_mach/README.md). Rows: every spacecraft within 10° of JUICE in the two
 # Solar-MACH tables, plus the spacecraft of `weak_spacecraft` within 30° (data received from the tutors).
 other_instruments:
   solar_mach_tables:
@@ -469,7 +469,7 @@ other_instruments:
   weak_deg: 30                               # |Δlon| of the "weak" class
   weak_spacecraft: [STEREO-A, Solar Orbiter, Parker Solar Probe]   # weak alignments kept only for spacecraft with data
   arrival_margin_h: 24                       # ± around the constant-speed estimates: NASA arrival errors at JUICE
-                                             # have SD 15-20 h (NOTES §6.4), and CMEs do not keep a constant speed
+                                             # have SD 15-20 h, and CMEs do not keep a constant speed
   fd_speed_kms: [300, 800]                   # FD rows (no CME launch time): radial transit JUICE -> spacecraft
                                              # between slow solar wind and a fast CME
   half_window_d: 5                           # plot range: ± days around the middle of the expected window
@@ -492,9 +492,9 @@ other_instruments:
       raw_dir: data/raw/psp
       label: "Parker Solar Probe FIELDS + SWEAP, COHOWeb hourly (NASA SPDF)"
   data_used:                                 # spacecraft without a downloadable data set here
-    Mars: "Mars Express summary plot of total and background counts (sent by the tutors, 08/12/2026); MAVEN: no upstream solar wind in the window (see NOTES §6.4)"
+    Mars: "Mars Express summary plot of total and background counts (sent by the tutors, 08/12/2026); MAVEN: no upstream solar wind in the window"
     BepiColombo: "requested; the tutors will send it"
-  # By-eye reading of the figures of script 31 and of the MEX plot (NOTES §6.4): signature yes / no /
+  # By-eye reading of the figures of script 31 and of the MEX plot: signature yes / no /
   # unclear of a CME (shock: jump of speed, field and density; ejecta: strong smooth field, low temperature).
   assessment:
     - reference_time: "2024-12-10 00:00"

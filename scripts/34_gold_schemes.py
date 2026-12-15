@@ -1,4 +1,4 @@
-"""Step 34: the gold set counted in other ways (src/radem_fd/gold_schemes.py, NOTES §6.3 "Other vote counts", §8).
+"""Step 34: the gold set counted in other ways (src/radem_fd/gold_schemes.py).
 
 The gold set (script 18) counts every expert who checked a panel once and keeps an event as an FD (certain +
 probable) if more than half of them marked it. For every vote-counting scheme of config `gold.schemes` (every event
@@ -23,7 +23,8 @@ Output: results/tables/gold_schemes_events.csv      one row per gold event: vote
         results/tables/gold_schemes_annotators.csv  per annotator: marks, agreement weight, Dawid-Skene
                                                      sensitivity / specificity / log-likelihood ratios
         results/figures/gold_schemes.png            recall and strict precision of every detector per scheme
-The tables contain the annotators' names: results/ is not versioned.
+With the answers of data/gold/ the annotators are the anonymous codes expert-A ... expert-E; with the local answers
+of scripts/07 the tables contain their names (do not version those).
 """
 import argparse
 import sys

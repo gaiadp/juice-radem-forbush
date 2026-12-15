@@ -1,4 +1,4 @@
-"""Window features of M1 (NOTES §7.2).
+"""Window features of M1.
 
 For an anchor hour t the features summarise the hourly series in [t - pre_h, t + post_h) (72 h + 144 h).
 Levels are relative to the pre-anchor level (median of the masked hourly rate in [t - pre_h, t)); masked
@@ -14,7 +14,7 @@ Entry points
   (training sample: all positives, one negative every `neg_stride_h`; or every hour, to score held-out
   windows); the windows are laid end to end with empty hours between them, so a window never sees the data
   of another one.
-- `families(columns)`: feature families for the ablations (NOTES §7.2).
+- `families(columns)`: feature families for the ablations.
 - `b2_hourly(df)`: B2 phase 1 at every hour of a regular hourly frame (score T and depths), added by the two entry
   points above when config `features.b2_columns` / `b2_score_col` ask for columns the frame does not have.
 """
@@ -100,7 +100,7 @@ def _nanmax(m: np.ndarray) -> np.ndarray:
 
 
 def b2_hourly(df: pd.DataFrame) -> pd.DataFrame:
-    """B2 phase 1 at every hour of a regular hourly frame (NOTES §7 B2): the same calls as scripts/12_b2_catalogue.py
+    """B2 phase 1 at every hour of a regular hourly frame: the same calls as scripts/12_b2_catalogue.py
     on gcr (`matched_filter_bank`, sep_gcr hours masked, overdispersion `calibration.PHI`) and on its two parts
     (`calibration.b2_parts`, template chosen on gcr). The scan of an onset at t uses [t - 72 h, t + 168 h): at the
     end of a series (or of a saved window) the missing hours weigh 0, as for the real series at its end.
@@ -326,7 +326,7 @@ def feature_names(fc: dict, columns=()) -> list[str]:
 
 
 def families(columns) -> dict[str, list[str]]:
-    """Feature families of NOTES §7.2 (for the ablations and the importance per family).
+    """Feature families of M1 (for the ablations and the importance per family).
 
     Args:
         columns: feature names.

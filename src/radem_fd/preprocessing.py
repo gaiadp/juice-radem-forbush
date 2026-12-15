@@ -1,4 +1,4 @@
-"""Preprocessing of RADEM raw counts. Rationale for every step: NOTES.md §5."""
+"""Preprocessing of RADEM raw counts."""
 import re
 
 import numpy as np
@@ -57,7 +57,7 @@ def channel_groups(columns) -> dict[str, list[str]]:
 
 def psa_bad_minutes(df: pd.DataFrame, groups: dict[str, list[str]],
                     heads: dict[str, list[str]]) -> pd.DataFrame:
-    """Quality mask of the PSA minute table (NOTES §5 step 3).
+    """Quality mask of the PSA minute table.
 
     Bad when RADEM_MODE != 15 (normal), when a detector head of the group is OFF, or when the integration time is
     not 60 s. Minutes without housekeeping are kept (science data are only taken in normal mode).
@@ -114,7 +114,7 @@ def resample_counts_by_group(df_min: pd.DataFrame, groups: dict[str, list[str]],
 
 
 def channel_mask_minutes(index: pd.DatetimeIndex, channels, masks: list[dict] | None) -> pd.DataFrame:
-    """Per-channel mask on a minute index, from the masks of config `psa.channel_masks` (NOTES §2.3).
+    """Per-channel mask on a minute index, from the masks of config `psa.channel_masks`.
 
     Args:
         index: minute index.
@@ -158,7 +158,7 @@ def mask_channels(h: pd.DataFrame, bad: pd.DataFrame) -> pd.DataFrame:
 
 def combined_channel(counts: pd.DataFrame, channels: list[str], masked: pd.DataFrame | None = None,
                      name: str = "gcr") -> pd.Series:
-    """Minute sum of the counts of `channels` (combined GCR channel, NOTES §2.4 and §5 step 11). NaN when one of the
+    """Minute sum of the counts of `channels` (combined GCR channel.4 and §5 step 11). NaN when one of the
     channels is missing or masked in that minute, so that every valid minute of the combined channel contains all
     of them.
 
@@ -254,8 +254,8 @@ def causal_baseline(rate: pd.Series, days: int = 14, mask: pd.Series | None = No
         mask: True where the point must be ignored (e.g. SEP-flagged hours).
         segments: e.g. configuration id -> the baseline is never computed across a config change.
         min_periods: minimum number of valid bins in the window. Pass a fixed value (e.g. 50% of the window);
-            None keeps the old rule max(3, len // 1000), which depends on the length of the loaded series
-            (NOTES §5 step 8); the pipeline always passes a fixed value.
+            None keeps the old rule max(3, len // 1000), which depends on the length of the loaded series;
+             the pipeline always passes a fixed value.
     Returns:
         The baseline on the index of rate (NaN where the window has too few valid bins).
     """
@@ -307,7 +307,7 @@ def robust_std(x: pd.Series) -> float:
 def sep_contamination_flag(z: pd.Series, quiet: pd.Series, n_sigma: float = 3.0,
                            pad_h: int = 3, context: pd.Series | None = None,
                            context_pad_h: int = 6, sigma: float | None = None) -> tuple[pd.Series, float]:
-    """`sep_gcr` (NOTES §2.5): hours in which a GCR channel is clearly ABOVE its baseline, i.e. contaminated by SEP
+    """`sep_gcr`: hours in which a GCR channel is clearly ABOVE its baseline, i.e. contaminated by SEP
     particles. z > n_sigma × (robust std of z on the `quiet` hours), extended by ±pad_h bins. An SEP that
     overlaps the start of an FD can compensate it and stay unflagged: see `sep_tail_flag`.
 
@@ -338,7 +338,7 @@ def sep_contamination_flag(z: pd.Series, quiet: pd.Series, n_sigma: float = 3.0,
 
 
 def sep_tail_flag(xrel: pd.Series, window_h: int = 6, threshold: float = 0.5) -> pd.Series:
-    """`sep_tail` (NOTES §2.5): centred `window_h`-bin mean of the x_rel of a very SEP-sensitive channel (HEAVY_IONS
+    """`sep_tail`: centred `window_h`-bin mean of the x_rel of a very SEP-sensitive channel (HEAVY_IONS
     bin 2) above `threshold`. Marks SEP tails in which the GCR channels may still be a little contaminated: the
     hours are kept, but an FD onset found there is uncertain.
 
@@ -441,7 +441,7 @@ def _sep_gcr_flag(h: pd.DataFrame, extra: dict, sep: pd.Series, quiet: pd.Series
     """
     gc = sc["gcr_channel"]
     gz = f"{gc}_z"
-    # sep_gcr only near an SEP seen by ch1/ch2 or hi2 (NOTES §2.5): outside, a GCR channel above
+    # sep_gcr only near an SEP seen by ch1/ch2 or hi2: outside, a GCR channel above
     # its baseline is baseline lag or an instrumental step, not SEP contamination
     ctx_pad = sc.get("gcr_context_pad_h")
     ctx = None if ctx_pad is None else sep | extra.get("sep_tail", False)
@@ -464,7 +464,7 @@ def _sep_gcr_flag(h: pd.DataFrame, extra: dict, sep: pd.Series, quiet: pd.Series
 def derive_hourly(h: pd.DataFrame, cfg: dict, channels: list[str], group_of: dict[str, str],
                   segments: pd.Series | None = None, in_scope: pd.Series | None = None,
                   sigma_gcr: float | None = None, verbose: bool = False) -> tuple[pd.DataFrame, float | None]:
-    """Derived columns of the hourly table (NOTES §5 steps 7-11, §2.5), from its counts / rates / n_valid.
+    """Derived columns of the hourly table, from its counts / rates / n_valid.
 
     Used by scripts/01_preprocess_psa.py and, on short windows with injected events, by the synthetic injector
     (synthetic.py), so that synthetic data get exactly the same baselines and flags as real data.

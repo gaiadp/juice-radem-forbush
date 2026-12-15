@@ -1,11 +1,11 @@
-"""Final FD catalogue and the NASA cases it confirms, for the ESA tutors (scripts/35_final_catalogue.py, NOTES §6.4).
+"""Final FD catalogue and the NASA cases it confirms, for the ESA tutors (scripts/35_final_catalogue.py).
 
 - `catalogue_table`: every FD of a detector catalogue with its shape (`evaluation.fd_profile`), the NASA predictions
   within ±tol_h of its onset and the nearest gold-set event.
 - `nasa_cases`: the confirmed predictions of a script-05 table (one row per prediction) with the FD that confirms
   them (predictions confirmed by the same FD share its `fd_id`) and the time difference onset - predicted arrival.
 - `latex_cases_table`: the cases as a LaTeX table (booktabs).
-The detector never sees NASA: these tables only read its output (two-stage pipeline, NOTES §6.4).
+The detector never sees NASA: these tables only read its output (two-stage pipeline).
 """
 from __future__ import annotations
 

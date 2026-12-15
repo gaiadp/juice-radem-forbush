@@ -5,7 +5,7 @@ A panel shows panel_days of data plus tail_days on the right; FD onsets are mark
 the left belongs to the previous panel; the tail on the right only lets a late FD have its minimum marked.
 Times inside a panel are hours from the panel start (UTC); GCR values are % relative to the panel median.
 Blind version (`blind_panels`): the page gets no dates at all (panels in random order, random codes, x axis in
-days of the panel); the dates stay in a separate key file used to merge the answers (NOTES §6.3).
+days of the panel); the dates stay in a separate key file used to merge the answers.
 """
 import json
 import re

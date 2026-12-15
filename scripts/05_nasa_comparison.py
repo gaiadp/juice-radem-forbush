@@ -1,5 +1,4 @@
-"""Step 5: compare an FD catalogue with the NASA predictions of the analysis period (config `period`,
-NOTES §6.4).
+"""Step 5: compare an FD catalogue with the NASA predictions of the analysis period (config `period`).
 
 Usage (from the repo root):
     python scripts/05_nasa_comparison.py [--candidates results/tables/candidates_B1_gcr.csv]
@@ -84,7 +83,7 @@ def load_candidates(arg: str | None, tables: Path):
 
 def unjudgeable_hours(cfg: dict, channel: str, start: pd.Timestamp, end: pd.Timestamp) -> pd.Series:
     """True for the hours that cannot be judged: no data or no baseline (x_rel NaN), or SEP contamination of the
-    GCR channel (sep_gcr; not sep_flag, which covers whole FD days, NOTES §2.5). Hourly grid from 3 days before
+    GCR channel (sep_gcr; not sep_flag, which covers whole FD days). Hourly grid from 3 days before
     the period to 3 days after it; hours outside the hourly table count as bad."""
     h = pd.read_parquet(path(cfg, "psa_hourly"))
     bad = h[f"{channel}_xrel"].isna() | h["sep_gcr"].astype(bool)

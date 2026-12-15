@@ -4,7 +4,7 @@ Usage (from the repo root):
     python scripts/00_psa_to_interim.py [--no-compare] [--config-ids-only]
                                         [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--out PATH]
 Input : data/raw/psa/**/radem_raw_{sc,hk}_YYYYMMDD__*.cdf (any number of PSA_* download folders)
-Period: config `period`, from `warmup_start` to `end` (NOTES §1.4); --from / --to override them
+Period: config `period`, from `warmup_start` to `end`; --from / --to override them
 Output: data/interim/radem_psa_minutes.parquet  minute table (see io.load_radem_psa); --out changes it
         results/tables/psa_configuration_ids.csv  CONFIGURATION_ID over ALL the downloaded sc files:
                                                 one row per run of the same id (first / last minute)
@@ -13,7 +13,6 @@ Output: data/interim/radem_psa_minutes.parquet  minute table (see io.load_radem_
                                                 one row per channel and month, and whether config
                                                 `psa.channel_masks` covers them
         results/tables/psa_vs_csv_shifts.csv    PSA PROTONS vs ch1..ch8 of RADEM_data.csv
-                                                (NOTES §5 sanity checks)
 --config-ids-only: only the CONFIGURATION_ID scan (fast), to fix `period.end` = last day of the
 configuration of the period.
 """

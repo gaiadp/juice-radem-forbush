@@ -1,4 +1,4 @@
-"""Injection of synthetic Forbush decreases into real quiet RADEM periods (NOTES.md §6.3)."""
+"""Injection of synthetic Forbush decreases into real quiet RADEM periods."""
 import numpy as np
 import pandas as pd
 
@@ -57,7 +57,7 @@ def inject(counts: pd.DataFrame, onset: pd.Timestamp, params: dict,
     """Inject a first-version FD into hourly COUNTS by binomial thinning: Binomial(N, f) keeps the data exactly
     Poisson with mean f*lambda (f <= 1), so noise stays realistic.
 
-    Same amplitude in every channel: the depths of the GCR channels are equal within ~3 % (NOTES §2.4, §6.3), so
+    Same amplitude in every channel: the depths of the GCR channels are equal within ~3 %, so
     no P^-gamma scaling.
 
     Args:
@@ -81,12 +81,12 @@ def inject(counts: pd.DataFrame, onset: pd.Timestamp, params: dict,
     return out
 
 
-# Hard negatives: mirror windows and SEP-only windows in the dataset builder (dataset.py, NOTES §6.3); CIR-like
-# slow decreases are out of scope (decision 23/11, NOTES §1.2b).
+# Hard negatives: mirror windows and SEP-only windows in the dataset builder (dataset.py); CIR-like
+# slow decreases are out of scope (decision 23/11.2b).
 
 
 # =====================================================================================================
-# Injector v2 (22/11, NOTES §6.3): wider FD shapes, SEP before the FD, per-channel response, and the
+# Injector v2 (22/11): wider FD shapes, SEP before the FD, per-channel response, and the
 # baselines / flags of the injected window recomputed with the SAME code as the real data
 # (preprocessing.derive_hourly). Works on the hourly PSA table (counts are integers in Config 2).
 # =====================================================================================================
@@ -156,7 +156,7 @@ def fd_depth_v2(t_h: np.ndarray, p: dict) -> tuple[np.ndarray, float]:
 
 
 def sample_sep_v2(rng: np.random.Generator, c: dict, episodes: pd.DataFrame) -> dict:
-    """SEP before the FD: amplitudes and time scales of a REAL SEP episode of the data (bootstrap, NOTES §2.5), each
+    """SEP before the FD: amplitudes and time scales of a REAL SEP episode of the data (bootstrap), each
     jittered by a log-normal factor; lead time before the FD onset from the config block. An optional boost
     extrapolates to SEPs larger than those of the pool.
 
@@ -211,7 +211,7 @@ def _quiet_rate(w: pd.DataFrame, c: str, onset: pd.Timestamp) -> pd.Series:
 
 def inject_v2(w: pd.DataFrame, onset: pd.Timestamp, fd: dict | None, sep: dict | None,
               rng: np.random.Generator) -> pd.DataFrame:
-    """Inject an FD (binomial thinning, NOTES §6.3) and/or an SEP (added Poisson counts) into the hourly counts of a
+    """Inject an FD (binomial thinning) and/or an SEP (added Poisson counts) into the hourly counts of a
     window. The gcr counts are split into their ch8 part and the rest (ELECTRONS), thinned separately with their
     own depth ratio. Baselines and flags must then be recomputed (`rederive`).
 

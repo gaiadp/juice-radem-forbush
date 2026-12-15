@@ -1,5 +1,5 @@
 """Step 11: detection thresholds at a fixed false-alarm rate (mirror test), and recall of every detector at
-that rate on injected FDs (NOTES §7.4). No label is used: neither NASA nor the tutors' tables
+that rate on injected FDs. No label is used: neither NASA nor the tutors' tables
 (calibration.py). Label-free cross-check of the operating point set on the null data of the dataset.
 
 Usage (from the repo root):

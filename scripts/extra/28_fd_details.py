@@ -1,4 +1,4 @@
-"""Step 28: FDs in detail (PLAN phase 3 "2-3 relevant FDs in detail", NOTES §6.4).
+"""Step 28: two or three relevant FDs in detail, for the tutors.
 
 Usage (from the repo root, after scripts 05 (any catalogue), 18 and the catalogues of config
 evaluation.fd_details.catalogues):
@@ -35,7 +35,7 @@ from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
 from radem_fd.evaluation import IMPACT_RANK, fd_profile  # noqa: E402
 from radem_fd.plotting import plot_fd_detail  # noqa: E402
 
-TOL_H = 24      # NASA match tolerance (main tolerance of script 05, NOTES §6.4)
+TOL_H = 24      # NASA match tolerance (main tolerance of script 05)
 
 
 def nearest(onsets: pd.Series, t: pd.Timestamp, tol_h: float):

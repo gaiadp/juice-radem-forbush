@@ -1,5 +1,5 @@
 """Step 1, PSA version: minute table of the PSA files -> hourly series with quality mask, SEP flag,
-baseline, x_rel and Poisson z-score for every candidate GCR channel (NOTES §5).
+baseline, x_rel and Poisson z-score for every candidate GCR channel.
 
 Usage (from the repo root):  python scripts/01_preprocess_psa.py
 Input : data/interim/radem_psa_minutes.parquet (scripts/00_psa_to_interim.py)
@@ -14,8 +14,8 @@ Differences from the first CSV version (RADEM_data.csv, ch1-ch8 only, removed on
   present and unmasked), with its own n_valid_gcr, baseline, x_rel and z. gcr_z uses the Poisson
   formula like every channel, but it is not N(0, 1): on quiet hours of 2025 its robust std is ~1.9
   (shared counts between electron bins, var/mean 1.28, plus the slow GCR variations relative to the
-  causal baseline, NOTES §3) -> calibrate thresholds on quiet data;
-- three SEP levels (NOTES §2.5, config `psa.sep`): `sep_flag` = SEP context (ch1/ch2, excluded from
+  causal baseline) -> calibrate thresholds on quiet data;
+- three SEP levels (config `psa.sep`): `sep_flag` = SEP context (ch1/ch2, excluded from
   the baseline); `sep_gcr` = the GCR channel is above its baseline (contaminated: detectors mask these
   hours); `sep_tail` = SEP tail seen in hi2 (hours kept, FD onset uncertain);
 - valid minutes counted per detector head (preprocessing.resample_counts_by_group);
@@ -52,7 +52,7 @@ def main():
     groups = pp.channel_groups(cols)
     print(f"  {len(df):,} minutes, {len(cols)} count channels in groups {list(groups)}")
 
-    # quality mask (NOTES §5 step 3), per detector head
+    # quality mask, per detector head
     bad = pp.psa_bad_minutes(df, groups, PSA_HEADS)
     counts = df[cols].copy()
     for g, gcols in groups.items():
@@ -63,7 +63,7 @@ def main():
     grid = pp.to_minute_grid(counts)
     grid = pp.apply_exclusions(grid, cfg["excluded_periods"])
 
-    # per-channel masks (stuck counters, NOTES §2.3) and combined GCR channel (NOTES §5 step 11)
+    # per-channel masks (stuck counters) and combined GCR channel
     masked = pp.channel_mask_minutes(grid.index, cols, psa.get("channel_masks"))
     groups_h = dict(groups)
     if psa.get("gcr_combined"):
@@ -82,7 +82,7 @@ def main():
     extra["phase"] = df["phase"].astype(object).resample(rule).first().reindex(h.index).astype("category")
     extra["in_scope"] = pd.Series((h.index >= scope_lo) & (h.index < hi), index=h.index)
 
-    # derived columns (NOTES §5 steps 7-11, §2.5): sep_flag = SEP context (ch1/ch2, excluded from the
+    # derived columns: sep_flag = SEP context (ch1/ch2, excluded from the
     # baseline); baseline / x_rel / z per candidate GCR channel, never across a configuration change;
     # sep_tail = SEP tail (hi2 high), onset uncertain; sep_gcr = contamination of the GCR channel.
     # Same function as the synthetic injector (synthetic.py), so real and synthetic data share it.

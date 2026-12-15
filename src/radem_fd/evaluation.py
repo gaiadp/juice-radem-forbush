@@ -1,4 +1,4 @@
-"""Event-level evaluation and matching with NASA predictions (NOTES.md §6.4 and §8)."""
+"""Event-level evaluation and matching with NASA predictions."""
 import numpy as np
 import pandas as pd
 
@@ -50,7 +50,7 @@ def event_metrics(detected: pd.Series, reference: pd.Series, tol_h: float) -> di
             "timing_mae_h": float(m.lag_h.abs().mean()) if tp else np.nan}
 
 
-# ------------------------------------------------------------------ NASA predictions (NOTES §6.4)
+# ------------------------------------------------------------------ NASA predictions
 # match_events above is one-to-one (right for synthetic events). For the NASA predictions the matching
 # is many-to-one: several CMEs predicted within a few hours reach JUICE as one structure and give
 # one FD, which confirms all of them.
@@ -192,7 +192,7 @@ def group_table(per_pred: pd.DataFrame) -> pd.DataFrame:
 def nasa_comparison(detections: pd.DataFrame, nasa: pd.DataFrame, tol_h: float,
                     bad: pd.Series | None = None, max_bad_frac: float = 0.5,
                     group_span_h: float = 48, group_rule: str = "span") -> pd.DataFrame:
-    """Many-to-one matching of an FD catalogue with the NASA predictions (NOTES §6.4): one FD can confirm all the
+    """Many-to-one matching of an FD catalogue with the NASA predictions: one FD can confirm all the
     predictions of a burst.
 
     Args:
@@ -391,7 +391,7 @@ def shift_circular(times, offset_h: float, start, end) -> pd.DatetimeIndex:
 
 
 # ------------------------------------------------------------------------------------------------
-# Realism of the injected FDs (NOTES §6.3 "Validation plan of the injector")
+# Realism of the injected FDs
 # ------------------------------------------------------------------------------------------------
 def merge_onsets(onsets, tol_h: float = 48) -> pd.DatetimeIndex:
     """Onsets of several catalogues as one list of events: onsets within tol_h of the first one of a group
@@ -446,7 +446,7 @@ def depth_matched_sample(real, synthetic, n_per_real: int, n_bins: int = 5, rng=
 
 
 # ------------------------------------------------------------------------------------------------
-# Onset errors of two detectors on the same events (scripts/32_onset_paired.py, NOTES §8)
+# Onset errors of two detectors on the same events (scripts/32_onset_paired.py)
 # ------------------------------------------------------------------------------------------------
 def error_summary(lag) -> dict:
     """Bias and spread of signed onset errors (detector - reference, hours; NaN = missed, ignored).

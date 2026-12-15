@@ -1,4 +1,4 @@
-"""Step 12: catalogue of B2 on the real series (NOTES §7 B2): phase 1 (matched-filter bank, candidates
+"""Step 12: catalogue of B2 on the real series: phase 1 (matched-filter bank, candidates
 above the threshold) + phase 2 (Poisson fit of each candidate: onset with 68 % / 95 % profile-likelihood
 interval, depth, main-phase duration, recovery time).
 
@@ -7,13 +7,13 @@ Usage (from the repo root):
 Input : data/interim/radem_psa_hourly.parquet. Threshold: --threshold, else with --target-far the one at
         F false alarms per month of results/tables/threshold_calibration_thresholds.csv
         (scripts/11_threshold_calibration.py), else the calibrated one of config `detection.b2`
-        (0.5 per month: gcr 9.5, ch8 4.5, NOTES §7.4)
+        (0.5 per month: gcr 9.5, ch8 4.5)
 Output: results/tables/candidates_B2_<channel>.csv (or --out): one row per candidate, onsets in scope.
         Columns read by scripts/05_nasa_comparison.py and by the dataset builder (`dataset.exclude_catalogues`):
         onset, depth (NEGATIVE fraction, same sign as B1); onset = phase 2 when its fit is reliable, else
-        phase 1 (column onset_source; rule checked on V5 injections, NOTES §7 B2: mean absolute onset error
+        phase 1 (column onset_source; rule checked on V5 injections: mean absolute onset error
         11 h vs 14 h for phase 2 alone and 16 h for phase 1); plus onset_p2, onset_lo68 / hi68 / lo95 / hi95
-        (profile-likelihood intervals of phase 2: too narrow, see NOTES), depth_err, fall_h, tau_d, lr, phi,
+        (profile-likelihood intervals of phase 2: too narrow), depth_err, fall_h, tau_d, lr, phi,
         phase-1 values (onset_p1, score, p1_depth, p1_fall_h, p1_tau_d), flags reliable, fall_at_bound,
         ci_at_edge, onset_in_sep_tail, masked_frac_ci68, fit_ok; fitted background (bg_rate, bg_slope_d)
         and fit window (fit_start, fit_end), and the scan settings (sep_mask, scan_phi), read by
@@ -23,7 +23,7 @@ Output: results/tables/candidates_B2_<channel>.csv (or --out): one row per candi
         coherence_z (calibration.b2_parts: ~N(0, 1) for a real FD, |z| > 3 = the two detector heads
         disagree).
 For the dataset builder: --threshold 6 --out results/tables/candidates_B2_gcr_low.csv (config
-`dataset.exclude_catalogues` with labels_only: true = ignore labels only, NOTES §6.3).
+`dataset.exclude_catalogues` with labels_only: true = ignore labels only).
 """
 import argparse
 import sys

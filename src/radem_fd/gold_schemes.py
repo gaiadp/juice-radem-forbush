@@ -1,4 +1,4 @@
-"""Other ways to count the votes of the labelling quiz (scripts/34_gold_schemes.py, NOTES §6.3 "Other vote counts").
+"""Other ways to count the votes of the labelling quiz (scripts/34_gold_schemes.py).
 
 The gold set (`gold_set.consensus`) gives one vote to every annotator who checked the panel, all votes
 equal, and calls an event an FD (certain + probable) if more than half of them marked it. Here the same events are

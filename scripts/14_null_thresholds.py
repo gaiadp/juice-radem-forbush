@@ -1,4 +1,4 @@
-"""Step 14: thresholds of B0 / B1 / B2 on the null data (NOTES §7.4), compared with the mirror test of
+"""Step 14: thresholds of B0 / B1 / B2 on the null data, compared with the mirror test of
 scripts/11_threshold_calibration.py.
 
 Null data = the real hourly series, unchanged, every detector in its normal configuration (as the `null`

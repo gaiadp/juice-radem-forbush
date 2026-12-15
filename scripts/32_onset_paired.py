@@ -1,4 +1,4 @@
-"""Step 32: onset errors of the detectors compared on the same gold events (NOTES §8 "Onset errors, paired").
+"""Step 32: onset errors of the detectors compared on the same gold events.
 
 The summary table (script 21) gives, for every detector, the onset MAE on the certain + probable gold events it finds.
 The detectors find different events, so the MAEs are not on the same events and carry no interval. Here, for the

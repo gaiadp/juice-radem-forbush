@@ -1,4 +1,4 @@
-"""B0: the tutors' method (Adel) on daily sums of one GCR channel (NOTES §7).
+"""B0: the tutors' method (Adel) on daily sums of one GCR channel.
 
 Definition reconstructed from the data embedded in Adel's html plots (baseline and deviation reproduced
 in all 154 plots of 2025):
@@ -12,7 +12,7 @@ in all 154 plots of 2025):
 - deviation = daily value / baseline - 1 on the days after D, up to the day of t_pred + 14 d (the last
   one is partial).
 
-Two versions (NOTES §7):
+Two versions:
 - literal: as above, from the hourly table (hours below the coverage cut of the hourly table count as
   0; this differs from Adel's minute sums only on the days at the edges of a gap);
 - gaps: daily rate over the valid minutes (x 1440, counts per day), days with coverage < min_coverage

@@ -1,5 +1,5 @@
 """Step 27: good matches and lag histograms of the NASA groups of predictions, per detector
-(material for the tutors; NOTES §6.4).
+(material for the tutors).
 
 Usage (from the repo root, after scripts/05_nasa_comparison.py on each catalogue):
     python scripts/27_nasa_lag_distribution.py [--names B1_gcr B2_gcr M1_m1_v4_far1] [--tol 24]

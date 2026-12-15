@@ -1,4 +1,4 @@
-"""Step 2b: B0 catalogue, the tutors' method on daily sums of ch8 (src/radem_fd/baseline_b0.py, NOTES §7), for the
+"""Step 2b: B0 catalogue, the tutors' method on daily sums of ch8 (src/radem_fd/baseline_b0.py), for the
 B0 row of the comparison table (scripts 05, 19, 21).
 
 Usage (from the repo root):
@@ -11,7 +11,7 @@ Output: results/tables/candidates_B0_<mode>_<channel>.csv (or --out): onset (sta
 
 The gaps version uses the same functions and parameters (config `b0`) as the detector "B0 ch8" of
 scripts/11_threshold_calibration.py and 14_null_thresholds.py, without a SEP mask: at -2 % it is at 0.5 false alarms
-per month on the mirror test, like B1 at -3.5 % and B2 at T 9.5 (NOTES §7.4). Script 21 reads its synthetic recall
+per month on the mirror test, like B1 at -3.5 % and B2 at T 9.5. Script 21 reads its synthetic recall
 from the script-11 table (catalogue name B0_gaps_ch8 -> detector "B0 ch8"); the literal version has none.
 Next: python scripts/05_nasa_comparison.py --candidates results/tables/candidates_B0_gaps_ch8.csv, then 19 and 21.
 """

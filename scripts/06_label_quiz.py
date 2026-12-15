@@ -8,7 +8,7 @@ Output: results/label_quiz/label_quiz_<version>.html  (opens in any browser, no 
 The page shows the data in panels of `panel_days` + `tail_days` (FD onsets are marked only in the last
 `step_days` before the tail, so every day of the period is labelled once): the GCR channels relative to the
 panel median, the SEP channels on a log scale and the data gaps. It shows no NASA prediction, no detector output, no SEP
-flag and no date (blind labelling, NOTES §6.3): panels in random order with random codes, x axis in days of the panel.
+flag and no date (blind labelling): panels in random order with random codes, x axis in days of the panel.
 Answers are kept in the browser, sent to the online collector ("Send answers", if `collector_url` is set in
 config/local.yaml; scripts/apps_script/label_quiz_collector.gs) and/or exported as one CSV per annotator
 ("Download answers"). export_token is never written in the page.

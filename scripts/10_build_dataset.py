@@ -1,4 +1,4 @@
-"""Step 10: synthetic training set for B2 thresholds, M1 and M2 (NOTES §6.3 "Dataset builder", §7.1, §7.4).
+"""Step 10: synthetic training set for B2 thresholds, M1 and M2.
 
 No train/val/test split: months are assigned to `dataset.n_folds` cross-validation folds (group k-fold);
 models are tuned on the folds, retrained on all of them and tested on the real gold set (quiz) + NASA.

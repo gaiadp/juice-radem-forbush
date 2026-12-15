@@ -1,4 +1,4 @@
-"""Step 26: noise model of the gcr rate for B2 "whitened" (prewhitened matched filter, NOTES §7 B2).
+"""Step 26: noise model of the gcr rate for B2 "whitened" (prewhitened matched filter).
 
 Estimates, on the in-scope hours without SEP flags, the autocovariance of the relative deviations from a
 27-day centred median, splits it into counting noise (white, lag 0 only) and slow GCR variations (red), fits

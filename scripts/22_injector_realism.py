@@ -1,5 +1,5 @@
-"""Step 22: realism of the injected FDs seen through the M1 features (NOTES §6.3 "Validation plan of the injector",
-check 1): a classifier is trained to tell real FDs from synthetic ones; ROC AUC ~0.5 = no visible difference.
+"""Step 22: realism of the injected FDs seen through the M1 features (check 1 of the
+validation of the injector): a classifier is trained to tell real FDs from synthetic ones; ROC AUC ~0.5 = no visible difference.
 
 Real FDs, two sets (one row of results each):
   catalogues  union of results/tables/candidates_B1_gcr.csv and candidates_B2_gcr.csv (onsets within 48 h = one event,

@@ -1,4 +1,4 @@
-"""Synthetic training set for B2 thresholds, M1 and M2 (dataset builder, NOTES §6.3, §7.1, §7.4).
+"""Synthetic training set for B2 thresholds, M1 and M2 (dataset builder).
 
 Real hourly RADEM data are the hosts; FDs / SEPs are injected with the V5 injector (synthetic.py v2)
 and baselines / flags are recomputed with the code of the real pipeline (synthetic.rederive).
@@ -20,7 +20,7 @@ Main ideas (decision 24/11: cross-validation on synthetic data, real test = gold
 - **Window types** (decision 24/11): FD (+ SEP before with p 0.5, + second FD with p 0.15), SEP-only and
   plain (no injection) in the proportions of the config, hosts sampled uniformly over all allowed visible
   spans. Null data = the real hourly table of every month with its fold, unchanged, never filtered by the
-  real-event catalogues (false-alarm rate, NOTES §7.4).
+  real-event catalogues (false-alarm rate).
 - **Real events** come from catalogue files listed in the config (B1, B2 at a low threshold, gold-set
   events once the quiz is done). Events of every catalogue make the anchors near them *ignore* in every
   window. Those of the catalogues without `labels_only` are also kept out of the hosts (FD onsets at
@@ -205,7 +205,7 @@ def visible_starts(h: pd.DataFrame, blocks: pd.DataFrame, dc: dict) -> pd.DataFr
 # ----------------------------------------------------------------------------------------------------
 def anchor_labels(times, events: pd.DataFrame, real_onsets=(), pos_h: float = 6, ignore_h: float = 24,
                   min_depth: float = 0.02, real_ignore_h: float = 48, depth_col: str = "depth_gcr") -> np.ndarray:
-    """Label of every anchor hour (NOTES §7.1). Hours near a shallow or real event are ignored rather than negative,
+    """Label of every anchor hour. Hours near a shallow or real event are ignored rather than negative,
     so that the model is not taught that an FD is not an FD.
 
     Args:
@@ -402,7 +402,7 @@ def prepare(h: pd.DataFrame, cfg: dict, real: pd.DataFrame) -> tuple[pd.DataFram
 
 
 def _mirror_hosts(h: pd.DataFrame, dc: dict) -> pd.DataFrame | None:
-    """Host table of the mirror windows (hard negatives, NOTES §6.3): GCR counts reflected around their slow
+    """Host table of the mirror windows (hard negatives): GCR counts reflected around their slow
     reference (calibration.mirror_table), with every SEP-flagged hour left out of the reference. None if the
     dataset has no mirror window."""
     if _counts(dc)["mirror"] == 0:
@@ -472,7 +472,7 @@ def _window_record(wid, typ, t, vs, ve, evs, sep, wr, real, dc, block_of, fold_o
 
 def _null_table(h: pd.DataFrame, blocks: pd.DataFrame, real: pd.DataFrame, dc: dict) -> pd.DataFrame:
     """Real in-scope hours of every month block with its fold, and `near_real`: within negative_clear_d of a known
-    real event, where a detection is not a false alarm (NOTES §7.4)."""
+    real event, where a detection is not a false alarm."""
     null = []
     for _, b in blocks.iterrows():
         seg = h.loc[(h.index >= b["start"]) & (h.index < b["end"]) & h["in_scope"].astype(bool), SAVE_COLS].copy()

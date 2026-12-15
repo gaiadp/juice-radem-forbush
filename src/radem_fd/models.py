@@ -1,7 +1,7 @@
-"""ML models (NOTES.md §7). Trained on SYNTHETIC labelled windows (dataset builder), tested on the real gold set.
+"""ML models. Trained on SYNTHETIC labelled windows (dataset builder), tested on the real gold set.
 
-- M1: HistGradientBoosting on the window features of `features.py` (NOTES §7.2), group k-fold on the month
-  folds of the dataset, out-of-fold scores at every hour (NOTES §7.1).
+- M1: HistGradientBoosting on the window features of `features.py`, group k-fold on the month
+  folds of the dataset, out-of-fold scores at every hour.
 - M2: 1D CNN (PyTorch): src/radem_fd/m2.py, scripts/23_train_m2.py.
 """
 from __future__ import annotations

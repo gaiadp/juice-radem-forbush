@@ -1,4 +1,4 @@
-"""M2: fully convolutional 1D CNN on the hourly series (NOTES §7 M2 row, §7.1).
+"""M2: fully convolutional 1D CNN on the hourly series.
 
 One crop = 14 days of hours (the visible span of a synthetic window, or a piece of the real series). Input
 channels per hour (`crop_inputs`):

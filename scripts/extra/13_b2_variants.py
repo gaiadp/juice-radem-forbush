@@ -1,4 +1,4 @@
-"""Step 13: variants of the SEP flags and of B2 compared at the same false-alarm rate (NOTES §7.4), with the
+"""Step 13: variants of the SEP flags and of B2 compared at the same false-alarm rate, with the
 method of scripts/11_threshold_calibration.py: thresholds from the mirror test, recall on V5 injections.
 Every variant sees the SAME injected windows (paired comparison). No label is used: neither NASA nor
 the tutors' tables.
@@ -29,7 +29,7 @@ recovers), sep_flag masked as well as sep_gcr, quadratic local background, coher
 electron depths disagree, |coherence_z| > 3 or > 4, calibration.b2_parts), whitened (noise model of the slow
 GCR variations in the fit, config detection.b2_noise, scripts/extra/26_b2_noise_model.py; finer threshold grid,
 its T being ~N(0, 1) on quiet hours).
-Run of 29/11 (with the previous defaults as reference, NOTES §7 B2): fallback = no change on the
+Run of 29/11 (with the previous defaults as reference): fallback = no change on the
 injections, one real candidate less (19/01/2026); no 100 h = better or equal at every rate; ch1
 extension, sep_flag mask, shape filter, quadratic background = more FDs lost than gained.
 """
@@ -76,7 +76,7 @@ CONFIGS = ([(B1, v) for v in FLAG_VARIANTS] + [(B2, v) for v in FLAG_VARIANTS] +
      "current"),
     (cal.Detector("B2 gcr coherence 4", "B2", "gcr", cal.B2_THRESHOLDS, mask=("sep_gcr",), coherence_max=4.0),
      "current"),
-    # whitened: noise model of the slow GCR variations in the fit (config detection.b2_noise, NOTES §7 B2)
+    # whitened: noise model of the slow GCR variations in the fit (config detection.b2_noise)
     (cal.Detector("B2 gcr whitened", "B2", "gcr", WHITENED_THRESHOLDS, mask=("sep_gcr",), whiten=True), "current"),
     # B2 OR whitened B2: max of the two scores in units of their robust std on quiet hours
     (cal.Detector("B2 gcr or whitened", "B2", "gcr", COMBINED_THRESHOLDS, mask=("sep_gcr",), combine_whitened=True),

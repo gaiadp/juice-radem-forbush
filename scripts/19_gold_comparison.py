@@ -1,10 +1,10 @@
-"""Step 19: compare detector catalogues with the gold set of the quiz (NOTES §6.3, §8).
+"""Step 19: compare detector catalogues with the gold set of the quiz.
 
 For every catalogue (CSV with a column `onset`), inside the labelled parts of the checked panels:
 recall on the certain / certain + probable / all gold events (one-to-one, onsets within +-`gold.match_tol_h`),
 onset lag vs the gold onset (detector - gold), and precision: candidates near a certain / probable event (agreed),
 near an uncertain one (minority) or with no mark near them (none). Bootstrap 95 % intervals.
-Compare detectors at the same false-alarm rate (NOTES §7.4): a catalogue with a laxer threshold has a higher
+Compare detectors at the same false-alarm rate: a catalogue with a laxer threshold has a higher
 recall and a lower precision by construction.
 
 Usage (from the repo root), after scripts/18_gold_set.py:

@@ -5,7 +5,7 @@ Online: the page sends its rows to the Apps Script collector (scripts/apps_scrip
 Manual fallback: the CSV downloaded from the page ("Download answers"), e-mailed by the annotator.
 An annotator can send more than once (or send and also e-mail the CSV): only the last send counts. The page keeps
 the same `submission_id` when it sends again (browser storage), so a send is identified by its `received_utc`.
-Onset and minimum are in hours from the panel start; dates come from the key file (NOTES §6.3).
+Onset and minimum are in hours from the panel start; dates come from the key file.
 """
 import io
 import re

@@ -18,14 +18,12 @@ comparison with them would be circular. So:
 **Detectors**, all compared at the same false-alarm rate: B0 (the tutors' method, daily sums of one channel), B1
 (threshold on the hourly rate of a combined, less noisy channel), B2 (matched filter for the FD shape), M1 (gradient
 boosting on 40 window features, the final detector), a logistic regression on the same features (linear baseline of
-M1) and M2 (1D CNN on the hourly series). The main figures are in [`results/figures/main/`](results/figures/main/),
-the method and every decision in [`NOTES.md`](NOTES.md).
+M1) and M2 (1D CNN on the hourly series). The main figures are in [`results/figures/main/`](results/figures/main/).
 
 ## Repository structure
 
 ```
 ├── README.md
-├── NOTES.md                  # method and decisions, with date and source
 ├── environment.yml           # conda environment (exact versions); requirements.txt: the same for pip
 ├── config/
 │   ├── default.yaml          # every parameter (period, channels, thresholds, models) and the default data paths
@@ -140,18 +138,19 @@ multithreaded sums of the boosting and of PyTorch differ.
 | 9 | `python scripts/15_m1_features.py` | the 40 window features | ~2.5 min |
 | 10 | `python scripts/16_train_m1.py --eval-saved` | M1: held-out scores, average precision, real series | – |
 | 11 | `python scripts/16_train_m1.py --model logreg --m1-version m1_v4_logreg --eval-saved` | logistic baseline | – |
-| 12 | `python scripts/23_train_m2.py --eval-saved` | M2: held-out scores, real series (training: ~45 min) | – |
-| 13 | `python scripts/20_m1_catalogue.py`, `... --m1-version m1_v4_logreg`, `... --detector M2` | catalogues of M1, LR, M2 with as many candidates as B1 and B2 | – |
-| 14 | `python scripts/05_nasa_comparison.py --candidates FILE` for every catalogue (loop below) | NASA predictions confirmed, vs chance | ~1 min |
-| 15 | `python scripts/19_gold_comparison.py` | recall and precision on the gold set | – |
-| 16 | `python scripts/33_heldout_rules.py` | recall of B0, B1, B2 on the same synthetic FDs as M1 | ~15–20 min |
-| 17 | `python scripts/21_summary_table.py` | summary table of every detector → `results/tables/summary_comparison.csv` | – |
-| 18 | `python scripts/32_onset_paired.py` | onset errors of the detectors on the same gold events | – |
-| 19 | `python scripts/25_superposed_epoch.py` | average rate around the NASA predictions | – |
-| 20 | `python scripts/30_main_figures.py` | main figures → `results/figures/main/` | – |
-| 21 | `python scripts/35_final_catalogue.py` | final catalogue, table of the NASA cases | – |
+| 12 | `python scripts/16_train_m1.py --only-families b2 --m1-version m1_v4_b2only` and `python scripts/16_train_m1.py --only-families drop asymmetry coherence quality b2 --m1-version m1_v4_noSEP` | ablations of M1: the 4 B2 features only; every feature except the 7 SEP ones (retrained, models not versioned) | – |
+| 13 | `python scripts/23_train_m2.py --eval-saved` | M2: held-out scores, real series (training: ~45 min) | – |
+| 14 | `python scripts/20_m1_catalogue.py --far 0.5 1`, the same with `--m1-version m1_v4_logreg`, `--m1-version m1_v4_b2only`, `--m1-version m1_v4_noSEP` and `--detector M2` | catalogues of M1, LR, the two ablations and M2: at 0.5 and 1 false alarm per month and with as many candidates as B1 and B2 | – |
+| 15 | `python scripts/05_nasa_comparison.py --candidates FILE` for every catalogue (loop below) | NASA predictions confirmed, vs chance | ~1 min |
+| 16 | `python scripts/19_gold_comparison.py` | recall and precision on the gold set | – |
+| 17 | `python scripts/33_heldout_rules.py` | recall of B0, B1, B2 on the same synthetic FDs as M1 | ~15–20 min |
+| 18 | `python scripts/21_summary_table.py` | summary table of every detector → `results/tables/summary_comparison.csv` | – |
+| 19 | `python scripts/32_onset_paired.py` | onset errors of the detectors on the same gold events | – |
+| 20 | `python scripts/25_superposed_epoch.py` | average rate around the NASA predictions | – |
+| 21 | `python scripts/30_main_figures.py` | main figures → `results/figures/main/` | – |
+| 22 | `python scripts/35_final_catalogue.py` | final catalogue, table of the NASA cases | – |
 
-Loop of step 14 (every catalogue except the low-threshold ones):
+Loop of step 15 (every catalogue except the low-threshold ones):
 ```bash
 for f in results/tables/candidates_*.csv; do case $f in *_low.csv) ;; *) python scripts/05_nasa_comparison.py --candidates "$f";; esac; done
 ```

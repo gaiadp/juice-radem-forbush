@@ -1,5 +1,5 @@
 /**
- * Collector of the labelling-quiz answers (scripts/06_label_quiz.py, NOTES §6.3).
+ * Collector of the labelling-quiz answers (scripts/06_label_quiz.py).
  *
  * Google Apps Script bound to a Google Sheet, deployed as a Web app
  * (Deploy > New deployment > Web app; Execute as: Me; Who has access: Anyone).

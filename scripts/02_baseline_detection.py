@@ -4,25 +4,25 @@ Usage (from the repo root):
     python scripts/02_baseline_detection.py [--channel ch8] [--threshold X] [--min-duration-h 12]
                                             [--smooth-h 24] [--sep-mask gcr|context|none] [--out FILE]
 --threshold: default = the calibrated one of config `detection.b1` for the channel (0.5 false alarms per
-month: gcr -3.5 %, ch8 -4.75 %, NOTES §7.4); other channels need --threshold.
+month: gcr -3.5 %, ch8 -4.75 %); other channels need --threshold.
 Input : data/interim/radem_psa_hourly.parquet (scripts/01_preprocess_psa.py). Only the main scope is
-        used (column `in_scope`, NOTES §1.4).
+        used (column `in_scope`).
 Output: results/tables/candidates_B1_<channel>.csv (or --out): one row per candidate + the B1 parameters
         used. For the ignore labels of the dataset builder: --channel gcr --threshold -0.02
         --out results/tables/candidates_B1_gcr_low.csv (same mirror false-alarm rate as the B2 catalogue
-        at T > 6, ~1.5 per month; config `dataset.exclude_catalogues`, NOTES §6.3).
+        at T > 6, ~1.5 per month; config `dataset.exclude_catalogues`).
 Figures of the candidates: scripts/extra/04_plot_candidates.py. Comparison with the NASA predictions:
 scripts/05_nasa_comparison.py (the detector never sees NASA).
 
 --channel: any channel with an `_xrel` column (config `psa.gcr_candidates`, or `gcr` = combined
-channel). e8, cu4, cu5 are masked from 02/11 and 02/12/2025 (stuck counters, NOTES §2.3).
+channel). e8, cu4, cu5 are masked from 02/11 and 02/12/2025 (stuck counters).
 
-SEP (NOTES §2.5): by default the hours with `sep_gcr` (GCR channel contaminated) are removed before
+SEP: by default the hours with `sep_gcr` (GCR channel contaminated) are removed before
 smoothing; `--sep-mask context` uses the old ch1/ch2 flag, which also covers whole FD days and misses
 the January and October FDs. Candidates whose onset falls in an SEP tail (`sep_tail`) are marked
 `onset_in_sep_tail` = True: their onset is uncertain.
 
-Known limitation (NOTES §7): onset = first hour of the 24 h centred mean below the threshold (the
+Known limitation: onset = first hour of the 24 h centred mean below the threshold (the
 centring moves it earlier, the threshold later than the start of the drop).
 """
 import argparse
@@ -47,7 +47,7 @@ def main():
     ap.add_argument("--smooth-h", type=int, default=24)
     ap.add_argument("--sep-mask", choices=["gcr", "context", "none"], default="gcr",
                     help="hours removed before smoothing: sep_gcr (default, contamination of the GCR "
-                         "channel), sep_flag (old ch1/ch2 context flag) or none (NOTES §2.5)")
+                         "channel), sep_flag (old ch1/ch2 context flag) or none")
     ap.add_argument("--out", default=None, help="output file (default results/tables/candidates_B1_<channel>.csv)")
     args = ap.parse_args()
 
@@ -74,7 +74,7 @@ def main():
                                       min_periods=int(0.75 * args.smooth_h)).mean()
     cand = threshold_detector(x, args.threshold, args.min_duration_h)
     cand.insert(0, "channel", args.channel)
-    if "sep_tail" in h.columns:  # onset inside an SEP tail -> uncertain (NOTES §2.5)
+    if "sep_tail" in h.columns:  # onset inside an SEP tail -> uncertain
         cand["onset_in_sep_tail"] = h["sep_tail"].reindex(cand["onset"]).fillna(False).to_numpy(dtype=bool)
     # B1 parameters, so that the figures (scripts/extra/04_plot_candidates.py) redraw the same curve
     cand["threshold"], cand["min_duration_h"] = args.threshold, args.min_duration_h

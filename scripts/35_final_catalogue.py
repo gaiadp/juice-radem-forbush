@@ -1,5 +1,4 @@
-"""Step 35: final FD catalogue and the NASA cases it confirms, for the ESA tutors (src/radem_fd/final_catalogue.py,
-NOTES §6.4).
+"""Step 35: final FD catalogue and the NASA cases it confirms, for the ESA tutors (src/radem_fd/final_catalogue.py).
 
 For every detector of config `final.detectors` (keys of `figures.detectors`: their catalogue and its script-05 table):
 - the final catalogue: every FD with its shape (depth below the pre-event level, minimum, main phase, recovery), SEP

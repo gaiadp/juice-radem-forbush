@@ -1,4 +1,4 @@
-"""Step 25: superposed epoch analysis of the gcr rate around the NASA predicted arrivals at JUICE (NOTES §6.4).
+"""Step 25: superposed epoch analysis of the gcr rate around the NASA predicted arrivals at JUICE.
 
 Question: only ~1/3 of the Impact predictions have a detected FD near them. For the others, either (A) a small FD
 is there but below the detection limit, or (B) there is no FD at JUICE. One event cannot tell; the average over

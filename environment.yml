@@ -19,7 +19,7 @@ dependencies:
   - pyarrow=26.0.1        # Parquet files in data/interim/
   # ML
   - scikit-learn=1.9.1
-  - pytorch=2.14.1        # 1D-CNN (see NOTES.md §7)
+  - pytorch=2.14.1        # 1D-CNN
   # Dev
   - jupyter=1.1.1
   - ipykernel=7.4.0

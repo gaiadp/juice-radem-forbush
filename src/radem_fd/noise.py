@@ -1,4 +1,4 @@
-"""Noise model of the GCR rate for B2 "whitened" (prewhitened matched filter, NOTES §7 B2).
+"""Noise model of the GCR rate for B2 "whitened" (prewhitened matched filter).
 
 The hourly relative deviations x_t = y_t / ref_t - 1 of a GCR channel (ref = centred rolling median over a
 solar rotation) have two parts: counting noise, independent from hour to hour (white), and the slow GCR

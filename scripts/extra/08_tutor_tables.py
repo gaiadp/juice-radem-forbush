@@ -1,5 +1,5 @@
-"""Step 8: the tutors' tables in clean form, for the comparison with our gold set AFTER the blind labelling
-(NOTES §3, §6.3).
+"""Step 8: the tutors' tables in clean form, for the comparison with our gold set AFTER the blind labelling.
+
 
 Usage (from the repo root):  python scripts/extra/08_tutor_tables.py
 Input : Adel's matching table and the backward catalogue (config paths `tutors_matching_xlsx`,

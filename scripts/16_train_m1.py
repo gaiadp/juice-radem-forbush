@@ -1,9 +1,9 @@
-"""Step 16: train M1 (NOTES §7, §7.1) by group k-fold on the month folds of the synthetic dataset.
+"""Step 16: train M1 by group k-fold on the month folds of the synthetic dataset.
 
 For every fold k: HistGradientBoosting trained on the training anchors of the other folds (all positives,
 one negative every 3 h, no ignore anchors), then scores at every hour of the held-out windows and of the
 held-out null data (real hours) -> out-of-fold score series for the peak picking, the threshold at a fixed
-false-alarm rate and the recall vs depth (common evaluation, NOTES §7.4). Also: average precision on the
+false-alarm rate and the recall vs depth (common evaluation). Also: average precision on the
 training and held-out anchors, and permutation importance per feature and per family on the held-out anchors.
 
 Usage (from the repo root):

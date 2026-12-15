@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 
-# ---------------------------------------------------------------- PSA hourly table (NOTES §5, §7)
+# ---------------------------------------------------------------- PSA hourly table
 # Validated categorical palette (fixed order) and neutral tones.
 _BLUE, _BLUE_LIGHT, _ORANGE = "#2a78d6", "#9ec5f4", "#eb6834"
 _VIOLET, _RED, _GREEN = "#6250d6", "#e34948", "#008300"
@@ -133,7 +133,7 @@ def _mark_predictions(ax, predictions: pd.DataFrame | None, a, b):
     for t, g in p.groupby("predicted_impact_time"):
         for x in ax:
             x.axvline(t, color=_INK, lw=0.9, ls=(0, (4, 3)), zorder=5)
-        # ±24 h matching tolerance (NOTES §6.4)
+        # ±24 h matching tolerance
         ax[2].plot([t - pd.Timedelta("24h"), t + pd.Timedelta("24h")], [ybar, ybar], color=_MUTED,
                    lw=2.2, alpha=0.6, solid_capstyle="butt", zorder=5)
         types = "+".join(_TYPE_SHORT.get(s, s) for s in g["impact_type"])
@@ -170,7 +170,7 @@ def plot_psa_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befo
                    onset_in_sep_tail: bool = False, predictions: pd.DataFrame | None = None,
                    threshold: float = -0.03, smooth_h: int = 24, sep_mask: str | None = "sep_gcr",
                    title: str | None = None):
-    """Quick-look of the PSA hourly table around `t0` (layout of the tutors' plots, NOTES §7):
+    """Quick-look of the PSA hourly table around `t0` (layout of the tutors' plots):
 
     (1) SEP context: ch1 and hi2 relative to their typical level (median of the quiet hours of the whole table), log
         scale; grey = `sep_flag` hours.
@@ -298,7 +298,7 @@ def plot_b2_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befor
                   note: str | None = None, interval68: tuple | None = None,
                   interval95: tuple | None = None, onset_in_sep_tail: bool = False,
                   predictions: pd.DataFrame | None = None, title: str | None = None):
-    """Quick-look of a B2 candidate (NOTES §7 B2), same layout and shading as plot_psa_event:
+    """Quick-look of a B2 candidate, same layout and shading as plot_psa_event:
 
     (1) SEP context (as plot_psa_event).
     (2) hourly and 6 h rate of `channel`, with the phase-2 fit; its minimum is marked, and the depth, main phase and
@@ -359,7 +359,7 @@ def plot_m1_event(h: pd.DataFrame, t0: pd.Timestamp, channel: str = "gcr", befor
                   after_d: float = 10, onset: pd.Timestamp | None = None, score: pd.Series | None = None,
                   threshold: float | None = None, others: dict | None = None,
                   predictions: pd.DataFrame | None = None, title: str | None = None):
-    """Quick-look of an M1 candidate (NOTES §7), same layout and shading as plot_psa_event:
+    """Quick-look of an M1 candidate, same layout and shading as plot_psa_event:
 
     (1) SEP context (as plot_psa_event).
     (2) hourly and 6 h rate of `channel` with the causal baseline (the level M1 does not use directly: its features

@@ -1,4 +1,4 @@
-"""Step 9: comparison of synthetic-FD injectors (NOTES §6.3): which one gives the RANGE of cases the
+"""Step 9: comparison of synthetic-FD injectors: which one gives the RANGE of cases the
 models must learn, not the most "ideal" FDs.
 
 Usage (from the repo root; one variant per run, ~1 min each, then the summary):

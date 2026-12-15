@@ -1,4 +1,4 @@
-"""Step 21: one table with every comparison of the detector catalogues (NOTES §8).
+"""Step 21: one table with every comparison of the detector catalogues.
 
 One row per catalogue (results/tables/candidates_*.csv, the low-threshold B2 one excluded):
 - real series: number of candidates and candidates per month;

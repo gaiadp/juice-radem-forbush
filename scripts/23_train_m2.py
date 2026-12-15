@@ -1,4 +1,4 @@
-"""Step 23: train M2 (1D CNN, src/radem_fd/m2.py, NOTES §7) by group k-fold on the month folds of the synthetic dataset.
+"""Step 23: train M2 (1D CNN, src/radem_fd/m2.py) by group k-fold on the month folds of the synthetic dataset.
 
 For every held-out fold k: a network is trained on the 14-day windows of the other folds (all hours with a label,
 `m2.edge_h` hours at both ends left out of the loss), then it scores every hour of the held-out windows. Scores are
