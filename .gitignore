@@ -27,6 +27,7 @@ results/for_tutors/
 # tables behind the main numbers (README)
 !results/tables/summary_comparison.csv
 !results/tables/heldout_rules_recall.csv
+!results/tables/heldout_paired.csv
 !results/tables/gold_onset_errors.csv
 !results/tables/gold_onset_paired.csv
 !results/tables/gold_schemes_metrics.csv

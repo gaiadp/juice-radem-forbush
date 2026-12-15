@@ -321,6 +321,22 @@ def sign_test_p(x) -> float:
     return float(min(1.0, pk[pk <= pk[k] * (1 + 1e-9)].sum()))
 
 
+def paired_counts(hit_a, hit_b) -> dict:
+    """Two detectors on the same events: how many each finds alone, and the exact McNemar test (sign test on the
+    events found by one detector only; the events found by both or by neither carry no information on which is
+    better).
+
+    Args:
+        hit_a, hit_b: detected or not, one value per event, same events in the same order.
+    Returns:
+        both, only_a, only_b, neither (counts) and p_mcnemar (two-sided; NaN if no event is found by one only).
+    """
+    a, b = np.asarray(hit_a, dtype=bool), np.asarray(hit_b, dtype=bool)
+    only_a, only_b = int((a & ~b).sum()), int((~a & b).sum())
+    return {"both": int((a & b).sum()), "only_a": only_a, "only_b": only_b, "neither": int((~a & ~b).sum()),
+            "p_mcnemar": sign_test_p(np.r_[np.ones(only_a), -np.ones(only_b)])}
+
+
 def fd_profile(h: pd.DataFrame, onset, channel: str = "gcr", smooth_h: int = 24, after_d: float = 8,
                pre_h: int = 72, mask: str = "sep_gcr", min_valid: float = 0.5) -> dict:
     """Shape of an FD from the hourly table, for the detailed event figures and table.

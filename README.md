@@ -142,7 +142,7 @@ bit-identical across machines, because the multithreaded sums of the boosting an
 | 14 | `python scripts/20_m1_catalogue.py --far 0.5 1`, the same with `--m1-version m1_v4_logreg`, `--m1-version m1_v4_b2only`, `--m1-version m1_v4_noSEP` and `--detector M2` | catalogues of M1, LR, the two ablations and M2: at 0.5 and 1 false alarm per month and with as many candidates as B1 and B2 | – |
 | 15 | `python scripts/05_nasa_comparison.py --candidates FILE` for every catalogue (loop below) | NASA predictions confirmed, vs chance | ~10 min (24 catalogues) |
 | 16 | `python scripts/19_gold_comparison.py` | recall and precision on the gold set | – |
-| 17 | `python scripts/33_heldout_rules.py` | recall of B0, B1, B2 on the same synthetic FDs as M1 | ~4.5 min |
+| 17 | `python scripts/33_heldout_rules.py` | recall of B0, B1, B2 on the same synthetic FDs as M1, and paired comparison with M1 (McNemar) | ~4.5 min |
 | 18 | `python scripts/21_summary_table.py` | summary table of every detector → `results/tables/summary_comparison.csv` | – |
 | 19 | `python scripts/32_onset_paired.py` | onset errors of the detectors on the same gold events | – |
 | 20 | `python scripts/25_superposed_epoch.py` | average rate around the NASA predictions | ~1 min |
@@ -178,24 +178,34 @@ Get-ChildItem results/tables/candidates_*.csv | Where-Object { $_.BaseName -notl
 - `scripts/hash_outputs.py snapshot OUT.json PATH...` / `compare A.json B.json`: sha256 of every output, to check
   that a change of the code leaves the results unchanged.
 
-## From the report to the code
+## From the code to the report
+
+Sections, figures, tables and appendices as numbered in the report; tables in `results/tables/` unless a folder is
+given. The file marked * is not versioned: it is rebuilt by the script.
 
 | Report | Script | File |
 |---|---|---|
-| Fig. 1 (overview, one FD in detail) | 30, from 01, 18, 02, 12, 20 | `results/figures/main/fig_overview.*` |
+| Sec. II and App. A: combined channel `gcr`, choice of the channels | 03, from 00, 01 | `chsel_*.csv`* |
+| Fig. 1 (overview, one FD in detail) | 30, from 01, 02, 12, 18, 20 | `results/figures/main/fig_overview.*` |
+| Sec. III: gold set, agreement of the experts (Cohen's kappa) | 18 | `results/label_quiz/gold/gold_events.csv`, `agreement.csv` |
+| Table I | 21, from 02, 02b, 05, 12, 16, 18, 20, 23, 33 | `summary_comparison.csv`, rows `B0_gaps_ch8`, `B1_gcr`, `B2_gcr`, `M1_m1_v4_logreg_n18_as_B2_gcr`, `M1_m1_v4_n18_as_B2_gcr`, `M2_m2_v1_n18_as_B2_gcr` |
 | Fig. 2 (detectors at the same number of candidates) | 30, from 21 | `results/figures/main/fig_detectors.*` |
-| Fig. 3 (superposed epoch) | 30, from 25 | `results/figures/main/fig_epoch.*` |
-| Table I (synthetic recall, gold set, NASA) | 21, from 05, 16, 19, 20, 23, 33 | `results/tables/summary_comparison.csv` |
-| Training vs held-out average precision | 16, 23 | `results/tables/m1_cv_metrics_m1_v4*.csv`, `m2_cv_metrics_m2_v1.csv` |
-| Onset errors on the same gold events | 32 | `results/tables/gold_onset_errors.csv`, `gold_onset_paired.csv` |
-| Realism of the injected FDs (AUC) | 22 | `results/tables/injector_realism_summary.csv` |
-| Superposed epoch numbers | 25 | `results/tables/superposed_epoch_summary.csv` |
-| Agreement of the experts (Cohen's kappa) | 18 | `results/label_quiz/gold/agreement.csv` |
-| Appendix: hyper-parameters of M1 | 17 | `results/tables/m1_hyperparams_summary_m1_v4.csv` |
-| Appendix: votes counted in other ways | 34 | `results/tables/gold_schemes_metrics.csv` |
-| Appendix: NASA tolerance | 05 | `results/tables/nasa_vs_<catalogue>_summary.csv` |
-| Appendix: NASA cases of the final detector | 35 | `results/tables/final_M1_nasa_cases.{csv,tex}` |
-| Appendix: EDAC counters | notebooks 03, 03b | `notebooks/03_edac_quicklook.ipynb`, `03b_edac_events.ipynb` |
+| Sec. V: synthetic recall of B0, B1, B2 on the same FDs as M1 | 33 | `heldout_rules_recall.csv` |
+| Sec. V: M1 vs B1 on the same FDs (222 vs 98, McNemar), fall time of the deep FDs M1 misses | 33, from 16, 20 | `heldout_paired.csv` |
+| Sec. V and App. E: onset errors on the same gold events | 32 | `gold_onset_errors.csv`, `gold_onset_paired.csv` |
+| Sec. V: final catalogue of M1 | 35 | `final_M1_catalogue.csv` |
+| Sec. V: NASA predictions confirmed, median lag | 05, 21 | `nasa_vs_<catalogue>_summary.csv`, `summary_comparison.csv` |
+| Sec. V: error of the single confirmed Impact predictions (mean of \|Δt\|, about 6 h) | 35 | `final_M1_nasa_cases.csv`, column `lag_h` |
+| App. B, Table II (hyper-parameters and search ranges) | 17; config `m1`, `m2` | `m1_hyperparams_summary_m1_v4.csv`, `config/default.yaml` |
+| App. C: training vs held-out average precision | 16, 23 | `m1_cv_metrics_m1_v4.csv`, `m1_cv_metrics_m1_v4_logreg.csv`, `m2_cv_metrics_m2_v1.csv` |
+| App. C: ablations of M1 | 16, 20, 05, 21 (step 12) | `summary_comparison.csv`, rows `M1_m1_v4_b2only_*`, `M1_m1_v4_noSEP_*`; `m1_cv_metrics_m1_v4_b2only.csv`, `..._noSEP.csv` |
+| Sec. V and App. C: realism of the injected FDs (AUC) | 22 | `injector_realism_summary.csv` |
+| App. D: the expert votes counted in other ways | 34 | `gold_schemes_metrics.csv` |
+| App. F, Table III (NASA tolerance) | 05 | `nasa_vs_<catalogue>_summary.csv` (rows `group`, `Impact`) |
+| App. F, Fig. 3 (superposed epoch) | 30, from 25 | `results/figures/main/fig_epoch.*`, `superposed_epoch_summary.csv` |
+| App. F, Table IV (NASA cases confirmed by M1) | 35 | `final_M1_nasa_cases.{csv,tex}` |
+| App. G: spacecraft aligned with JUICE | 31 | `results/solar_mach/*.csv` (read by hand, see its README) |
+| App. H: EDAC counters | notebooks 03, 03b | `notebooks/03_edac_quicklook.ipynb`, `03b_edac_events.ipynb` |
 
 ## Pre-trained models
 

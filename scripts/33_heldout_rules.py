@@ -11,15 +11,26 @@ counts, B0 on 16 days of real data before the window + the window) and are score
 - recall corrected for chance by depth bin (depth_gcr of the injected FD), as script 21.
 The rules have no training, so every window counts (all the folds are held-out for them).
 
-Usage (from the repo root), after scripts/10_build_dataset.py and 02b (B0 uses the real hourly table):
-    python scripts/33_heldout_rules.py                       # B0, B1, B2 on every window (~15-20 min)
+Paired comparison with M1 on the same FDs: M1 detects an FD when one of its held-out hours is scored above the
+threshold of its catalogue (default: 0.5 false alarms per month) in the same range, as in scripts/21. Per rule and
+depth bin: FDs found by both, by M1 only, by the rule only, by neither, and the exact McNemar test on the FDs found by
+one of the two only. The raw hits are compared (each detector also finds some FDs by chance, at its own rate). The
+median fall time of the injected FDs in each group shows which shapes one of the two misses.
+
+Usage (from the repo root), after scripts/10_build_dataset.py and 02b (B0 uses the real hourly table), and for the
+paired comparison after scripts/16 and 20 (M1 catalogue):
+    python scripts/33_heldout_rules.py                       # B0, B1, B2 on every window (~4.5 min)
     python scripts/33_heldout_rules.py --folds 0 --max-windows 300        # quick look
-Input : <processed_dir>/<dataset.version>/ (hours, windows, events), data/interim/radem_psa_hourly.parquet
+    python scripts/33_heldout_rules.py --paired-only         # only the comparison with M1, from heldout_rules_hits.csv
+Input : <processed_dir>/<dataset.version>/ (hours, windows, events), data/interim/radem_psa_hourly.parquet;
+        the M1 catalogue (--model-catalogue, its columns `threshold` and `source`) and the held-out scores of its run
 Output: results/tables/heldout_rules_hits.csv    one row per detector and FD (or plain-window anchor): detected,
                                                  onset error (h) of the nearest onset in the matching range
         results/tables/heldout_rules_recall.csv  one row per detector: threshold, chance, recall corrected for chance
                                                  per depth bin (columns as summary_comparison.csv), onset error of the
                                                  detected FDs deeper than 2 % (median, quartiles)
+        results/tables/heldout_paired.csv        one row per rule and depth bin: paired counts with M1, McNemar
+                                                 p-value, raw recall of both, median fall time of each group
 Then scripts/21_summary_table.py uses these rows for B0 / B1 / B2 (falling back to scripts/11 when missing).
 """
 import argparse
@@ -34,11 +45,14 @@ import pandas as pd  # noqa: E402
 
 from radem_fd import calibration as cal  # noqa: E402
 from radem_fd import dataset as dsm  # noqa: E402
-from radem_fd.config import load_config, path  # noqa: E402
+from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
+from radem_fd.evaluation import load_heldout, paired_counts, synthetic_onset_errors  # noqa: E402
 
 H = pd.Timedelta("1h")
 BINS = [(0.02, 0.03), (0.03, 0.05), (0.05, 0.08), (0.05, 1.0)]       # as scripts/21_summary_table.py
 DETECTORS = {"B0": "B0 ch8", "B1": "B1 gcr", "B2": "B2 gcr"}           # catalogue detectors of calibration.DETECTORS
+# paired comparison: the last bin is above 8 %, not above 5 %, to separate the deep FDs that M1 misses
+PAIRED_BINS = [(0.02, 0.03), (0.03, 0.05), (0.05, 0.08), (0.08, 1.0)]
 
 
 def bin_name(lo, hi):
@@ -126,26 +140,90 @@ def summary(hits: pd.DataFrame, thr: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def main():
-    """Rules on the dataset windows -> per-FD hits and the recall table."""
-    cfg = load_config()
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--detectors", nargs="+", default=list(DETECTORS), choices=list(DETECTORS))
-    ap.add_argument("--folds", type=int, nargs="*", default=None)
-    ap.add_argument("--max-windows", type=int, default=None, help="per fold and window type (quick look)")
-    args = ap.parse_args()
+def hour_key(times) -> np.ndarray:
+    """Whole hours since 1970 of UTC times: a join key that does not depend on the datetime resolution."""
+    return ((pd.to_datetime(times, utc=True) - pd.Timestamp("1970-01-01", tz="UTC")) / H).round().astype("int64")
+
+
+def model_hits(catalogue: Path) -> pd.DataFrame | None:
+    """Per-FD hits of a score-series detector (M1) on its held-out windows, at the threshold of its catalogue.
+
+    Args:
+        catalogue: candidates file of scripts/20 (columns `threshold` and `source` = folder of the run).
+    Returns:
+        window_id, key (onset hour), depth_gcr, fall_h, detected; None if the catalogue or the scores are missing.
+    """
+    if not catalogue.exists():
+        return None
+    c = pd.read_csv(catalogue)
+    data = load_heldout(REPO_ROOT / str(c["source"].iloc[0])) if len(c) and "source" in c else None
+    if data is None:
+        return None
+    scores, events = data
+    m = synthetic_onset_errors(scores, events, float(c["threshold"].iloc[0]), min_depth=0.0)
+    ev = events[events["kind"] == "fd"].assign(key=lambda e: hour_key(e["onset"]))[["window_id", "key", "fall_h"]]
+    return m.assign(key=hour_key(m["onset"])).merge(ev, on=["window_id", "key"], how="left")
+
+
+def paired_table(hits: pd.DataFrame, model: pd.DataFrame, model_name: str) -> pd.DataFrame:
+    """Per rule and depth bin: the FDs found by both, by the model only, by the rule only, McNemar p-value, raw
+    recall of both and the median fall time (hours) of each group.
+
+    Args:
+        hits: heldout_rules_hits rows (detector, window_id, type, t, detected); model: `model_hits`.
+        model_name: name written in the table.
+    Returns:
+        One row per rule and depth bin (bins of PAIRED_BINS, on the depth of the injected FD).
+    """
+    fd = hits[hits["type"] == "fd"].assign(key=lambda h: hour_key(h["t"]))
+    rows = []
+    for d, g in fd.groupby("detector"):
+        j = g[["window_id", "key", "detected"]].merge(model, on=["window_id", "key"], suffixes=("_rule", "_model"))
+        for lo, hi in PAIRED_BINS:
+            s = j[(j["depth_gcr"] > lo) & (j["depth_gcr"] <= hi)]
+            a, b = s["detected_model"].to_numpy(dtype=bool), s["detected_rule"].to_numpy(dtype=bool)
+            pc = paired_counts(a, b)
+            rows.append({"model": model_name, "rule": d,
+                         "depth_bin": f"{lo * 100:g}-{hi * 100:g}%" if hi < 1 else f">{lo * 100:g}%",
+                         "n_fd": len(s), "both": pc["both"], "model_only": pc["only_a"], "rule_only": pc["only_b"],
+                         "neither": pc["neither"], "p_mcnemar": pc["p_mcnemar"],
+                         "raw_recall_model": a.mean() if len(s) else np.nan,
+                         "raw_recall_rule": b.mean() if len(s) else np.nan,
+                         "fall_h_median_both": s.loc[a & b, "fall_h"].median(),
+                         "fall_h_median_model_only": s.loc[a & ~b, "fall_h"].median(),
+                         "fall_h_median_rule_only": s.loc[~a & b, "fall_h"].median()})
+    return pd.DataFrame(rows)
+
+
+def paired_step(hits: pd.DataFrame, catalogue: Path, tab: Path) -> None:
+    """Paired comparison of every rule with the model of `catalogue` -> heldout_paired.csv (skipped, with a message,
+    if the catalogue or the held-out scores of its run are missing)."""
+    model = model_hits(catalogue)
+    if model is None:
+        print(f"no paired comparison: {catalogue} or the held-out scores of its run are missing (scripts/16, 20)")
+        return
+    name = catalogue.stem.replace("candidates_", "")
+    p = paired_table(hits, model, name)
+    p.to_csv(tab / "heldout_paired.csv", index=False, float_format="%.4g")
+    show = ["rule", "depth_bin", "n_fd", "both", "model_only", "rule_only", "p_mcnemar",
+            "fall_h_median_both", "fall_h_median_rule_only"]
+    print(f"\npaired with {name}:\n" + p[show].to_string(index=False, float_format=lambda v: f"{v:.3g}"))
+    print(f"-> {tab / 'heldout_paired.csv'}")
+
+
+def run_rules(args, cfg, tab, t0) -> pd.DataFrame:
+    """Rules on the dataset windows of the requested folds -> heldout_rules_hits.csv and heldout_rules_recall.csv."""
     ds_dir = path(cfg, "processed_dir") / cfg["dataset"]["version"]
     allw = pd.read_parquet(ds_dir / "windows.parquet")
     folds = args.folds if args.folds is not None else sorted(int(k) for k in allw["fold"].unique())
     thr = thresholds(cfg)
     real = pd.read_parquet(path(cfg, "psa_hourly"), columns=["ch8_counts", "n_valid_ch"])
     anchors = plain_anchors(allw, cfg["features"], cfg["gold"]["seed"])
-    t0, rows = time.time(), []
+    rows = []
     for k in folds:
         rows += run_fold(k, ds_dir, args.detectors, thr, cfg, real, anchors, args.max_windows, t0)
         print(f"fold {k} done  [{time.time() - t0:.0f} s]")
     hits = pd.DataFrame(rows)
-    tab = path(cfg, "tables_dir")
     # 4 decimals: depths rounded to 0.01 would move FDs across the bin edges when the table is read back
     hits.to_csv(tab / "heldout_rules_hits.csv", index=False, float_format="%.4f")
     s = summary(hits, thr)
@@ -154,6 +232,30 @@ def main():
     show = ["detector", "threshold", "n_fd", "chance"] + [bin_name(*b) for b in BINS] + ["onset_err_median_h"]
     print("\n" + s[show].to_string(index=False, float_format=lambda v: f"{v:.3f}"))
     print(f"\n-> {tab / 'heldout_rules_hits.csv'}\n-> {tab / 'heldout_rules_recall.csv'}  [{time.time() - t0:.0f} s]")
+    return hits
+
+
+def main():
+    """Rules on the dataset windows -> per-FD hits and the recall table; paired comparison with M1."""
+    cfg = load_config()
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--detectors", nargs="+", default=list(DETECTORS), choices=list(DETECTORS))
+    ap.add_argument("--folds", type=int, nargs="*", default=None)
+    ap.add_argument("--max-windows", type=int, default=None, help="per fold and window type (quick look)")
+    ap.add_argument("--model-catalogue", type=Path, default=None,
+                    help="catalogue of the model compared with the rules (default: M1 of config m1.version at 0.5 "
+                         "false alarms per month)")
+    ap.add_argument("--paired-only", action="store_true",
+                    help="only the paired comparison, from an existing heldout_rules_hits.csv")
+    args = ap.parse_args()
+    tab = path(cfg, "tables_dir")
+    t0 = time.time()
+    if args.paired_only:
+        hits = pd.read_csv(tab / "heldout_rules_hits.csv")
+    else:
+        hits = run_rules(args, cfg, tab, t0)
+    cat = args.model_catalogue or tab / f"candidates_M1_{cfg['m1']['version']}_far0.5.csv"
+    paired_step(hits, cat if cat.is_absolute() else REPO_ROOT / cat, tab)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from radem_fd.evaluation import (candidates_near, confirmed_fraction, group_lags,  # noqa: E402
                                  group_predictions, group_table, median_ci, nasa_comparison,
-                                 shift_circular, sign_test_p,
+                                 paired_counts, shift_circular, sign_test_p,
                                  window_bad_fraction)
 from radem_fd.io import load_nasa_predictions  # noqa: E402
 
@@ -137,3 +137,11 @@ def test_median_ci_is_robust_and_sign_test_exact():
     assert sign_test_p([1] * 10) == 2 / 2**10            # all positive: two-sided 2 * 0.5^10
     assert sign_test_p([1, 2, 3, -1]) == 0.625            # 3 of 4 positive
     assert np.isnan(sign_test_p([0, 0]))
+
+
+def test_paired_counts_and_mcnemar():
+    r = paired_counts([1, 1, 0, 0, 1], [1, 0, 1, 0, 0])
+    assert (r["both"], r["only_a"], r["only_b"], r["neither"]) == (1, 2, 1, 1)
+    assert r["p_mcnemar"] == sign_test_p([1, 1, -1])       # only the events found by one detector count
+    assert paired_counts([1] * 10, [0] * 10)["p_mcnemar"] == 2 / 2**10
+    assert np.isnan(paired_counts([1, 0], [1, 0])["p_mcnemar"])   # no discordant event: no test

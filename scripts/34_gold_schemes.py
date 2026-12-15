@@ -38,7 +38,7 @@ import pandas as pd  # noqa: E402
 from radem_fd import gold_schemes as gsc  # noqa: E402
 from radem_fd import gold_set as gs  # noqa: E402
 from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
-from radem_fd.evaluation import sign_test_p  # noqa: E402
+from radem_fd.evaluation import paired_counts  # noqa: E402
 from radem_fd.utils import save_figure  # noqa: E402
 
 PROB = ("certain", "probable")
@@ -106,7 +106,7 @@ def detector_rows(name, spec, gold_s, cats, key, panels, gc, ref):
         r, _ = gs.compare_catalogue(d, c["onset"], gold_s, key, panels, gc["match_tol_h"], gc["bootstrap"],
                                     gc["seed"])
         h, hr = hits[d].to_numpy(), hits[ref].to_numpy()
-        x = np.r_[np.ones(int((h & ~hr).sum())), -np.ones(int((~h & hr).sum()))]
+        pc = paired_counts(h, hr)
         rows.append({
             "scheme": name, "family": spec["family"], "detector": d,
             "n_positive": r["n_gold_probable+"], "n_minority": int((gold_s["level"] == "uncertain").sum()),
@@ -116,9 +116,9 @@ def detector_rows(name, spec, gold_s, cats, key, panels, gc, ref):
             "precision_strict": r["precision_strict"], "precision_strict_lo": r["precision_strict_lo"],
             "precision_strict_hi": r["precision_strict_hi"], "precision_lenient": r["precision_lenient"],
             "onset_mae_h": r["onset_mae_h"], "onset_lag_median_h": r["onset_lag_median_h"],
-            "reference": ref, "only_detector": int((h & ~hr).sum()), "only_reference": int((~h & hr).sum()),
+            "reference": ref, "only_detector": pc["only_a"], "only_reference": pc["only_b"],
             "recall_minus_reference": float(h.mean() - hr.mean()) if len(h) else np.nan,
-            "p_paired": sign_test_p(x) if len(x) else np.nan})
+            "p_paired": pc["p_mcnemar"]})
     return rows
 
 
