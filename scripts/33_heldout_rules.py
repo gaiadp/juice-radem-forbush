@@ -15,7 +15,10 @@ Paired comparison with M1 on the same FDs: M1 detects an FD when one of its held
 threshold of its catalogue (default: 0.5 false alarms per month) in the same range, as in scripts/21. Per rule and
 depth bin: FDs found by both, by M1 only, by the rule only, by neither, and the exact McNemar test on the FDs found by
 one of the two only. The raw hits are compared (each detector also finds some FDs by chance, at its own rate). The
-median fall time of the injected FDs in each group shows which shapes one of the two misses.
+median fall time of the injected FDs in each group shows which shapes one of the two misses. The plain windows are
+quieter than the FD windows, so their chance rate is a lower bound: the recall of both is also corrected with a
+conservative chance rate, their hit rate on the injected FDs at most 1 % deep (too shallow to be found), with a
+bootstrap interval of the gain of M1 (config gold.bootstrap, gold.seed).
 
 Usage (from the repo root), after scripts/10_build_dataset.py and 02b (B0 uses the real hourly table), and for the
 paired comparison after scripts/16 and 20 (M1 catalogue):
@@ -30,7 +33,8 @@ Output: results/tables/heldout_rules_hits.csv    one row per detector and FD (or
                                                  per depth bin (columns as summary_comparison.csv), onset error of the
                                                  detected FDs deeper than 2 % (median, quartiles)
         results/tables/heldout_paired.csv        one row per rule and depth bin: paired counts with M1, McNemar
-                                                 p-value, raw recall of both, median fall time of each group
+                                                 p-value, raw recall of both, median fall time of each group,
+                                                 recall with the conservative chance rate and the gain of M1
 Then scripts/21_summary_table.py uses these rows for B0 / B1 / B2 (falling back to scripts/11 when missing).
 """
 import argparse
@@ -53,6 +57,7 @@ BINS = [(0.02, 0.03), (0.03, 0.05), (0.05, 0.08), (0.05, 1.0)]       # as script
 DETECTORS = {"B0": "B0 ch8", "B1": "B1 gcr", "B2": "B2 gcr"}           # catalogue detectors of calibration.DETECTORS
 # paired comparison: the last bin is above 8 %, not above 5 %, to separate the deep FDs that M1 misses
 PAIRED_BINS = [(0.02, 0.03), (0.03, 0.05), (0.05, 0.08), (0.08, 1.0)]
+SHALLOW = 0.01      # FDs at most this deep cannot be found: their hit rate is a conservative chance rate
 
 
 def bin_name(lo, hi):
@@ -165,48 +170,84 @@ def model_hits(catalogue: Path) -> pd.DataFrame | None:
     return m.assign(key=hour_key(m["onset"])).merge(ev, on=["window_id", "key"], how="left")
 
 
-def paired_table(hits: pd.DataFrame, model: pd.DataFrame, model_name: str) -> pd.DataFrame:
+def conservative_gain(a, b, a_sh, b_sh, n_boot: int, rng) -> dict:
+    """Recall of model (a) and rule (b) corrected with a conservative chance rate: their hit rate on the injected FDs
+    at most SHALLOW deep, too shallow to be found (the plain windows are quieter than the FD windows, so their chance
+    rate is a lower bound). Bootstrap over the FDs of the bin and over the shallow FDs, independently.
+
+    Args:
+        a, b: hits of model and rule on the FDs of one depth bin; a_sh, b_sh: their hits on the shallow FDs.
+        n_boot: bootstrap resamples; rng: numpy Generator.
+    Returns:
+        chance_shallow_model / _rule, recall_cons_model / _rule, gain_cons (model - rule) and its 95 % interval.
+    """
+    def gain(i, k):
+        """Corrected recall of model and rule on the FDs i of the bin and k of the shallow set."""
+        ca, cb = a_sh[k].mean(), b_sh[k].mean()
+        return cal.corrected_recall(a[i].mean(), ca), cal.corrected_recall(b[i].mean(), cb), ca, cb
+
+    if not (len(a) and len(a_sh)):
+        return {}
+    ra, rb, ca, cb = gain(np.arange(len(a)), np.arange(len(a_sh)))
+    boot = [np.subtract(*gain(rng.integers(len(a), size=len(a)), rng.integers(len(a_sh), size=len(a_sh)))[:2])
+            for _ in range(n_boot)]
+    return {"chance_shallow_model": ca, "chance_shallow_rule": cb, "recall_cons_model": ra, "recall_cons_rule": rb,
+            "gain_cons": ra - rb, "gain_cons_lo": np.quantile(boot, 0.025), "gain_cons_hi": np.quantile(boot, 0.975)}
+
+
+def bin_row(s: pd.DataFrame, sh: pd.DataFrame, n_boot: int, rng) -> dict:
+    """Paired counts, McNemar p-value, raw recall, fall times and conservative gain on the FDs `s` of one depth bin
+    (`sh`: the shallow FDs, for the conservative chance rate)."""
+    a, b = s["detected_model"].to_numpy(dtype=bool), s["detected_rule"].to_numpy(dtype=bool)
+    pc = paired_counts(a, b)
+    return {"n_fd": len(s), "both": pc["both"], "model_only": pc["only_a"], "rule_only": pc["only_b"],
+            "neither": pc["neither"], "p_mcnemar": pc["p_mcnemar"],
+            "raw_recall_model": a.mean() if len(s) else np.nan, "raw_recall_rule": b.mean() if len(s) else np.nan,
+            "fall_h_median_both": s.loc[a & b, "fall_h"].median(),
+            "fall_h_median_model_only": s.loc[a & ~b, "fall_h"].median(),
+            "fall_h_median_rule_only": s.loc[~a & b, "fall_h"].median(), "n_shallow": len(sh),
+            **conservative_gain(a, b, sh["detected_model"].to_numpy(dtype=bool),
+                                sh["detected_rule"].to_numpy(dtype=bool), n_boot, rng)}
+
+
+def paired_table(hits: pd.DataFrame, model: pd.DataFrame, model_name: str, n_boot: int, seed: int) -> pd.DataFrame:
     """Per rule and depth bin: the FDs found by both, by the model only, by the rule only, McNemar p-value, raw
-    recall of both and the median fall time (hours) of each group.
+    recall of both, the median fall time (hours) of each group and the gain of the model with a conservative chance
+    rate (`conservative_gain`).
 
     Args:
         hits: heldout_rules_hits rows (detector, window_id, type, t, detected); model: `model_hits`.
-        model_name: name written in the table.
+        model_name: name written in the table; n_boot, seed: bootstrap of the conservative gain.
     Returns:
         One row per rule and depth bin (bins of PAIRED_BINS, on the depth of the injected FD).
     """
     fd = hits[hits["type"] == "fd"].assign(key=lambda h: hour_key(h["t"]))
+    rng = np.random.default_rng(seed)
     rows = []
     for d, g in fd.groupby("detector"):
         j = g[["window_id", "key", "detected"]].merge(model, on=["window_id", "key"], suffixes=("_rule", "_model"))
+        sh = j[j["depth_gcr"] <= SHALLOW]
         for lo, hi in PAIRED_BINS:
             s = j[(j["depth_gcr"] > lo) & (j["depth_gcr"] <= hi)]
-            a, b = s["detected_model"].to_numpy(dtype=bool), s["detected_rule"].to_numpy(dtype=bool)
-            pc = paired_counts(a, b)
             rows.append({"model": model_name, "rule": d,
                          "depth_bin": f"{lo * 100:g}-{hi * 100:g}%" if hi < 1 else f">{lo * 100:g}%",
-                         "n_fd": len(s), "both": pc["both"], "model_only": pc["only_a"], "rule_only": pc["only_b"],
-                         "neither": pc["neither"], "p_mcnemar": pc["p_mcnemar"],
-                         "raw_recall_model": a.mean() if len(s) else np.nan,
-                         "raw_recall_rule": b.mean() if len(s) else np.nan,
-                         "fall_h_median_both": s.loc[a & b, "fall_h"].median(),
-                         "fall_h_median_model_only": s.loc[a & ~b, "fall_h"].median(),
-                         "fall_h_median_rule_only": s.loc[~a & b, "fall_h"].median()})
+                         **bin_row(s, sh, n_boot, rng)})
     return pd.DataFrame(rows)
 
 
-def paired_step(hits: pd.DataFrame, catalogue: Path, tab: Path) -> None:
+def paired_step(hits: pd.DataFrame, catalogue: Path, tab: Path, gc: dict) -> None:
     """Paired comparison of every rule with the model of `catalogue` -> heldout_paired.csv (skipped, with a message,
-    if the catalogue or the held-out scores of its run are missing)."""
+    if the catalogue or the held-out scores of its run are missing); bootstrap settings from config `gold`."""
     model = model_hits(catalogue)
     if model is None:
         print(f"no paired comparison: {catalogue} or the held-out scores of its run are missing (scripts/16, 20)")
         return
     name = catalogue.stem.replace("candidates_", "")
-    p = paired_table(hits, model, name)
+    p = paired_table(hits, model, name, gc["bootstrap"], gc["seed"])
     p.to_csv(tab / "heldout_paired.csv", index=False, float_format="%.4g")
-    show = ["rule", "depth_bin", "n_fd", "both", "model_only", "rule_only", "p_mcnemar",
-            "fall_h_median_both", "fall_h_median_rule_only"]
+    show = ["rule", "depth_bin", "n_fd", "both", "model_only", "rule_only", "p_mcnemar", "fall_h_median_both",
+            "fall_h_median_rule_only", "recall_cons_model", "recall_cons_rule", "gain_cons", "gain_cons_lo",
+            "gain_cons_hi"]
     print(f"\npaired with {name}:\n" + p[show].to_string(index=False, float_format=lambda v: f"{v:.3g}"))
     print(f"-> {tab / 'heldout_paired.csv'}")
 
@@ -255,7 +296,7 @@ def main():
     else:
         hits = run_rules(args, cfg, tab, t0)
     cat = args.model_catalogue or tab / f"candidates_M1_{cfg['m1']['version']}_far0.5.csv"
-    paired_step(hits, cat if cat.is_absolute() else REPO_ROOT / cat, tab)
+    paired_step(hits, cat if cat.is_absolute() else REPO_ROOT / cat, tab, cfg["gold"])
 
 
 if __name__ == "__main__":

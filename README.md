@@ -192,6 +192,7 @@ given. The file marked * is not versioned: it is rebuilt by the script.
 | Fig. 2 (detectors at the same number of candidates) | 30, from 21 | `results/figures/main/fig_detectors.*` |
 | Sec. V: synthetic recall of B0, B1, B2 on the same FDs as M1 | 33 | `heldout_rules_recall.csv` |
 | Sec. V: M1 vs B1 on the same FDs (222 vs 98, McNemar), fall time of the deep FDs M1 misses | 33, from 16, 20 | `heldout_paired.csv` |
+| App. C: conservative chance correction (gain of M1 over B1 at 3–5 %) | 33, from 16, 20 | `heldout_paired.csv`, columns `recall_cons_*`, `gain_cons*` |
 | Sec. V and App. E: onset errors on the same gold events | 32 | `gold_onset_errors.csv`, `gold_onset_paired.csv` |
 | Sec. V: final catalogue of M1 | 35 | `final_M1_catalogue.csv` |
 | Sec. V: NASA predictions confirmed, median lag | 05, 21 | `nasa_vs_<catalogue>_summary.csv`, `summary_comparison.csv` |
