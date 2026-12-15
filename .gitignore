@@ -49,17 +49,8 @@ venv/
 .ipynb_checkpoints/
 .pytest_cache/
 
-# ---- LaTeX build files
-report/*.aux
-report/*.log
-report/*.out
-report/*.bbl
-report/*.blg
-report/*.synctex.gz
-report/*.fdb_latexmk
-report/*.fls
-report/*.toc
-report/main.pdf
+# ---- Report: kept outside the repository
+report/
 
 # ---- OS / editors
 .DS_Store
