@@ -16,6 +16,27 @@ Template (copy it):
 
 ---
 
+## 2026-12-15 — Gaia — repository without the report, more versioned outputs (branch `main`)
+**Done:** committed `injector_realism_summary.csv` with the 11-event gold set (the value of the report) and removed
+`report/` from the repository (the report is kept outside git). Figures of the report now written by script 30 to
+`results/figures/report/` (`config paths.report_figures_dir`) and versioned there. Newly versioned (`.gitignore`):
+`models/m1_v4_logreg/` (5 × 6 KB, so README step 11 is `--eval-saved` like M1 and M2),
+`results/tables/nasa_vs_*_summary.csv` (Table I, NASA tolerances of the appendix),
+`results/label_quiz/gold/gold_events.csv` and `agreement.csv` (kappa of the experts, anonymised). README updated
+(structure, step 11, step 20, old step 22 removed, figure paths, pre-trained models).
+**Results:** the local logistic models (10/12) give the committed rows of Table I (17 / 17 / 18 candidates, 11 Impact
+groups confirmed).
+**Problems / doubts:** the ablations of Table I (`m1_v4_b2only`, `m1_v4_noSEP`, `m1_v3`) and `candidates_B1_ch8.csv`
+have no command in the README and no versioned model: a clean clone cannot rebuild those rows of
+`summary_comparison.csv`.
+**Next:** add the ablation commands to the README; Claudia and Paolo: back up local edits of `report/` before pulling.
+Afterwards: no mention of the report left in code, config, README (except the section "From the report to the
+code", kept for now), `.gitignore` and notebooks: script 30 renamed `30_main_figures.py`, figures in
+`results/figures/main/`, config block `report` renamed `figures` (scripts 30, 32, 34, 35, notebooks 03 and 03b),
+`paths.report_figures_dir` -> `paths.figures_main_dir`; the local `report/` folder is ignored through
+`.git/info/exclude` (not versioned). NOTES and LOGBOOK unchanged (to be removed later).
+**AI usage:** Claude: check of the repository, edits of `.gitignore`, README, config, scripts 30 and hash_outputs, renaming, this entry.
+
 ## 2026-12-14 — Claudia — final repository, final detector and report rewrite (branch `claudia/final-repo`)
 **Done:** after the call with the teaching assistant (README must explain download and reproduction, anonymous quiz file, clear narrative in the report, secondary material in the appendix, clean repository): anonymised gold set (`scripts/07_fetch_quiz_answers.py --anonymise` -> `data/gold/`, annotators expert-A..E), `gold.public_dir` and `gold.exclude_annotators` in the config, `tests/test_quiz_answers.py`; secondary scripts moved to `scripts/extra/`; PLAN.md and TUTOR_QUESTIONS.md removed; pinned `environment.yml` and `requirements.txt`; README rewritten (22-step reproduction table, data download, models); expert names removed from NOTES; full pipeline rerun (scripts 02-35); report rewritten around one story (labels without ground truth -> ladder B0, B1, B2, M1, LR, M2 -> NASA validation); `for_tutors` package rebuilt with the final detector (captions of the FD figures now built from `fd_details.csv`).
 **Results:** `pytest -q` 185 passed. Gold set 25 events (14 uncertain, 9 probable, 2 certain; kappa 0.06-0.84). Final detector M1: 18 FDs, 16 of 77 Impact predictions confirmed (chance 0.067), 7 FDs behind them; B1: 22 predictions by 10 FDs (different detector, not a change of gold set). On the 11 certain+probable events B0 and B1 have the same recall (10/11) and precision (0.59); no detector is significantly better than a threshold rule. Median lag Impact groups: M1 +1.9 h, B1 +2.0 h, gold +7.2 h. Report body fits in 4 pages (8 with appendices).

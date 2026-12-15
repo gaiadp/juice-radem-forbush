@@ -8,7 +8,7 @@ Usage (from the repo root):
     ... change the code, rerun the scripts ...
     python scripts/hash_outputs.py snapshot after.json results/tables data/processed/synthetic_v4 models/m1_v4
     python scripts/hash_outputs.py compare before.json after.json
-    python scripts/hash_outputs.py compare before.json after.json --map report/figures=results/figures
+    python scripts/hash_outputs.py compare before.json after.json --map results/figures/old=results/figures/main
 Output: JSON {relative path: [sha256, size, mtime]}; compare prints the identical / changed / missing files and
         exits with 1 if a file present in both snapshots changed.
 """

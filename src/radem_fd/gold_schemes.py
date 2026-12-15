@@ -1,6 +1,6 @@
 """Other ways to count the votes of the labelling quiz (scripts/34_gold_schemes.py, NOTES §6.3 "Other vote counts").
 
-The gold set of the report (`gold_set.consensus`) gives one vote to every annotator who checked the panel, all votes
+The gold set (`gold_set.consensus`) gives one vote to every annotator who checked the panel, all votes
 equal, and calls an event an FD (certain + probable) if more than half of them marked it. Here the same events are
 kept (same clusters of marks, same median onset) and only the rule that makes an event *positive* (counted as an FD)
 changes; the other events stay in the gold set as *minority* events. Evaluation only: nothing here trains or tunes a

@@ -13,7 +13,7 @@ paths:
   interim_dir: data/interim
   processed_dir: data/processed
   figures_dir: results/figures
-  report_figures_dir: report/figures              # figures of the report only (scripts/30_report_figures.py, versioned)
+  figures_main_dir: results/figures/main          # main figures only (scripts/30_main_figures.py, versioned)
   tables_dir: results/tables
   models_dir: models
 
@@ -320,7 +320,7 @@ evaluation:
                                # must not end up among the events "without")
     n_boot: 2000               # bootstrap resamples of the events (95 % interval of W)
     n_uniform: 1000            # draws of uniform random times (second null)
-  # Onset errors of the detectors of `report.detectors` on the same certain + probable gold events
+  # Onset errors of the detectors of `figures.detectors` on the same certain + probable gold events
   # (scripts/32_onset_paired.py, NOTES §8). The onset bias of each detector is measured on synthetic FDs only,
   # never on the gold set; bootstrap resamples and seed from `gold`.
   onset_paired:
@@ -339,8 +339,8 @@ evaluation:
       M1: results/tables/candidates_M1_m1_v4_far1.csv
 
 # Final catalogue and the NASA cases it confirms, for the ESA tutors (scripts/35_final_catalogue.py,
-# src/radem_fd/final_catalogue.py, NOTES §6.4): table of the confirmed predictions for the report, one RADEM figure
-# per case (not for the report). Detectors = keys of report.detectors (their catalogue and script-05 table).
+# src/radem_fd/final_catalogue.py, NOTES §6.4): table of the confirmed predictions (CSV and LaTeX), one RADEM
+# figure per case. Detectors = keys of figures.detectors (their catalogue and script-05 table).
 final:
   detectors: [B1, M1]          # the final model first; run for every one of them
   impact_types: [Impact]       # NASA cases listed and plotted (add "Minor Impact", "Glancing Blow" for all)
@@ -423,8 +423,8 @@ tutors:
   matching_out: data/processed/tutors_matching.parquet
   catalogue_out: data/processed/tutors_catalogue.parquet
 
-report:
-  # Figures of the report (scripts/30_report_figures.py): read only outputs of earlier steps, drawn at printed size.
+figures:
+  # Main figures (scripts/30_main_figures.py): read only outputs of earlier steps, drawn at printed size.
   gold_events: results/label_quiz/gold/gold_events.csv
   sep_mask: [sep_gcr]          # hours left out of the GCR curves (SEP contamination of the GCR channels, NOTES §2.5)
   overview_bin_h: 6            # means of the overview panel

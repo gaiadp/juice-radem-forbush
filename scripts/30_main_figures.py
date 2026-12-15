@@ -1,13 +1,13 @@
-"""Step 30: the figures of the report, drawn at their printed size (IEEE two-column: 3.5 in / 7.16 in wide).
+"""Step 30: the main figures, drawn at their printed size (two-column page: 3.5 in / 7.16 in wide).
 
 Only reads outputs of earlier steps; nothing is recomputed, so every number in a figure is also in a table.
 
-Figures (config `report`):
+Figures (config `figures`):
   fig_overview   (a) gcr and ch8 relative to their causal baseline over the whole scope, gold-set events and NASA
                  Impact predictions; (b) one FD in detail: SEP channel, gcr around the onset, onsets of the
                  annotators and of the detectors, NASA arrival
                  <- data/interim/radem_psa_hourly.parquet (script 01), gold set (script 18), NASA lists,
-                    catalogues of config report.event_catalogues (scripts 02, 12, 20)
+                    catalogues of config figures.event_catalogues (scripts 02, 12, 20)
   fig_detectors  detectors at the same number of candidates: synthetic recall by depth, gold-set recall and
                  precision, NASA Impact predictions confirmed vs chance
                  <- results/tables/summary_comparison.csv (script 21)
@@ -15,8 +15,8 @@ Figures (config `report`):
                  <- results/tables/superposed_epoch_curves.csv (script 25)
 
 Usage (from the repo root):
-    python scripts/30_report_figures.py [--only overview detectors epoch]
-Output: report/figures/fig_<name>.{pdf,png}
+    python scripts/30_main_figures.py [--only overview detectors epoch]
+Output: results/figures/main/fig_<name>.{pdf,png} (config paths.figures_main_dir)
 """
 import argparse
 import sys
@@ -36,14 +36,14 @@ from radem_fd.config import REPO_ROOT, load_config, path  # noqa: E402
 from radem_fd.io import load_nasa_predictions  # noqa: E402
 from radem_fd.utils import save_figure  # noqa: E402
 
-COL_W, PAGE_W = 3.5, 7.16       # IEEE conference column and page width (in)
+COL_W, PAGE_W = 3.5, 7.16       # column and page width of a two-column page (in)
 SIZES = (8, 7, 6.5)             # base (labels, titles), legend / annotation, ticks (pt)
 GREY, BAND = "#6b6b6b", "#dcdcdc"
 LEVELS = {"certain": "v", "probable": "v"}
 
 
 def apply_style() -> None:
-    """Matplotlib settings shared by all report figures (sizes in print, open frame, no grid)."""
+    """Matplotlib settings shared by all main figures (sizes in print, open frame, no grid)."""
     base, small, tick = SIZES
     plt.rcParams.update({
         "font.size": base, "axes.labelsize": base, "axes.titlesize": base, "legend.fontsize": small,
@@ -60,7 +60,7 @@ def letter(ax, s: str, dx: float = -0.12, dy: float = 1.03) -> None:
 
 
 def detectors(rc: dict) -> pd.DataFrame:
-    """Detector table of the report: key, label, colour, marker, catalogue name (config report.detectors)."""
+    """Detector table of the main figures: key, label, colour, marker, catalogue name (config figures.detectors)."""
     return pd.DataFrame([{"key": k, **v} for k, v in rc["detectors"].items()])
 
 
@@ -139,10 +139,10 @@ def event_panels(ax_sep, ax_gcr, h, gold, impacts, dets, rc) -> None:
 
 def fig_overview(cfg: dict):
     """Figure 1 (page width): the data and one FD."""
-    rc = cfg["report"]
+    rc = cfg["figures"]
     h = pd.read_parquet(path(cfg, "psa_hourly")).asfreq("1h")
     period = (pd.Timestamp(cfg["period"]["start"], tz="UTC"), pd.Timestamp(cfg["period"]["end"], tz="UTC"))
-    gold = pd.read_csv(REPO_ROOT / cfg["report"]["gold_events"])
+    gold = pd.read_csv(REPO_ROOT / cfg["figures"]["gold_events"])
     gold["onset"] = pd.to_datetime(gold["onset"], utc=True, format="ISO8601")
     nasa = load_nasa_predictions(path(cfg, "nasa_dir"))
     imp = pd.DatetimeIndex(nasa.loc[nasa["impact_type"] == "Impact", "predicted_impact_time"].sort_values().unique())
@@ -170,7 +170,7 @@ def fig_overview(cfg: dict):
 
 def fig_detectors(cfg: dict):
     """Figure 2 (page width): every detector at the same number of candidates on the real series."""
-    rc = cfg["report"]
+    rc = cfg["figures"]
     dets = detectors(rc)
     s = pd.read_csv(path(cfg, "tables_dir") / "summary_comparison.csv").set_index("detector")
     missing = [n for n in dets["summary_row"] if n not in s.index]
@@ -235,7 +235,7 @@ def fig_detectors(cfg: dict):
 
 def fig_epoch(cfg: dict):
     """Figure 3 (column width): average gcr profile after the NASA Impact predictions."""
-    rc = cfg["report"]["epoch"]
+    rc = cfg["figures"]["epoch"]
     c = pd.read_csv(path(cfg, "tables_dir") / "superposed_epoch_curves.csv")
     fig, ax = plt.subplots(figsize=(COL_W, 2.1))
     w0, w1 = cfg["evaluation"]["epoch"]["window_h"]
@@ -263,13 +263,13 @@ FIGURES = {"overview": fig_overview, "detectors": fig_detectors, "epoch": fig_ep
 
 
 def main():
-    """Draw the requested report figures into report/figures (PDF + PNG)."""
+    """Draw the requested main figures into results/figures/main (PDF + PNG)."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="+", choices=list(FIGURES), default=list(FIGURES))
     args = ap.parse_args()
     cfg = load_config()
     apply_style()
-    out = path(cfg, "report_figures_dir")
+    out = path(cfg, "figures_main_dir")
     for name in args.only:
         save_figure(FIGURES[name](cfg), out / f"fig_{name}", dpi=400)
         print(f"-> {out / f'fig_{name}'}.{{pdf,png}}")

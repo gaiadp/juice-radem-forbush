@@ -1,8 +1,8 @@
 """Step 32: onset errors of the detectors compared on the same gold events (NOTES §8 "Onset errors, paired").
 
-Table I of the report gives, for every detector, the onset MAE on the certain + probable gold events it finds.
+The summary table (script 21) gives, for every detector, the onset MAE on the certain + probable gold events it finds.
 The detectors find different events, so the MAEs are not on the same events and carry no interval. Here, for the
-detectors of config `report.detectors`:
+detectors of config `figures.detectors`:
 - per detector: signed onset errors e = detector onset - gold onset on the certain + probable events (matching of
   scripts/19 and 21: inside the labelled parts, one-to-one within `gold.match_tol_h`); bias (mean), median, SD
   and MAE (mean square error = bias² + SD²: a constant bias can be removed by shifting the onsets, the spread
@@ -16,7 +16,7 @@ detectors of config `report.detectors`:
 
 Usage (from the repo root), after scripts 11, 16 / 23, 18 and 20:
     python scripts/32_onset_paired.py
-Input : catalogues of config report.detectors, results/label_quiz/gold/ (script 18),
+Input : catalogues of config figures.detectors, results/label_quiz/gold/ (script 18),
         results/tables/threshold_calibration_injections.csv (script 11), held-out scores of the M1 / M2 runs
         (column `source` of their catalogues; scripts 16 / 23, `--eval-saved` for the versioned models)
 Output: results/tables/gold_onset_errors.csv  one row per detector: errors on the gold set, synthetic bias,
@@ -77,7 +77,7 @@ def synthetic_errors(name: str, cat: pd.DataFrame, inj: pd.DataFrame | None, oc:
 
 
 def detector_errors(cfg: dict, gold, panels, key) -> tuple[pd.DataFrame, dict]:
-    """Errors of every detector of report.detectors on the certain + probable gold events, its synthetic bias and
+    """Errors of every detector of figures.detectors on the certain + probable gold events, its synthetic bias and
     the corrected errors.
 
     Returns:
@@ -87,7 +87,7 @@ def detector_errors(cfg: dict, gold, panels, key) -> tuple[pd.DataFrame, dict]:
     f_inj = path(cfg, "tables_dir") / "threshold_calibration_injections.csv"
     inj = pd.read_csv(f_inj) if f_inj.exists() else None
     rows, lags = [], {}
-    for label, d in cfg["report"]["detectors"].items():
+    for label, d in cfg["figures"]["detectors"].items():
         f = REPO_ROOT / d["catalogue"]
         if not f.exists():
             print(f"skip {label}: no {f.relative_to(REPO_ROOT)}")
@@ -124,7 +124,7 @@ def main():
     gold, panels, key = load_gold(cfg)
     det, lags = detector_errors(cfg, gold, panels, key)
     if det.empty:
-        sys.exit("no catalogue of report.detectors found")
+        sys.exit("no catalogue of figures.detectors found")
     pairs = paired_table(lags, cfg["gold"])
     ev = gold[gold["level"].isin(gs.LEVELS["probable+"])].set_index("event_id").sort_values("onset")
     ev = ev[["onset", "level", "depth_pct", "onset_spread_h"]].assign(**{k: v[0] for k, v in lags.items()})

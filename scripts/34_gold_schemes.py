@@ -1,20 +1,20 @@
 """Step 34: the gold set counted in other ways (src/radem_fd/gold_schemes.py, NOTES §6.3 "Other vote counts", §8).
 
-The gold set of the report counts every expert who checked a panel once and keeps an event as an FD (certain +
+The gold set (script 18) counts every expert who checked a panel once and keeps an event as an FD (certain +
 probable) if more than half of them marked it. For every vote-counting scheme of config `gold.schemes` (every event
 with at least one or two votes, one expert counted twice, the majority without one expert, votes weighted by
 confidence or by agreement, Dawid-Skene weights fitted to the votes) this script gives:
 - which gold events count as FDs (positive) and which stay as minority events;
-- the metrics of the catalogues of config `report.detectors` on them, with the matching of scripts/19 and 21
+- the metrics of the catalogues of config `figures.detectors` on them, with the matching of scripts/19 and 21
   (inside the labelled parts, one-to-one within `gold.match_tol_h`): recall on the positive events with its
   bootstrap interval, strict precision (candidates near a positive event) with its interval, lenient precision
   (near any event, the same for every scheme), onset MAE and median lag on the positive events found;
 - per detector, the paired difference in recall with the reference detector: positive events found by one of the
   two only, exact sign test (McNemar).
 Same events and onsets for every scheme (median of the votes): only the set of positive events changes.
-Evaluation only: the gold set of the report is not changed.
+Evaluation only: the gold set of script 18 is not changed.
 
-Usage (from the repo root), after scripts/18_gold_set.py and the catalogues of report.detectors:
+Usage (from the repo root), after scripts/18_gold_set.py and the catalogues of figures.detectors:
     python scripts/34_gold_schemes.py
     python scripts/34_gold_schemes.py --reference M1
 Output: results/tables/gold_schemes_events.csv      one row per gold event: votes of every annotator, and per scheme
@@ -160,7 +160,7 @@ def main():
     """Scores of every scheme, detector metrics per scheme, annotator table and figure."""
     cfg = load_config()
     gc = cfg["gold"]
-    det_cfg = cfg["report"]["detectors"]
+    det_cfg = cfg["figures"]["detectors"]
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--reference", default=next(iter(det_cfg)), help="detector of the paired comparison")
     ap.add_argument("--no-figure", action="store_true")
@@ -171,7 +171,7 @@ def main():
     ev, pos_all = score_all(V, C, gold, agr, schemes)
     cats = {d: pd.read_csv(REPO_ROOT / c["catalogue"]) for d, c in det_cfg.items()}
     if args.reference not in cats:
-        sys.exit(f"--reference {args.reference}: not in report.detectors {list(cats)}")
+        sys.exit(f"--reference {args.reference}: not in figures.detectors {list(cats)}")
 
     rows = []
     for name, spec in schemes:

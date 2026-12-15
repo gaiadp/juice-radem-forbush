@@ -1,7 +1,7 @@
 """Step 33: recall of the rules B0, B1, B2 on the synthetic FDs of the dataset windows, the same windows on which M1,
 LR and M2 are evaluated (held-out folds), at the thresholds of their catalogues (NOTES §8 "Same synthetic FDs").
 
-Table I of the report took the synthetic recall of B0 / B1 / B2 from the 600 injections of scripts/11 and that of
+The summary table (script 21) took the synthetic recall of B0 / B1 / B2 from the 600 injections of scripts/11 and that of
 M1 / LR / M2 from the held-out windows of the dataset builder: two sets, comparable only in trend. Here the rules
 run on the 14-day windows of `dataset.version` (`calibration.window_onsets`: B1 on the window's x_rel, B2 on its
 counts, B0 on 16 days of real data before the window + the window) and are scored as M1 in scripts/21:

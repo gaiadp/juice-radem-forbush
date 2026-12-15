@@ -1,13 +1,12 @@
 """Step 35: final FD catalogue and the NASA cases it confirms, for the ESA tutors (src/radem_fd/final_catalogue.py,
 NOTES §6.4).
 
-For every detector of config `final.detectors` (keys of `report.detectors`: their catalogue and its script-05 table):
+For every detector of config `final.detectors` (keys of `figures.detectors`: their catalogue and its script-05 table):
 - the final catalogue: every FD with its shape (depth below the pre-event level, minimum, main phase, recovery), SEP
   context, the NASA predictions within ±`final.tol_h` of the onset and the nearest gold-set event;
 - the NASA cases: every confirmed prediction of the types `final.impact_types` (one row per prediction, as counted in
-  Table I), with the FD that confirms it and the time difference FD onset - predicted arrival; also as a LaTeX table
-  for the report;
-- one RADEM figure per case (not for the report): SEP channels and the GCR channel around the FD
+  the summary table of script 21), with the FD that confirms it and the time difference FD onset - predicted arrival; also as a LaTeX table;
+- one RADEM figure per case: SEP channels and the GCR channel around the FD
   (`plotting.plot_fd_detail`), with the NASA predictions confirmed by this FD (black dashed), the other predictions
   (grey) and the onsets of the other final detectors and of the gold set.
 The detectors never see NASA: this script only reads their catalogues and the script-05 tables.
@@ -16,11 +15,11 @@ Usage (from the repo root), after scripts 05 (on the catalogue of every detector
     python scripts/35_final_catalogue.py                       # detectors of config final.detectors
     python scripts/35_final_catalogue.py --detectors M1        # one detector
     python scripts/35_final_catalogue.py --types Impact "Minor Impact" "Glancing Blow"   # all impact types
-Input : data/interim/radem_psa_hourly.parquet, the catalogues of report.detectors,
+Input : data/interim/radem_psa_hourly.parquet, the catalogues of figures.detectors,
         results/tables/nasa_vs_<name>_tol<T>h.csv (script 05), results/label_quiz/gold/gold_events.csv (script 18)
 Output: results/tables/final_<det>_catalogue.csv     one row per FD (versioned: .gitignore keeps final_*.csv)
         results/tables/final_<det>_nasa_cases.csv    one row per confirmed prediction (versioned)
-        results/tables/final_<det>_nasa_cases.tex    the same as a LaTeX table (\\input in the report)
+        results/tables/final_<det>_nasa_cases.tex    the same as a LaTeX table
         results/figures/nasa_cases_<det>/case<NN>_<YYYYMMDD>_<activity>.png   one figure per case
 """
 import argparse
@@ -42,11 +41,11 @@ from radem_fd.plotting import plot_fd_detail  # noqa: E402
 
 def load_predictions(cfg: dict, det: str, tol_h: float) -> pd.DataFrame:
     """Script-05 table of the catalogue of `det` (one row per prediction), with UTC times and the DONKI link."""
-    name = Path(cfg["report"]["detectors"][det]["catalogue"]).stem.replace("candidates_", "")
+    name = Path(cfg["figures"]["detectors"][det]["catalogue"]).stem.replace("candidates_", "")
     f = path(cfg, "tables_dir") / f"nasa_vs_{name}_tol{tol_h:g}h.csv"
     if not f.exists():
         sys.exit(f"{f.name} missing: python scripts/05_nasa_comparison.py --candidates "
-                 f"{cfg['report']['detectors'][det]['catalogue']}")
+                 f"{cfg['figures']['detectors'][det]['catalogue']}")
     pp = pd.read_csv(f)
     pp["predicted_impact_time"] = pd.to_datetime(pp["predicted_impact_time"], utc=True)
     if "unformated_link" in pp:                  # the 2025 list has the DONKI link in another column
@@ -55,8 +54,8 @@ def load_predictions(cfg: dict, det: str, tol_h: float) -> pd.DataFrame:
 
 
 def load_catalogue(cfg: dict, det: str) -> pd.DataFrame:
-    """Catalogue of `det` (report.detectors), onsets as UTC times, cut to the analysis period."""
-    cat = pd.read_csv(REPO_ROOT / cfg["report"]["detectors"][det]["catalogue"])
+    """Catalogue of `det` (figures.detectors), onsets as UTC times, cut to the analysis period."""
+    cat = pd.read_csv(REPO_ROOT / cfg["figures"]["detectors"][det]["catalogue"])
     cat["onset"] = pd.to_datetime(cat["onset"], utc=True)
     p = cfg["period"]
     end = pd.Timestamp(p["end"], tz="UTC") + pd.Timedelta(days=1)
@@ -125,7 +124,7 @@ def main():
     cfg = load_config()
     fcfg = cfg["final"]
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--detectors", nargs="+", default=fcfg["detectors"], choices=list(cfg["report"]["detectors"]))
+    ap.add_argument("--detectors", nargs="+", default=fcfg["detectors"], choices=list(cfg["figures"]["detectors"]))
     ap.add_argument("--types", nargs="+", default=fcfg["impact_types"])
     ap.add_argument("--no-plots", action="store_true")
     args = ap.parse_args()

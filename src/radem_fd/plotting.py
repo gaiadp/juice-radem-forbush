@@ -569,7 +569,7 @@ DETECTOR_LABEL = {"Gold": "gold-set onset (annotators)"}
 
 
 def _fd_detail_axes():
-    """Two stacked panels (SEP channels, GCR channel) sharing the time axis, in the style of the report."""
+    """Two stacked panels (SEP channels, GCR channel) sharing the time axis, in the style of the main figures."""
     fig, ax = plt.subplots(2, 1, figsize=(10, 6.4), sharex=True,
                            gridspec_kw={"height_ratios": [1, 1.6], "hspace": 0.07})
     fig.patch.set_facecolor(_SURFACE)

@@ -12,7 +12,7 @@ Usage (from the repo root):
     python scripts/16_train_m1.py --no-importance   # skip the permutation importance (faster)
     python scripts/16_train_m1.py --eval-saved      # no training: scores, metrics and importance of the saved
                                                     # models of <models_dir>/<m1.version>/ (the versioned m1_v4)
-With --eval-saved the models are read, not written: every machine gets the M1 of the report (training is not
+With --eval-saved the models are read, not written: every machine gets the same final M1 (training is not
 reproducible to the last bit across machines: the multithreaded histogram sums of the boosting differ).
 Input : <processed_dir>/<dataset.version>/<features.version>/ (scripts/15_m1_features.py)
 Output: .../<features.version>/<m1.version>/scores-fold-<k>.parquet (window_id, fold, type, time, label, train,

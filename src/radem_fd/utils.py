@@ -30,7 +30,7 @@ def load_script(file_name: str, module_name: str) -> ModuleType:
 def save_figure(fig, base: Path, dpi: int, exts: tuple = ("png", "pdf"), **savefig_kw) -> None:
     """Save a matplotlib figure as <base>.<ext> for every extension, then close it.
 
-    Report figures are saved both as PNG (quick look, slides) and as PDF (vector, for the LaTeX report).
+    Figures are saved both as PNG (quick look, slides) and as PDF (vector, for print).
 
     Args:
         fig: the matplotlib figure.

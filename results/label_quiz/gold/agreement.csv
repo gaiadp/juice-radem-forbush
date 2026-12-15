@@ -1,0 +1,11 @@
+annotator_a,annotator_b,panels_both,fd_a,fd_b,fd_matched,event_f1,panel_agreement,panel_kappa
+expert-A,expert-B,27,6,12,6,0.667,0.815,0.587
+expert-A,expert-C,28,6,13,5,0.526,0.750,0.479
+expert-A,expert-D,28,6,25,4,0.258,0.321,0.063
+expert-A,expert-E,28,6,9,6,0.800,0.893,0.731
+expert-B,expert-C,27,12,13,7,0.560,0.852,0.702
+expert-B,expert-D,27,12,24,8,0.444,0.519,0.158
+expert-B,expert-E,27,12,9,8,0.762,0.926,0.842
+expert-C,expert-D,28,13,25,11,0.579,0.571,0.188
+expert-C,expert-E,28,13,9,6,0.545,0.786,0.560
+expert-D,expert-E,28,25,9,7,0.412,0.429,0.108

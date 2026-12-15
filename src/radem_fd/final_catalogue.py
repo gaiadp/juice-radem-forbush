@@ -4,7 +4,7 @@
   within ±tol_h of its onset and the nearest gold-set event.
 - `nasa_cases`: the confirmed predictions of a script-05 table (one row per prediction) with the FD that confirms
   them (predictions confirmed by the same FD share its `fd_id`) and the time difference onset - predicted arrival.
-- `latex_cases_table`: the cases as a LaTeX table for the report (booktabs).
+- `latex_cases_table`: the cases as a LaTeX table (booktabs).
 The detector never sees NASA: these tables only read its output (two-stage pipeline, NOTES §6.4).
 """
 from __future__ import annotations

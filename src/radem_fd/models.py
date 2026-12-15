@@ -69,7 +69,7 @@ def build_model(cfg: dict, kind: str = "gbm"):
 
     Args:
         cfg: configuration (block `m1`).
-        kind: "gbm" (HistGradientBoosting, the M1 of the report) or "logreg" (linear baseline).
+        kind: "gbm" (HistGradientBoosting, the final M1) or "logreg" (linear baseline).
     Returns:
         The unfitted model (`build_gbm` or `build_logreg`).
     """

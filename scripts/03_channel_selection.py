@@ -107,7 +107,7 @@ def symlog_y(ax, ymin, ymax, linthresh=20):
 
 
 def save(fig, figdir: Path, name: str):
-    """Report figure as PDF (LaTeX) and PNG, 200 dpi."""
+    """Figure as PDF (vector) and PNG, 200 dpi."""
     save_figure(fig, figdir / name, dpi=200, exts=("pdf", "png"))
     print(f"  figure {name}")
 

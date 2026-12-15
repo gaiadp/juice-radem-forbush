@@ -1,4 +1,4 @@
-# Conda environment of the project: the versions used for every result of the report (README, Setup).
+# Conda environment of the project: the versions used for every result (README, Setup).
 # requirements.txt has the same versions for pip.
 # Python 3.14: newest version for which pytorch 2.14.1 has builds (no py3.15 yet).
 # pytorch: conda picks the CUDA build if an NVIDIA GPU is detected, the CPU build otherwise.

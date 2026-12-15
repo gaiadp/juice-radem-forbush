@@ -1,4 +1,4 @@
-# Same versions as environment.yml (used for every result of the report). Python 3.14.
+# Same versions as environment.yml (used for every result). Python 3.14.
 # Core
 numpy==2.5.5
 pandas==3.1.1
