@@ -91,10 +91,12 @@ def latest_submissions(df: pd.DataFrame, aliases=None) -> pd.DataFrame:
     if df.empty:
         return df.copy()
     t = pd.to_datetime(df["received_utc"], utc=True, format="ISO8601", errors="coerce")
-    t = t.fillna(pd.Timestamp.min.tz_localize("UTC"))  # no time (manual file without exported_utc): oldest
+    # seconds since 1970 as the sort key; no time (manual file without exported_utc) = oldest. A float key instead
+    # of filling NaT with a Timestamp, which pandas does not accept for every datetime resolution
+    key = pd.Series([x.timestamp() if pd.notna(x) else -np.inf for x in t], index=df.index)
     who = df["annotator"].map(lambda n: annotator_key(n, aliases))
-    last = t.groupby(who).transform("max")
-    out = df[t == last].copy()
+    last = key.groupby(who).transform("max")
+    out = df[key == last].copy()
     names = {annotator_key(k): v for k, v in (aliases or {}).items()}
     out["annotator"] = [names.get(annotator_key(n), n) for n in out["annotator"]]
     return out.reset_index(drop=True)

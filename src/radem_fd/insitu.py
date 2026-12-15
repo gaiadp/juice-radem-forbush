@@ -115,7 +115,8 @@ def radial_transit_window(t_ref: pd.Timestamp, r_ref_au: float, r_target_au: flo
 def _hourly(df: pd.DataFrame, min_frac: float) -> pd.DataFrame:
     """Hourly means of samples at a fixed cadence; an hour with less than min_frac of the expected samples of a
     column is NaN for that column (a mean of a few samples would look like a jump)."""
-    cadence_s = np.median(np.diff(df.index.values).astype("timedelta64[s]").astype(float)) if len(df) > 1 else 60
+    # median step between samples; from the index itself, not .values (pandas drops the time zone there)
+    cadence_s = float(df.index.to_series().diff().dt.total_seconds().median()) if len(df) > 1 else 60
     g = df.resample("1h")
     return g.mean().where(g.count() >= min_frac * 3600 / max(cadence_s, 1))
 

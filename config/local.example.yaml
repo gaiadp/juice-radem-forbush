@@ -3,10 +3,11 @@
 # Absolute paths or paths relative to the repo root both work.
 
 paths:
-  radem_csv: ../Materiale/Dati/RADEM/RADEM_data.csv
-  nasa_dir: ../Materiale/Dati/NASA_predictions
-  tutors_matching_xlsx: ../Materiale/Materiale_tutor/html_matching_adel/matching_date_collection_html_links_correctedv3.xlsx
-  tutors_catalogue_xlsx: ../Materiale/Materiale_tutor/possible forbush_noJuno.xlsx
+  psa_dir: /path/to/psa                                  # RADEM raw files (folder of scripts/download_psa.py)
+  nasa_dir: /path/to/nasa_predictions                    # Juice_impacts_*.csv / .xlsx
+  radem_csv: /path/to/RADEM_data.csv                     # only for the step-00 comparison
+  tutors_matching_xlsx: /path/to/tutors_matching_table.xlsx   # only for scripts/extra/08
+  tutors_catalogue_xlsx: /path/to/tutors_fd_catalogue.xlsx    # only for scripts/extra/08
 
 # Online collection of the quiz answers: values from the Apps Script project "RADEM quiz collector"
 # label_quiz:

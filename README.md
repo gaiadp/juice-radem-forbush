@@ -119,34 +119,33 @@ known quirks of the files and the columns of every interim table are in [`data/R
 
 ## Reproduce the results
 
-The commands below rebuild every number, table and figure, in this order. Times are on a laptop
-without GPU, rounded; "–" means short or not measured. M1, its logistic baseline and M2 are scored with the versioned
-models (`--eval-saved`):
-retraining is possible (same scripts without the option) but not bit-identical across machines, because the
-multithreaded sums of the boosting and of PyTorch differ.
+The commands below rebuild every number, table and figure, in this order. Times measured in one full run (about 45 min
+in total, supplementary analyses included), rounded; "–" means less than 30 s. M1, its logistic baseline and M2 are
+scored with the versioned models (`--eval-saved`): retraining is possible (same scripts without the option) but not
+bit-identical across machines, because the multithreaded sums of the boosting and of PyTorch differ.
 
 | # | Command | What it does | Time |
 |---|---|---|---|
-| 1 | `python scripts/00_psa_to_interim.py` (`--no-compare` without `RADEM_data.csv`) | PSA files → minute table `data/interim/radem_psa_minutes.parquet` | – |
+| 1 | `python scripts/00_psa_to_interim.py` (`--no-compare` without `RADEM_data.csv`) | PSA files → minute table `data/interim/radem_psa_minutes.parquet` | ~1 min |
 | 2 | `python scripts/01_preprocess_psa.py` | hourly series, channel masks, combined GCR channel, SEP flags → `radem_psa_hourly.parquet` | – |
 | 3 | `python scripts/18_gold_set.py` | gold set from `data/gold/` → `results/label_quiz/gold/` | – |
 | 4 | `python scripts/02_baseline_detection.py --channel gcr` and `... --channel gcr --threshold -0.02 --out results/tables/candidates_B1_gcr_low.csv` | B1 catalogue; low-threshold one for the dataset labels | – |
 | 5 | `python scripts/02b_b0_catalogue.py` | B0 catalogue | – |
-| 6 | `python scripts/12_b2_catalogue.py` and `... --threshold 6 --out results/tables/candidates_B2_gcr_low.csv` | B2 catalogue; low-threshold one | ~1 min |
+| 6 | `python scripts/12_b2_catalogue.py` and `... --threshold 6 --out results/tables/candidates_B2_gcr_low.csv` | B2 catalogue; low-threshold one | ~1.5 min |
 | 7 | `python scripts/10_build_dataset.py` | synthetic training set: 12,000 windows of 14 days, 5 month-block folds | ~5 min |
 | 8 | `python scripts/11_threshold_calibration.py` | thresholds of B0, B1, B2 at 0.5 false alarms per month (mirror test) | ~2 min |
-| 9 | `python scripts/15_m1_features.py` | the 40 window features | ~2.5 min |
-| 10 | `python scripts/16_train_m1.py --eval-saved` | M1: held-out scores, average precision, real series | – |
-| 11 | `python scripts/16_train_m1.py --model logreg --m1-version m1_v4_logreg --eval-saved` | logistic baseline | – |
-| 12 | `python scripts/16_train_m1.py --only-families b2 --m1-version m1_v4_b2only` and `python scripts/16_train_m1.py --only-families drop asymmetry coherence quality b2 --m1-version m1_v4_noSEP` | ablations of M1: the 4 B2 features only; every feature except the 7 SEP ones (retrained, models not versioned) | – |
-| 13 | `python scripts/23_train_m2.py --eval-saved` | M2: held-out scores, real series (training: ~45 min) | – |
+| 9 | `python scripts/15_m1_features.py` | the 40 window features | ~3.5 min |
+| 10 | `python scripts/16_train_m1.py --eval-saved` | M1: held-out scores, average precision, real series | ~2 min |
+| 11 | `python scripts/16_train_m1.py --model logreg --m1-version m1_v4_logreg --eval-saved` | logistic baseline | ~0.5 min |
+| 12 | `python scripts/16_train_m1.py --only-families b2 --m1-version m1_v4_b2only` and `python scripts/16_train_m1.py --only-families drop asymmetry coherence quality b2 --m1-version m1_v4_noSEP` | ablations of M1: the 4 B2 features only; every feature except the 7 SEP ones (retrained, models not versioned) | ~3 min |
+| 13 | `python scripts/23_train_m2.py --eval-saved` | M2: held-out scores, real series (training: ~45 min) | ~1 min |
 | 14 | `python scripts/20_m1_catalogue.py --far 0.5 1`, the same with `--m1-version m1_v4_logreg`, `--m1-version m1_v4_b2only`, `--m1-version m1_v4_noSEP` and `--detector M2` | catalogues of M1, LR, the two ablations and M2: at 0.5 and 1 false alarm per month and with as many candidates as B1 and B2 | – |
-| 15 | `python scripts/05_nasa_comparison.py --candidates FILE` for every catalogue (loop below) | NASA predictions confirmed, vs chance | ~1 min |
+| 15 | `python scripts/05_nasa_comparison.py --candidates FILE` for every catalogue (loop below) | NASA predictions confirmed, vs chance | ~10 min (24 catalogues) |
 | 16 | `python scripts/19_gold_comparison.py` | recall and precision on the gold set | – |
-| 17 | `python scripts/33_heldout_rules.py` | recall of B0, B1, B2 on the same synthetic FDs as M1 | ~15–20 min |
+| 17 | `python scripts/33_heldout_rules.py` | recall of B0, B1, B2 on the same synthetic FDs as M1 | ~4.5 min |
 | 18 | `python scripts/21_summary_table.py` | summary table of every detector → `results/tables/summary_comparison.csv` | – |
 | 19 | `python scripts/32_onset_paired.py` | onset errors of the detectors on the same gold events | – |
-| 20 | `python scripts/25_superposed_epoch.py` | average rate around the NASA predictions | – |
+| 20 | `python scripts/25_superposed_epoch.py` | average rate around the NASA predictions | ~1 min |
 | 21 | `python scripts/30_main_figures.py` | main figures → `results/figures/main/` | – |
 | 22 | `python scripts/35_final_catalogue.py` | final catalogue, table of the NASA cases | – |
 
@@ -165,8 +164,8 @@ Get-ChildItem results/tables/candidates_*.csv | Where-Object { $_.BaseName -notl
 | `python scripts/03_channel_selection.py` | choice of the channels combined into the GCR channel |
 | `python scripts/09_injector_study.py --variant V0` (one run per variant, then `--summary`) | comparison of the synthetic-FD injectors (the injection code is also used by step 8) |
 | `python scripts/14_null_thresholds.py` | thresholds from a second false-alarm estimate (real hours far from known events) |
-| `python scripts/17_m1_hyperparams.py` | sensitivity of M1 to its hyper-parameters (~7 min) |
-| `python scripts/22_injector_realism.py` | can a classifier tell injected from real FDs? (AUC) |
+| `python scripts/17_m1_hyperparams.py` | sensitivity of M1 to its hyper-parameters (~6 min) |
+| `python scripts/22_injector_realism.py` | can a classifier tell injected from real FDs? (AUC; ~1.5 min) |
 | `python scripts/34_gold_schemes.py` | the expert votes counted in other ways (Dawid–Skene, weights, ...) |
 | `python scripts/27_nasa_lag_distribution.py` | distribution of the lag FD onset − NASA arrival |
 | `python scripts/31_other_instruments.py` | spacecraft aligned with JUICE: is the CME seen there? (downloads ~200 MB) |

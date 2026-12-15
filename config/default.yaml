@@ -18,7 +18,6 @@ paths:
   models_dir: models
 
 # RADEM instrument configuration periods (EAICD v1.0, Annex A). UTC.
-# TODO: C3 / C4 dates and energies -> ask tutors (open question)
 configurations:
   - {id: 0, start: "2023-04-16", end: "2023-08-30", name: "commissioning/pre-C1"}
   - {id: 1, start: "2023-08-30", end: "2024-07-09", name: "C1"}
