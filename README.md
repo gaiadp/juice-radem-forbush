@@ -204,11 +204,13 @@ given. The file marked * is not versioned: it is rebuilt by the script.
 | App. C: ablations of M1 | 16, 20, 05, 21 (step 12) | `summary_comparison.csv`, rows `M1_m1_v4_b2only_*`, `M1_m1_v4_noSEP_*`; `m1_cv_metrics_m1_v4_b2only.csv`, `..._noSEP.csv` |
 | Sec. V and App. C: realism of the injected FDs (AUC) | 22 | `injector_realism_summary.csv` |
 | App. D: the expert votes counted in other ways | 34 | `gold_schemes_metrics.csv` |
-| App. F, Table III (NASA tolerance) | 05 | `nasa_vs_<catalogue>_summary.csv` (rows `group`, `Impact`) |
-| App. F, Fig. 3 (superposed epoch) | 30, from 25 | `results/figures/main/fig_epoch.*`, `superposed_epoch_summary.csv` |
-| App. F, Table IV (NASA cases confirmed by M1) | 35 | `final_M1_nasa_cases.{csv,tex}` |
-| App. G: spacecraft aligned with JUICE | 31 | `results/solar_mach/*.csv` (read by hand, see its README) |
-| App. H: EDAC counters | notebooks 03, 03b | `notebooks/03_edac_quicklook.ipynb`, `03b_edac_events.ipynb` |
+| App. F, Table III (final catalogue of M1) | 35 | `final_M1_catalogue.csv` |
+| App. G, Table IV (NASA tolerance) | 05 | `nasa_vs_<catalogue>_summary.csv` (rows `group`, `Impact`) |
+| App. G, Fig. 3 (superposed epoch) | 30, from 25 | `results/figures/main/fig_epoch.*`, `superposed_epoch_summary.csv` |
+| App. G, Table V (NASA cases confirmed by M1) | 35 | `final_M1_nasa_cases.{csv,tex}` |
+| App. G, Fig. 4 (FD 18 of M1) | 35 | `results/figures/nasa_cases_M1/case11_*.png`* (cases 11–16 are this FD) |
+| App. H: spacecraft aligned with JUICE | 31 | `results/solar_mach/*.csv` (read by hand, see its README) |
+| App. I: EDAC counters | notebooks 03, 03b | `notebooks/03_edac_quicklook.ipynb`, `03b_edac_events.ipynb` |
 
 ## Pre-trained models
 
