@@ -93,7 +93,7 @@ def overview_panel(ax, h, gold, impacts, rc, period) -> None:
     ax.plot(impacts, np.full(len(impacts), ylo + 1.0), "|", ms=4, mew=0.7, color="#c05000", lw=0)
     ax.set_xlim(t0 - pd.Timedelta(days=3), t1 + pd.Timedelta(days=3))
     ax.set_ylabel("rate vs causal baseline (%)")
-    ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b %y"))
+    ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
     ax.xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=[1, 4, 7, 10]))
     ax.set_title("Whole scope, 6 h means, SEP-contaminated hours removed")
 

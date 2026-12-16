@@ -8,6 +8,8 @@ Team: Gaia Di Paolo (gaia.dipaolo@epfl.ch), Paolo Cermelli (paolo.cermelli@epfl.
 coronal mass ejection, CME) in the raw counts of the RADEM radiation monitor on board ESA's JUICE spacecraft, date
 their onset, and use them to check the CME arrival times at JUICE predicted by NASA (CCMC/DONKI).
 
+> **Note.** The FD catalogues and the comparison with NASA predictions are preliminary results of a course project and subject to further refinement.
+
 **Approach.** There are no FD labels, and the NASA predictions cannot be used for training, otherwise the final
 comparison with them would be circular. So:
 - **training**: synthetic FDs injected into the real counts (binomial thinning keeps the Poisson noise), so every
