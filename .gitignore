@@ -6,6 +6,10 @@ data/**/*
 !data/gold/*.csv
 !data/**/.gitkeep
 
+# NASA impact predictions (shared, not regenerable)
+!data/raw/nasa/*.csv
+!data/raw/nasa/*.xlsx
+
 # ---- Personal config (local data paths)
 config/local.yaml
 

@@ -1,0 +1,116 @@
+activity_id,link,predicted_impact_time,impact_type
+2026-01-04T05:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/43749/-1,2026-01-07T20:00Z,Glancing Blow
+2026-01-08T03:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/43819/-1,2026-01-12T16:00Z,Glancing Blow
+2026-01-17T03:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/43995/-1,2026-01-21T04:00Z,Glancing Blow
+2026-01-17T07:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/43992/-1,2026-01-21T18:00Z,Glancing Blow
+2026-01-18T08:36:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44022/-1,2026-01-22T16:00Z,Minor Impact
+2026-01-21T10:15:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44110/-1,2026-01-27T03:00Z,Minor Impact
+2026-01-22T01:26:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44131/-1,2026-12-28T05:00Z,Glancing Blow
+2026-01-28T02:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44242/-1,2026-01-31T02:00Z,Glancing Blow
+2026-01-31T05:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44298/-1,2026-02-03T05:24Z,Impact
+2026-01-31T14:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44308/-1,2026-02-05T04:00Z,Minor Impact
+2026-01-31T19:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44312/-1,2026-02-05T12:00Z,Glancing Blow
+2026-02-11T10:08:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44595/-1,2026-02-17T10:00Z,Glancing Blow
+2026-02-15T12:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44667/-1,2026-02-19T06:00Z,Glancing Blow
+2026-02-18T04:48:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44727/-1,2026-02-22T16:32Z,Impact
+2026-02-25T11:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44828/-1,2026-03-02T18:00Z,Minor Impact
+2026-02-25T13:38:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44840/-1,2026-03-02T18:00Z,Minor Impact
+2026-03-05T03:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/44948/-1,2026-03-11T06:00Z,Minor Impact
+2026-03-14T11:01:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45075/-1,2026-03-20T12:00Z,Glancing Blow
+2026-03-21T17:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45228/-1,2026-03-28T10:00Z,Glancing Blow
+2026-03-22T23:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45262/-1,2026-03-27T05:41Z,Impact
+2026-03-23T02:36:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45264/-1,2026-03-27T05:41Z,Impact
+2026-03-25T00:45:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45291/-1,2026-03-28T12:00Z,Minor Impact
+2026-04-01T19:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45480/-1,2026-04-07T12:00Z,Glancing Blow
+2026-04-01T23:45:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45486/-1,2026-04-06T06:00Z,Glancing Blow
+2026-04-02T07:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45497/-1,2026-04-08T04:00Z,Minor Impact
+2026-04-10T06:09:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45606/-1,2026-04-15T11:00Z,Minor Impact
+2026-04-10T06:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45611/-1,2026-04-15T11:00Z,Minor Impact
+2026-04-22T23:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45796/-1,2026-04-26T20:00Z,Glancing Blow
+2026-04-23T05:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45792/-1,2026-04-26T20:00Z,Glancing Blow
+2026-04-23T09:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45799/-1,2026-04-26T23:37Z,Impact
+2026-04-23T14:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45819/-1,2026-04-27T01:46Z,Impact
+2026-04-23T16:30:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45822/-1,2026-04-27T01:46Z,Impact
+2026-04-23T18:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45824/-1,2026-04-27T01:46Z,Impact
+2026-04-24T01:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45832/-1,2026-04-27T01:46Z,Impact
+2026-04-24T08:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45840/-1,2026-04-27T01:46Z,Impact
+2026-04-24T19:30:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45866/-1,2026-04-29T04:00Z,Glancing Blow
+2026-04-27T14:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/45909/-1,2026-05-03T08:00Z,Glancing Blow
+2026-05-09T18:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46081/-1,2026-05-13T14:00Z,Glancing Blow
+2026-05-12T15:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46124/-1,2026-05-18T06:00Z,Glancing Blow
+2026-05-13T22:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46141/-1,2026-05-19T22:00Z,Glancing Blow
+2026-05-15T01:36:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46165/-1,2026-05-20T18:00Z,Minor Impact
+2026-05-15T13:48:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46183/-1,2026-05-20T05:00Z,Glancing Blow
+2026-05-15T16:48:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46188/-1,2026-05-20T05:00Z,Glancing Blow
+2026-05-20T17:15:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46280/-1,2026-05-24T11:19Z,Impact
+2026-05-23T06:48:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46308/-1,2026-05-28T20:00Z,Glancing Blow
+2026-05-23T16:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46314/-1,2026-05-28T20:00Z,Glancing Blow
+2026-06-02T17:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46569/-1,2026-06-07T18:00Z,Glancing Blow
+2026-06-03T01:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46585/-1,2026-06-06T11:49Z,Impact
+2026-06-03T07:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46596/-1,2026-06-06T11:49Z,Impact
+2026-06-03T11:48:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46601/-1,2026-06-06T11:49Z,Impact
+2026-06-04T23:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46663/-1,2026-06-10T03:00Z,Glancing Blow
+2026-06-06T14:11:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46690/-1,2026-06-10T05:00Z,Glancing Blow
+2026-06-11T09:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46803/-1,2026-06-16T18:00Z,Glancing Blow
+2026-06-12T16:36:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46808/-1,2026-06-16T12:00Z,Glancing Blow
+2026-06-13T13:26:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/46834/-1,2026-06-17T12:00Z,Glancing Blow
+2026-06-26T21:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47105/-1,2026-07-01T18:00Z,Glancing Blow
+2026-06-27T16:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47114/-1,2026-07-04T12:00Z,Glancing Blow
+2026-06-29T22:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47179/-1,2026-07-05T08:00Z,Glancing Blow
+2026-06-30T21:45:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47199/-1,2026-07-05T00:28Z,Impact
+2026-07-01T12:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47226/-1,2026-07-06T06:46Z,Impact
+2026-07-01T16:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47241/-1,2026-07-06T18:00Z,Minor Impact
+2026-07-01T21:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47248/-1,2026-07-06T06:46Z,Impact
+2026-07-02T02:36:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47258/-1,2026-07-06T06:46Z,Impact
+2026-07-03T18:36:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47302/-1,2026-07-08T08:00Z,Glancing Blow
+2026-07-05T17:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47378/-1,2026-07-11T08:00Z,Minor Impact
+2026-07-06T21:09:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47419/-1,2026-07-12T08:00Z,Minor Impact
+2026-07-09T07:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47469/-1,2026-07-13T18:59Z,Impact
+2026-07-10T15:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47501/-1,2026-07-14T01:58Z,Impact
+2026-07-11T01:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47509/-1,2026-07-15T08:00Z,Glancing Blow
+2026-07-11T04:38:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47511/-1,2026-07-15T08:00Z,Glancing Blow
+2026-07-12T01:14:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47534/-1,2026-07-16T07:42Z,Impact
+2026-07-12T02:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47538/-1,2026-07-16T07:42Z,Impact
+2026-07-12T15:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47553/-1,2026-07-17T12:00Z,Glancing Blow
+2026-07-21T15:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47725/-1,2026-07-24T13:26Z,Impact
+2026-07-24T04:38:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47753/-1,2026-07-27T18:00Z,Glancing Blow
+2026-07-26T16:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47797/-1,2026-07-31T16:00Z,Glancing Blow
+2026-07-28T00:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47836/-1,2026-08-01T13:00Z,Glancing Blow
+2026-07-30T16:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47871/-1,2026-08-02T19:28Z,Impact
+2026-07-31T15:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47912/-1,2026-08-05T03:00Z,Minor Impact
+2026-08-03T03:38:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47939/-1,2026-08-08T02:00Z,Glancing Blow
+2026-08-03T08:38:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47936/-1,2026-08-08T02:00Z,Glancing Blow
+2026-08-03T12:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47943/-1,2026-08-08T23:00Z,Glancing Blow
+2026-08-04T13:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/47949/-1,2026-08-09T08:00Z,Minor Impact
+2026-08-08T03:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48024/-1,2026-08-12T09:47Z,Impact
+2026-08-08T08:15:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48007/-1,2026-08-12T08:00Z,Glancing Blow
+2026-08-14T05:09:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48075/-1,2026-08-17T16:00Z,Glancing Blow
+2026-08-16T19:48:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48119/-1,2026-08-21T00:00Z,Glancing Blow
+2026-08-25T10:38:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48246/-1,2026-08-29T00:19Z,Impact
+2026-08-25T12:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48256/-1,2026-08-29T00:19Z,Impact
+2026-08-25T14:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48263/-1,2026-08-29T10:00Z,Glancing Blow
+2026-08-26T07:38:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48300/-1,2026-08-30T21:00Z,Minor Impact
+2026-09-02T10:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48460/-1,2026-09-07T04:00Z,Glancing Blow
+2026-09-05T11:09:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48542/-1,2026-09-08T05:47Z,Impact
+2026-09-05T18:09:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48574/-1,2026-09-08T05:47Z,Impact
+2026-09-06T07:38:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48589/-1,2026-09-09T03:09Z,Impact
+2026-09-06T10:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48591/-1,2026-09-09T03:09Z,Impact
+2026-09-07T09:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48612/-1,2026-09-11T23:00Z,Glancing Blow
+2026-09-09T16:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48660/-1,2026-09-14T07:00Z,Glancing Blow
+2026-09-13T19:48:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48690/-1,2026-09-16T17:00Z,Glancing Blow
+2026-09-13T21:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48698/-1,2026-09-17T18:00Z,Glancing Blow
+2026-09-14T11:08:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48702/-1,2026-09-17T13:00Z,Glancing Blow
+2026-09-28T14:36:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48872/-1,2026-10-02T01:04Z,Impact
+2026-09-30T03:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48901/-1,2026-10-03T09:37Z,Impact
+2026-10-06T06:23:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/48988/-1,2026-10-08T23:26Z,Impact
+2026-10-06T09:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/49000/-1,2026-10-09T17:41Z,Impact
+2026-10-07T13:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/49011/-1,2026-10-10T22:00Z,Glancing Blow
+2026-10-08T16:24:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/49026/-1,2026-10-11T14:01Z,Impact
+2026-10-08T16:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/49019/-1,2026-10-11T14:01Z,Impact
+2026-10-11T23:12:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/49087/-1,2026-10-14T04:27Z,Impact
+2026-10-12T05:09:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/49089/-1,2026-10-14T04:27Z,Impact
+2026-10-16T12:38:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/49137/-1,2026-10-20T08:00Z,Glancing Blow
+2026-10-21T08:53:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/49185/-1,2026-10-24T20:00Z,Minor Impact
+2026-10-26T09:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/49254/-1,2026-10-29T06:00Z,Glancing Blow
+2026-10-26T09:48:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/49249/-1,2026-10-29T06:00Z,Glancing Blow
+2026-11-01T19:00:00-CME-001,https://ccmc.gsfc.nasa.gov/DONKI/view/CME/49358/-1,2026-11-04T21:02Z,Impact
