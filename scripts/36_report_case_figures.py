@@ -114,7 +114,7 @@ def main():
                          onset_label="24 h mean 2 % below baseline (no FD)")
     for ax in fig.axes[:2]:
         ax.axvline(PUNCH_ARRIVAL, color="#c0143c", lw=1.4, zorder=5)
-    restyle(fig, [matplotlib.lines.Line2D([], [], color="#c0143c", lw=1.4, label="PUNCH arrival (suggested)")])
+    restyle(fig, [matplotlib.lines.Line2D([], [], color="#c0143c", lw=1.4, label="PUNCH arrival")])
     fig.savefig(out / "fig_case_punch.pdf")
     plt.close(fig)
     print(f"-> {out}/fig_case_*.pdf | 2 % crossing {cross}, NASA arrival {arrival}")
