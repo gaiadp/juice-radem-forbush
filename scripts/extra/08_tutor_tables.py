@@ -3,7 +3,8 @@
 
 Usage (from the repo root):  python scripts/extra/08_tutor_tables.py
 Input : Adel's matching table and the backward catalogue (config paths `tutors_matching_xlsx`,
-        `tutors_catalogue_xlsx`), the NASA lists (`nasa_dir`) for the full activity_id
+        `tutors_catalogue_xlsx`; private, not in the repository: data/README.md), the NASA lists (`nasa_dir`)
+        for the full activity_id
 Output: config `tutors.matching_out`, `tutors.catalogue_out` (Parquet, data/processed/, not versioned);
         columns in src/radem_fd/tutors.py
 
