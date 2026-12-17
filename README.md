@@ -26,6 +26,7 @@ M1) and M2 (1D CNN on the hourly series). The main figures are in [`results/figu
 
 ```
 ├── README.md
+├── run_all.py                # runs the whole pipeline in order with the versioned models (see "Reproduce the results")
 ├── environment.yml           # conda environment (exact versions); requirements.txt: the same for pip
 ├── config/
 │   ├── default.yaml          # every parameter (period, channels, thresholds, models) and the default data paths
@@ -64,12 +65,12 @@ M1) and M2 (1D CNN on the hourly series). The main figures are in [`results/figu
 │   │                         # to run them is in "Reproduce the results"); download_psa.py; hash_outputs.py
 │   ├── apps_script/          # Google Apps Script that collected the quiz answers online (not Python, not needed to reproduce)
 │   └── extra/                # checks not used in the results and material sent to the tutors (see "Other scripts")
-├── tests/                    # pytest, 185 tests on small simulated data (no real data needed)
+├── tests/                    # pytest, 191 tests on small simulated data (no real data needed)
 ├── notebooks/                # exploration only: 02 tutors' plots reproduced, 03 / 03b EDAC counters (negative result)
 ├── models/                   # pre-trained fold models of M1 (m1_v4), its logistic baseline (m1_v4_logreg), M2 (m2_v1)
 └── results/
     ├── tables/               # outputs; the tables behind the main numbers are versioned (.gitignore)
-    ├── figures/              # outputs, not versioned, except main/ (the main figures, script 30)
+    ├── figures/              # outputs, not versioned, except main/ (the report figures, scripts 30 and 36)
     ├── label_quiz/gold/      # gold set (script 18); gold_events.csv and agreement.csv are versioned
     └── solar_mach/           # spacecraft aligned with JUICE (scripts 37 and 31, versioned)
 ```
@@ -85,7 +86,7 @@ Run on Windows 11 with conda; no GPU needed. Run every command from the reposito
 ```bash
 conda env create -f environment.yml
 conda activate radem-fd
-pytest -q                    # 185 tests, about 4.5 min
+pytest -q                    # 191 tests, a few minutes
 ```
 
 Without conda: Python 3.14 and `pip install -r requirements.txt` (same versions). For the notebooks:
@@ -135,6 +136,26 @@ in total, supplementary analyses included), rounded; "–" means less than 30 s.
 scored with the versioned models (`--eval-saved`): retraining is possible (same scripts without the option) but not
 bit-identical across machines, because the multithreaded sums of the boosting and of PyTorch differ.
 
+**One command.** After the RADEM download (section "Data"), `run_all.py` runs the steps below in this order, with the
+versioned models (no retraining of M1, its logistic baseline or M2; only the two ablations of step 12 are trained,
+since they are not versioned), and stops at the first error:
+
+```bash
+python run_all.py --check            # steps 1-22, then scripts 34 and 36; compares the outputs with the versioned ones
+python run_all.py --check --extra    # + the supplementary analyses below that do not need internet (03, 14, 17, 22, 27)
+python run_all.py --online           # + scripts 37 and 31 (JPL Horizons and spacecraft data, internet)
+python run_all.py --list             # the steps; --dry-run prints the commands, --from N resumes at step N
+```
+
+`--check` hashes the tables, the PNG figures, the gold set and the Solar-MACH tables before and after the run and
+lists the files that changed (PDF files embed their creation date and are not compared). In a test from a fresh copy
+of the repository (Linux, 8 cores; 57 min for the main steps, 74 min with `--extra`), every table behind the numbers of
+the report was reproduced identically (Table I rows, final catalogue, NASA cases and comparisons, gold set, onset
+errors, superposed epoch, Solar-MACH tables). Expected differences: the two ablations of step 12 and the sweep of
+script 17 retrain models, so their numbers (App. B, C) move slightly; the training metrics of M1 and LR
+(`m1_cv_metrics_*.csv`) can differ in the 4th decimal; and the figures can be cropped slightly differently on another
+machine (same content).
+
 | # | Command | What it does | Time |
 |---|---|---|---|
 | 1 | `python scripts/00_psa_to_interim.py` (`--no-compare` without `RADEM_data.csv`) | PSA files → minute table `data/interim/radem_psa_minutes.parquet` | ~1 min |
@@ -180,7 +201,7 @@ Get-ChildItem results/tables/candidates_*.csv | Where-Object { $_.BaseName -notl
 | `python scripts/34_gold_schemes.py` | the expert votes counted in other ways (Dawid–Skene, weights, ...) |
 | `python scripts/27_nasa_lag_distribution.py` | distribution of the lag FD onset − NASA arrival |
 | `python scripts/37_solar_mach_tables.py` | Impact predictions without an FD, FDs without a prediction, spacecraft aligned with JUICE (JPL Horizons, internet) |
-| `python scripts/31_other_instruments.py` | spacecraft aligned with JUICE: is the CME seen there? (after 36; downloads ~200 MB) |
+| `python scripts/31_other_instruments.py` | spacecraft aligned with JUICE: is the CME seen there? (after 37; downloads ~200 MB) |
 
 **Other scripts** (not needed for the results):
 - `scripts/06_label_quiz.py` built the quiz page; `scripts/07_fetch_quiz_answers.py --anonymise` downloaded the
@@ -218,9 +239,10 @@ given. The file marked * is not versioned: it is rebuilt by the script.
 | App. G, Table IV (NASA tolerance) | 05 | `nasa_vs_<catalogue>_summary.csv` (rows `group`, `Impact`) |
 | App. G, Fig. 3 (superposed epoch) | 30, from 25 | `results/figures/main/fig_epoch.*`, `superposed_epoch_summary.csv` |
 | App. G, Table V (NASA cases confirmed by M1) | 35 | `final_M1_nasa_cases.{csv,tex}` |
-| App. G, Fig. 4 (FD 18 of M1) | 35 | `results/figures/nasa_cases_M1/case11_*.png`* (cases 11–16 are this FD) |
+| App. G, Fig. 4 (FD 18 of M1) and Fig. 5 (FD 1 of M1) | 36 | `results/figures/main/fig_case_m1.pdf`, `fig_case_dec2024.pdf`; one figure per case: `results/figures/nasa_cases_M1/case*.png`* (35) |
 | App. H: spacecraft aligned with JUICE | 37, 31 | `results/solar_mach/*.csv` (signatures read by eye, see its README) |
 | App. I: EDAC counters | notebooks 03, 03b | `notebooks/03_edac_quicklook.ipynb`, `03b_edac_events.ipynb` |
+| App. J and Fig. 7: the PUNCH event | 36, from 02, 02b, 20 | `results/figures/main/fig_case_punch.pdf`, `candidates_B1_gcr_low.csv`, `candidates_B0_gaps_ch8.csv` |
 
 ## Pre-trained models
 
