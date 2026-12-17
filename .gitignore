@@ -1,4 +1,6 @@
-# ---- Data: never committed (everyone keeps their own local copy, see data/README.md)
+# ---- Data: not committed (everyone keeps their own local copy, see data/README.md), except the files below.
+# The tutors' previous analysis (data/raw/tutors/: Adel's tables and html plots) is private: never commit it.
+# The first RADEM file of the tutors (data/raw/radem/RADEM_data.csv) is not committed either: replaced by the PSA files.
 data/**/*
 !data/**/
 !data/README.md
@@ -6,9 +8,11 @@ data/**/*
 !data/gold/*.csv
 !data/**/.gitkeep
 
-# NASA impact predictions (shared, not regenerable)
+# NASA predictions of CME arrival at JUICE (CCMC/DONKI, shared by the tutors): input of steps 05, 21, 25, 30, 35
 !data/raw/nasa/*.csv
 !data/raw/nasa/*.xlsx
+# JUICE EDAC counters (sent by the tutors): input of notebooks 03 / 03b
+!data/raw/edac/EDAC_forward_diff.xls
 
 # ---- Personal config (local data paths)
 config/local.yaml

@@ -3,8 +3,9 @@
 # (git-ignored) and override only the keys you need .
 
 paths:
-  radem_csv: data/raw/radem/RADEM_data.csv          # minute-resolution raw counts
+  radem_csv: data/raw/radem/RADEM_data.csv          # first file of the tutors (not in the repository): step-00 comparison only
   nasa_dir: data/raw/nasa                            # Juice_impacts_*.csv / .xlsx (NASA predictions)
+  edac_csv: data/raw/edac/EDAC_forward_diff.xls      # JUICE EDAC counters (CSV despite the extension), notebooks 03 / 03b
   tutors_matching_xlsx: data/raw/tutors/matching_date_collection_html_links_correctedv3.xlsx
   tutors_catalogue_xlsx: data/raw/tutors/possible forbush_noJuno.xlsx
   psa_dir: data/raw/psa                              # ESA PSA raw files (sc + hk CDF), any number of PSA_* folders
@@ -417,7 +418,8 @@ b0:
   merge_gap_d: 2           # candidates with onsets closer than this are merged
 
 # Tutors' tables in clean form (scripts/extra/08_tutor_tables.py, src/radem_fd/tutors.py). They contain the
-# tutors' labels: do not open them before the blind labelling.
+# tutors' labels: do not open them before the blind labelling. The input tables are private (not in the
+# repository): only who has a copy can run this step (data/README.md).
 tutors:
   matching_out: data/processed/tutors_matching.parquet
   catalogue_out: data/processed/tutors_catalogue.parquet

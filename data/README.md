@@ -1,8 +1,10 @@
-# Data (not versioned)
+# Data
 
 Data files are **not** committed (size + they are provided by the RADEM team), except `data/gold/` (anonymised
-answers and key of the labelling quiz). Download and reproduction: main README, "Data". Each user keeps a local copy
-and either
+answers and key of the labelling quiz), `data/raw/nasa/` (NASA predictions, input of the NASA comparison) and
+`data/raw/edac/EDAC_forward_diff.xls` (EDAC counters, notebooks 03 / 03b). The tutors' previous analysis
+(`raw/tutors/`) is private: it is not in the repository and is not distributed. The first RADEM file of the tutors
+(`raw/radem/RADEM_data.csv`) is not in the repository either: the PSA files replace it (see Sources). Download and reproduction: main README, "Data". Each user keeps a local copy and either
 
 1. puts the files here with this layout, **or**
 2. writes their own paths in `config/local.yaml` (see `config/local.example.yaml`).
@@ -10,14 +12,14 @@ and either
 ```
 data/
 ├── raw/
-│   ├── radem/RADEM_data.csv          # minute raw counts, proton ch1..ch8 (from tutors / ESA PSA)
-│   ├── nasa/Juice_impacts_*.csv|xlsx # NASA (CCMC/DONKI, WSA-ENLIL) predicted CME arrivals at JUICE
+│   ├── radem/RADEM_data.csv          # first file of the tutors, proton ch1..ch8 (not in the repository, optional)
+│   ├── nasa/Juice_impacts_*.csv|xlsx # versioned: NASA (CCMC/DONKI, WSA-ENLIL) predicted CME arrivals at JUICE
 │   ├── psa/                          # ESA PSA raw RADEM files (sc + hk CDF), one folder per download script:
 │   │                                 #   PSA_<date>_<time>/juice_radem/data_raw/<phase>/{sc,hk}/YYYYMM/*.cdf
 │   │                                 #   several PSA_* folders are fine: do not merge them (the loader
 │   │                                 #   searches data/raw/psa/ recursively)
-│   ├── edac/EDAC_forward_diff.xls    # JUICE EDAC counters (CSV despite the .xls extension), see Sources
-│   ├── tutors/                       # tutors' previous work (Adel): matching table + FD catalogue
+│   ├── edac/EDAC_forward_diff.xls    # versioned: JUICE EDAC counters (CSV despite the .xls extension), see Sources
+│   ├── tutors/                       # tutors' previous work (Adel): matching table + FD catalogue + html plots (private)
 │   ├── stereo_a/                     # STEREO-A field and plasma, downloaded by scripts/31_other_instruments.py
 │   ├── solar_orbiter/, psp/          # Solar Orbiter and Parker Solar Probe hourly data (NASA SPDF), same script
 │   └── mex/MEX_counts.png            # Mars Express summary plot of Dec 2024 (tutors, 08/12/2026)
@@ -29,7 +31,9 @@ data/
 ```
 
 ## Sources
-- **RADEM raw counts**: shared by the tutors (Nov 2026). Official archive: ESA PSA
+- **RADEM raw counts** (`RADEM_data.csv`): shared by the tutors (Nov 2026), proton ch1–ch8 only. Not in the
+  repository: replaced by the PSA files (08/12/2026), it is read only by the optional comparison of
+  `scripts/00_psa_to_interim.py` (skip it with `--no-compare`). Official archive: ESA PSA
   (https://psa.esa.int, JUICE / RADEM). Quick-look plots: AMDA (http://amda.irap.omp.eu).
 - **RADEM raw files with all channels (PSA)**, automatic download (Windows, macOS, Linux, standard library only):
   `python scripts/download_psa.py [--start YYYY-MM-DD --end YYYY-MM-DD] [--dry-run] [--user NAME]` reads the PSA
@@ -53,7 +57,8 @@ data/
     download fails, wget can save an error page under the target name). Expected for this period: 384 `sc`
     and 385 `hk` files; the data stop on 22/12/2025.
 - **NASA predictions**: lists of predicted CME impacts at JUICE from CCMC DONKI
-  (https://kauai.ccmc.gsfc.nasa.gov/DONKI/), shared by the tutors.
+  (https://kauai.ccmc.gsfc.nasa.gov/DONKI/), shared by the tutors. Versioned in `data/raw/nasa/` as received (format
+  quirks below, handled at loading).
 - **STEREO-A in-situ data** (spacecraft aligned with JUICE): downloaded
   automatically by `python scripts/31_other_instruments.py` from the STEREO Science Center (public, no account;
   URLs in config `other_instruments.stereo_a`) into `data/raw/stereo_a/` (~200 MB, ~3 min the first time):
@@ -76,13 +81,16 @@ data/
   `data/raw/mex/`.
 - **Tutors' previous analysis**: `matching_date_collection_html_links_correctedv3.xlsx`
   (prediction ↔ FD manual match: Yes / Maybe / No / Unevaluated) and
-  `possible forbush_noJuno.xlsx` (backward catalogue of candidate FDs with certainty).
+  `possible forbush_noJuno.xlsx` (backward catalogue of candidate FDs with certainty), and Adel's html plots
+  (`html_matching_adel/matching_hit_date_*.html`, in the folder of the matching table). **Private material of the
+  tutors: not in the repository and not distributed.** Only `scripts/extra/08_tutor_tables.py` and
+  `notebooks/02_reproduce_tutor_plots.ipynb` read them (checks); no result depends on them.
 - **JUICE EDAC counters**: `EDAC_forward_diff.xls`, sent by Adel (email of 07/12/2026). Despite the extension it is a
   comma-separated text file: columns `time`, `CST10720 - AVG - 1 Non [JUICE]`, `CST10721 - …`, `CST01577 - …`; hourly
   counts obtained by forward differences of the cumulative counters, 19/05/2023 → 21/10/2026, no cleaning (12 gaps:
-  the first hour after a gap holds the counts of the whole gap). Put it in `data/raw/edac/` and add
-  `edac_csv: data/raw/edac/EDAC_forward_diff.xls` to `config/local.yaml` (used only by `notebooks/03_edac_quicklook.ipynb` and `03b_edac_events.ipynb`).
-  Reference method: Viet et al., IAC 2024 (`IAC_2024_final_viet.pdf`, sent by Olivier, same folder).
+  the first hour after a gap holds the counts of the whole gap). Versioned in `data/raw/edac/` (config
+  `paths.edac_csv`); used only by `notebooks/03_edac_quicklook.ipynb` and `03b_edac_events.ipynb`.
+  Reference method: Viet et al., IAC 2024 (`IAC_2024_final_viet.pdf`, sent by Olivier; not in the repository).
 
 ## Known format quirks (handled in `src/radem_fd/io.py` unless marked *to do*)
 - `Juice_impacts_2024...csv`: `;` separator, dates `dd/mm/yyyy HH:MM`.

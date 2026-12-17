@@ -32,6 +32,8 @@ M1) and M2 (1D CNN on the hourly series). The main figures are in [`results/figu
 │   └── local.example.yaml    # copy to config/local.yaml (git-ignored) to point to data stored elsewhere
 ├── data/                     # not versioned (see "Data"), except:
 │   ├── README.md             # sources, download, file formats, columns of the interim tables
+│   ├── raw/nasa/             # NASA predictions of CME arrival at JUICE (input of the NASA comparison)
+│   ├── raw/edac/             # JUICE EDAC counters (input of notebooks 03 / 03b)
 │   └── gold/                 # anonymised answers + key of the labelling quiz (input of the gold set, script 18)
 ├── src/radem_fd/             # importable package: all the logic, one module per part of the method
 │   ├── config.py             # load default.yaml (+ local.yaml); path() helper
@@ -94,11 +96,18 @@ Without conda: Python 3.14 and `pip install -r requirements.txt` (same versions)
 | Data | Needed for | How to get it |
 |---|---|---|
 | RADEM raw files (ESA PSA, all channels, CDF, ~0.5 GB) | everything | `scripts/download_psa.py` (below) |
-| NASA predictions of CME arrival at JUICE (`Juice_impacts_*.csv` / `.xlsx`, from CCMC/DONKI) | steps 05, 21, 25, 30, 35 | shared by the ESA tutors; put them in `data/raw/nasa/` |
+| NASA predictions of CME arrival at JUICE (`Juice_impacts_*.csv` / `.xlsx`, from CCMC/DONKI) | steps 05, 21, 25, 30, 35 | in the repository, `data/raw/nasa/` (shared by the ESA tutors) |
 | Quiz answers (anonymised) and key | gold set, steps 18 → 35 | in the repository, `data/gold/` |
 | Pre-trained models of M1, its logistic baseline and M2 | to score without retraining | in the repository, `models/` |
 | Field and plasma of STEREO-A, Solar Orbiter, Parker Solar Probe | step 31 (supplementary) | downloaded by the script (public, no account) |
-| `RADEM_data.csv`, tutors' tables, EDAC counters | checks only (step 00 comparison, `extra/08`, notebooks) | shared by the tutors |
+| JUICE EDAC counters (`EDAC_forward_diff.xls`) | notebooks 03 / 03b (supplementary) | in the repository, `data/raw/edac/` (sent by the ESA tutors) |
+| `RADEM_data.csv` (first file of the tutors: proton ch1–ch8 only, replaced by the PSA files) | optional comparison of step 00 | not in the repository: run step 00 with `--no-compare` |
+| Tutors' previous analysis (Adel's matching table, backward FD catalogue, html plots) | checks only (`extra/08`, notebook 02) | private, not in the repository and not distributed |
+
+Every step of "Reproduce the results" and the EDAC notebooks run with the RADEM download, the files in the
+repository and the public downloads of step 31. The tutors' previous analysis is private: `scripts/extra/08_tutor_tables.py` and
+`notebooks/02_reproduce_tutor_plots.ipynb` cannot be run from a clone, and no result depends on them (B0 only
+re-implements the tutors' method, `src/radem_fd/baseline_b0.py`).
 
 **RADEM download.** The PSA archive needs a free ESA COSMOS account
 (https://www.cosmos.esa.int/web/psa/self-registration). The script uses only the Python standard library and skips
@@ -228,7 +237,9 @@ see its month (cross-fitting).
 ## Data sources and libraries
 
 - RADEM raw data: ESA Planetary Science Archive, JUICE/RADEM (https://psa.esa.int).
-- CME arrival predictions at JUICE: NASA CCMC, DONKI (https://kauai.ccmc.gsfc.nasa.gov/DONKI/), shared by the tutors.
+- CME arrival predictions at JUICE: NASA CCMC, DONKI (https://kauai.ccmc.gsfc.nasa.gov/DONKI/), shared by the tutors
+  (copy in `data/raw/nasa/`).
+- JUICE EDAC counters: sent by the ESA tutors (copy in `data/raw/edac/`).
 - STEREO-A: STEREO Science Center; Solar Orbiter and Parker Solar Probe: NASA SPDF, COHOWeb.
 - Libraries: numpy, pandas, scipy, matplotlib, scikit-learn, PyTorch, cdflib, pyarrow, pyyaml, openpyxl, pytest
   (versions in `environment.yml`).
