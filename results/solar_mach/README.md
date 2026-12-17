@@ -22,8 +22,13 @@ to look; it does not guarantee that the same CME was seen.
 - **Coordinates:** they are converted to Stonyhurst heliographic coordinates.
   - Longitude is measured in the plane of the solar equator, with Earth always at 0°.
   - Latitude is measured from the solar equator.
+  Since 17/12 the two tables are written by `python scripts/36_solar_mach_tables.py` (code in
+  `src/radem_fd/solar_mach.py`, config `other_instruments.solar_mach`; needs internet): Horizons vectors in the
+  IAU_SUN "body equator and node of date" frame, where the longitude difference of two bodies is their Stonyhurst
+  longitude difference.
 - **Check:** the values were compared with the Solar-MACH tables on 10/12/2024 and 17/05/2025 and are
-  identical to 0.1°.
+  identical to 0.1°; the script reproduces the tables of 10/12 (same rows with the same catalogues) within 0.1° and
+  0.01 AU.
 - **Separation:** Δlon = longitude of the spacecraft − longitude of JUICE, taken between −180° and +180°.
   - Positive means the spacecraft is west of JUICE, i.e. further along the direction of solar rotation;
     negative means east.
@@ -50,7 +55,7 @@ to look; it does not guarantee that the same CME was seen.
 |---|---|
 | B1 | Threshold detector on the combined GCR channel. |
 | B2 | Matched-filter detector. |
-| M1 | Gradient-boosting detector (`m1_v4_far1`). |
+| M1 | Gradient-boosting detector, the final catalogue (`M1_m1_v4_n18_as_B2_gcr`, 18 FDs); until 17/12 `m1_v4_far1` (27 FDs). |
 | FD onset | Start time of the decrease, as given by the detector. |
 | NASA prediction | DONKI (WSA-ENLIL+Cone) predicted arrival time at JUICE, with its type: Impact, Minor Impact or Glancing Blow. |
 | Gold set | Events labelled by the tutors in the blind quiz: certain / probable / uncertain. |
@@ -62,13 +67,15 @@ All times are UTC.
 ## File 1: `impact_predictions_without_fd.csv`
 
 **Content.** One row per NASA **Impact** prediction for which none of the three detectors (B1, B2, M1)
-finds an FD onset within ±24 h. There are 25 rows, out of 44 Impact predictions.
+finds an FD onset within ±24 h. There are 26 rows, out of 44 groups with an Impact prediction (25 with
+`m1_v4_far1`: the group of 27/03/2026 was confirmed only by that M1 catalogue, with an onset on 29/03 00:00).
 
 **How rows are built.**
 
 - Predictions closer than 48 h to each other usually refer to the same event (several CME ids with
   almost the same arrival). They are merged into one row, as in our main NASA comparison.
-- Predictions in periods without usable RADEM data are excluded.
+- Predictions in periods without usable RADEM data are excluded (status `undeterminable` for any detector).
+- The time of a row is the median of its predictions (for an even number, the earlier of the two middle ones).
 - Rows are sorted by date.
 
 **Columns**
@@ -78,7 +85,7 @@ finds an FD onset within ±24 h. There are 25 rows, out of 44 Impact predictions
 | `predicted_arrival_utc` | date, time (UTC) | Predicted arrival of the CME at JUICE. If several predictions were merged, this is their median time. All positions in the row are computed at this time. | `2024-12-10 00:00` |
 | `fd_at_juice_within_72h` | hours | FDs that our detectors find within 72 h of the predicted arrival (see below). | `B1 -52 h; M1 -69 h` |
 | `juice_distance_au` | AU | Distance of JUICE from the Sun at that time. Compare it with the spacecraft distances to see which one the CME reaches first (the closer to the Sun). | `0.68` |
-| `aligned_0_10deg` | degrees, AU | Spacecraft with \|Δlon\| ≤ 10° (see below). `-` = none. | `Mars (+0.1°, 1.59 AU); BepiColombo (+0.8°, 0.31 AU)` |
+| `aligned_0_10deg` | degrees, AU | Spacecraft with \|Δlon\| ≤ 10° (see below). `-` = none. | `Mars (+0.2°, 1.59 AU); BepiColombo (+0.8°, 0.31 AU)` |
 | `weak_10_30deg` | degrees, AU | Same format as `aligned_0_10deg`, for spacecraft with 10° < \|Δlon\| ≤ 30°. `-` = none. | `STEREO-A (-17.2°, 0.97 AU)` |
 | `solar_mach_link` | link | Opens Solar-MACH at the same date and time, in Stonyhurst coordinates, with JUICE and all the spacecraft checked here. The table under the plot gives the same longitudes as this file. | |
 | `nasa_cme_ids` | text | DONKI activity ids of the CMEs behind the prediction. They start with the CME launch time. To look one up on DONKI, search for the id. | `2024-12-07T04:12:00-CME-001` |
@@ -111,7 +118,10 @@ finds an FD onset within ±24 h. There are 25 rows, out of 44 Impact predictions
 - Only reliable FDs are kept: found by at least 2 of the 3 detectors, or labelled certain or probable by
   the tutors in the gold set.
 - FDs found by a single detector within 48 h of each other are merged into one event.
-- There are 3 rows. All 3 have a NASA prediction 25–51 h away, outside the ±24 h tolerance.
+- An event is kept if its median onset has no prediction within ±24 h.
+- There are 3 rows. All 3 have a NASA prediction 25–40 h away, outside the ±24 h tolerance.
+- Updated 17/12 with the final M1 catalogue: the final M1 has no onset on 06/02/2025, so the FD of 05/02/2025 is
+  found by B2 only (05/02 07:30, back to the onset of 06/12; gold label probable, Psyche +1.9°).
 - Updated 10/12 with the catalogues and the gold set of 10/12 (positions recomputed from JPL Horizons, same method):
   the FD of 29/12/2024 15:00 (B1 + M1 in the table of 06/12) is gone: today M1 has an onset there but the nearest B1
   onset is 31/12 06:00, 2 h from a Glancing Blow prediction (31/12 04:00), so the merged event has a prediction within
@@ -143,16 +153,16 @@ finds an FD onset within ±24 h. There are 25 rows, out of 44 Impact predictions
 (read by eye from the figures, written in the config).
 
 **Rows.** From files 1 and 2: every spacecraft within 10° of JUICE, plus STEREO-A, Solar Orbiter and Parker Solar
-Probe within 30° (the spacecraft with data). 15 rows. Data used:
+Probe within 30° (the spacecraft with data). 16 rows. Data used:
 
-- STEREO-A (5 rows): magnetic field (IMPACT/MAG) and proton speed, density and temperature (PLASTIC) from the STEREO
+- STEREO-A (6 rows): magnetic field (IMPACT/MAG) and proton speed, density and temperature (PLASTIC) from the STEREO
   Science Center, as hourly means (an hour needs half of its samples). Level 2 merged data at 1 min where they exist
   (2024–2025); for 2026 the level 2 merged file ends on 30/04, so PLASTIC level 2 hourly + the beacon field
   (near-real-time stream, link from the tutors). Figures: `results/figures/other_instruments/<YYYYMMDD>_STEREO-A.png`.
 - Solar Orbiter (2 rows) and Parker Solar Probe (6 rows): hourly magnetic field (RTN) and proton speed, density and
   temperature from NASA SPDF COHOWeb (built from Solar Orbiter MAG + SWA/PAS and Parker Solar Probe FIELDS + SWEAP
-  level 2), one file per month. The Parker Solar Probe files of June–July 2026 have no values yet, so the row of
-  03/07/2026 has no figure. Figures: `results/figures/other_instruments/<YYYYMMDD>_<spacecraft>.png`.
+  level 2), one file per month. The Parker Solar Probe files of June–July 2026 have values only outside the expected
+  window of 03/07/2026 (figure drawn, row not checked). Figures: `results/figures/other_instruments/<YYYYMMDD>_<spacecraft>.png`.
 - Mars (1 row): the Mars Express summary plot sent by the tutors (counts only, no field or plasma moments). MAVEN,
   at the same longitude, was checked and cannot be used here: in the expected window (11–14/12/2024) its orbit stays
   inside the Martian bow shock, so it does not measure the upstream solar wind.
@@ -199,21 +209,23 @@ A compression followed by fast, hot wind is more likely a stream interaction (fa
 | Date | Spacecraft | Signature | In short |
 |---|---|---|---|
 | 10/12/2024 | STEREO-A (+8.0°) | unclear | small compression (field 9 → 13 nT, speed 400 → 445 km/s), then faster and hotter wind: CME flank or stream interaction |
-| 10/12/2024 | Mars (+0.1°) | unclear | counts only; nothing distinctive in the window; background ×10 on 18–20/12 together with an SEP at JUICE, 4–7 days later |
+| 10/12/2024 | Mars (+0.2°) | unclear | counts only; nothing distinctive in the window; background ×10 on 18–20/12 together with an SEP at JUICE, 4–7 days later |
 | 04/01/2025 | STEREO-A (−17.2°) | yes | shock on 03/01 21 h, then 1.5 days of cold, slowing plasma: a CME passed STEREO-A; at JUICE the FD comes 40–49 h after the prediction, ~2 days after STEREO-A although JUICE is closer to the Sun (0.64 vs 0.97 AU): possibly another of the 3 CMEs of the row |
 | 24/05/2026 | STEREO-A (+10.0°) | no | tail of a fast stream, no shock, no field increase |
 | 06/06/2026 | STEREO-A (+18.5°) | no | hot, moderately fast wind; a compression 1.4 days after the window looks like a stream interaction |
-| 10/12/2024 | Solar Orbiter (−27.3°) | no | trailing edge of a fast stream (speed 520 → 340 km/s, cold, weak smooth field) |
+| 27/03/2026 | STEREO-A (−28.4°) | no | slow dense wind, then on 26/03 ~21 h a compression (field 29 nT, density 30 cm⁻³, speed 550 → 730 km/s) followed by days of hot fast wind: front of a fast stream, no cold ejecta (row added 17/12) |
+| 10/12/2024 | Solar Orbiter (−27.2°) | no | trailing edge of a fast stream (speed 520 → 340 km/s, cold, weak smooth field) |
 | 31/03/2025 | Solar Orbiter (−8.0°) | no | fast hot stream (650–770 km/s) through the window; field missing 29/03 17 h – 31/03 23 h |
-| 31/03/2025 | Parker Solar Probe (+14.2°) | unclear | data gap over most of the window; fast hot wind before and after it |
-| 19/04/2025 | Parker Solar Probe (+16.7°) | no | moderately fast, hot wind, no shock or cold ejecta |
-| 24/04/2025 | Parker Solar Probe (+15.3°) | unclear | short shock-like jump on 24/04 06–08 h (speed 330 → 480 km/s, field 15 → 44 nT): CME flank or stream interaction |
+| 31/03/2025 | Parker Solar Probe (+14.3°) | unclear | data gap over most of the window; fast hot wind before and after it |
+| 19/04/2025 | Parker Solar Probe (+16.6°) | no | moderately fast, hot wind, no shock or cold ejecta |
+| 24/04/2025 | Parker Solar Probe (+15.4°) | unclear | short shock-like jump on 24/04 06–08 h (speed 330 → 480 km/s, field 15 → 44 nT): CME flank or stream interaction |
 | 17/05/2025 | Parker Solar Probe (+8.3°) | unclear | compression on 16/05 11–14 h (speed 375 → 455 km/s, density ×3.5, field ×2), then a data gap |
-| 13/06/2025 | Parker Solar Probe (+17.3°) | unclear | near perihelion (0.27 AU): several compressions with data gaps |
+| 13/06/2025 | Parker Solar Probe (+17.4°) | unclear | near perihelion (0.27 AU): several compressions with data gaps |
 
-The Solar Orbiter and Parker Solar Probe rows (10/12) are a first reading, to be checked by the team.
+The Solar Orbiter and Parker Solar Probe rows (10/12) and the STEREO-A row of 27/03/2026 (17/12) are a first
+reading, to be checked by the team.
 
-**Limits.** One spacecraft and one direction per row; the spacecraft are 5–27° from JUICE, so they can see another
+**Limits.** One spacecraft and one direction per row; the spacecraft are 5–28° from JUICE, so they can see another
 part of the CME (or miss it while JUICE is hit, and vice versa). Solar Orbiter and Parker Solar Probe are often much
 closer to the Sun than JUICE (0.27–0.70 AU), where the field and density are larger and change with distance. The windows assume a constant mean speed. The signature is
 a reading by eye, not a detector.

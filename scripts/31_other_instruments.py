@@ -1,10 +1,10 @@
 """Step 31: data of the spacecraft aligned with JUICE (results/solar_mach/README.md).
 
-Usage (from the repo root, after script 05 and the B1 / B2 / M1 catalogues):
+Usage (from the repo root, after scripts 05 and 36):
     python scripts/31_other_instruments.py
 Input : results/solar_mach/{impact_predictions_without_fd,fd_without_nasa_prediction}.csv (Solar-MACH alignments),
         results/tables/nasa_vs_*_tol24h.csv (predicted arrival of every CME, script 05),
-        data/interim/radem_psa_hourly.parquet, catalogues of config evaluation.fd_details;
+        data/interim/radem_psa_hourly.parquet, catalogues of config other_instruments.solar_mach.detectors;
         STEREO-A data, downloaded to data/raw/stereo_a/ on the first run (STEREO Science Center, ~150 MB, ~1 min);
         Solar Orbiter and Parker Solar Probe hourly data (NASA SPDF COHOWeb, ~170 kB per month) to data/raw/
         solar_orbiter/ and data/raw/psp/
@@ -91,11 +91,11 @@ def window_numbers(sw: pd.DataFrame, a: pd.Timestamp, b: pd.Timestamp, quiet_d: 
 
 
 def juice_context(cfg: dict) -> tuple[pd.DataFrame, dict]:
-    """RADEM hourly table and the detector onsets at JUICE (catalogues of config evaluation.fd_details, read from
-    paths.tables_dir)."""
+    """RADEM hourly table and the detector onsets at JUICE (the catalogues behind the Solar-MACH tables, config
+    other_instruments.solar_mach.detectors, read from paths.tables_dir)."""
     tables = path(cfg, "tables_dir")
-    cats = {d: pd.to_datetime(pd.read_csv(tables / Path(f).name)["onset"], utc=True).tolist()
-            for d, f in cfg["evaluation"]["fd_details"]["catalogues"].items()}
+    cats = {d: pd.to_datetime(pd.read_csv(tables / f"candidates_{tag}.csv")["onset"], utc=True).tolist()
+            for d, tag in cfg["other_instruments"]["solar_mach"]["detectors"].items()}
     return pd.read_parquet(path(cfg, "psa_hourly")), cats
 
 

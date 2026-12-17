@@ -468,6 +468,29 @@ other_instruments:
   raw_dir: data/raw/stereo_a                 # STEREO-A downloads (~150 MB, git-ignored)
   aligned_deg: 10                            # |Δlon| of the "aligned" class of the Solar-MACH tables
   weak_deg: 30                               # |Δlon| of the "weak" class
+  # The two Solar-MACH tables above (scripts/36_solar_mach_tables.py, src/radem_fd/solar_mach.py): Impact groups that
+  # no detector confirms, reliable FDs without a prediction, spacecraft positions from JPL Horizons.
+  solar_mach:
+    detectors:                               # label: catalogue tag (results/tables/candidates_<tag>.csv and the
+      B1: B1_gcr                             # script-05 tables nasa_vs_<tag>_[groups_]tol<tol_h>h.csv)
+      B2: B2_gcr
+      M1: M1_m1_v4_n18_as_B2_gcr             # final M1 (Table I, final catalogue); was m1_v4_far1 until 17/12
+    tol_h: 24                                # main NASA tolerance (evaluation.nasa)
+    fd_window_h: 72                          # FDs listed next to a prediction without FD (column fd_at_juice_within_72h)
+    merge_h: 48                              # onsets of different detectors chained within this = one FD
+    gold_tol_h: 48                           # gold-set event within this of an onset labels the FD (gold.match_tol_h)
+    dlat_min_deg: 5                          # Δlat written only above this
+    bodies:                                  # name in the tables: JPL Horizons id; the first one is the reference
+      JUICE: -28
+      Earth/L1: 399
+      STEREO-A: -234
+      Solar Orbiter: -144
+      Parker Solar Probe: -96
+      BepiColombo: -121
+      Mars: 499
+      Europa Clipper: -159
+      Psyche: -255
+    link_bodies: [JUICE, Earth, STEREO A, Solar Orbiter, Parker Solar Probe, BepiColombo, Mars, Europa Clipper, Psyche]
   weak_spacecraft: [STEREO-A, Solar Orbiter, Parker Solar Probe]   # weak alignments kept only for spacecraft with data
   arrival_margin_h: 24                       # ± around the constant-speed estimates: NASA arrival errors at JUICE
                                              # have SD 15-20 h, and CMEs do not keep a constant speed
@@ -518,6 +541,15 @@ other_instruments:
       spacecraft: STEREO-A
       signature: "no"
       note: "hot, moderately fast wind in the window (V 450-510 km/s, |B| 4-9 nT), no shock or low-temperature ejecta; a compression on 08/06 ~06 h, 1.4 d after the window, is followed by hot fast wind (stream interaction more likely)"
+    # 17/12: rows added when the tables moved to the final M1 (scripts/36), first reading, to be checked by the team
+    - reference_time: "2026-03-27 05:41"
+      spacecraft: STEREO-A
+      signature: "no"
+      note: "slow dense wind in the window (V 310-340 km/s, Np 10-18 cm-3, |B| up to 14 nT) then on 26/03 ~21 h |B| 29 nT, Np 30 cm-3, V 550 -> 730 km/s, followed by days of hot (Tp 2-4e5 K), tenuous, slowly decreasing fast wind: compression at the front of a fast stream (stream interaction more likely), no low-temperature ejecta; 28° from JUICE"
+    - reference_time: "2026-07-03 03:00"
+      spacecraft: Parker Solar Probe
+      signature: not checked
+      note: "COHOWeb hourly: no field values and no plasma values inside the expected window (data only on 25-26/06 and from 02/07)"
     # 10/12 (Paolo): Solar Orbiter and Parker Solar Probe (COHOWeb hourly), first reading, to be checked by the team
     - reference_time: "2024-12-10 00:00"
       spacecraft: Solar Orbiter
