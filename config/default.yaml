@@ -435,7 +435,7 @@ figures:
     before_d: 3
     after_d: 5
     ylim: [-20, 6]
-    title: "One FD: SEP first, then a 13 % decrease"
+    title: "One FD: SEP first, then a 15 % decrease"
   depth_bins: ["2-3%", "3-5%", "5-8%"]   # synthetic recall columns of summary_comparison.csv
   detectors:                   # rows of summary_comparison.csv (same number of candidates, ~0.9 per month)
     B1: {color: "#8c8c8c", marker: "^", summary_row: B1_gcr,

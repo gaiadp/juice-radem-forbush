@@ -95,7 +95,7 @@ def overview_panel(ax, h, gold, impacts, rc, period) -> None:
     ax.set_ylabel("rate vs causal baseline (%)")
     ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b\n%Y"))
     ax.xaxis.set_major_locator(matplotlib.dates.MonthLocator(bymonth=[1, 4, 7, 10]))
-    ax.set_title("Whole scope, 6 h means, SEP-contaminated hours removed")
+    ax.set_title("Whole period (6 h means, SEP hours removed)")
 
 
 def event_panels(ax_sep, ax_gcr, h, gold, impacts, dets, rc) -> None:
@@ -106,7 +106,9 @@ def event_panels(ax_sep, ax_gcr, h, gold, impacts, dets, rc) -> None:
     w = h.loc[lo:hi]
     days = (w.index - t_on) / pd.Timedelta("1D")
     ax_sep.semilogy(days, 60 * w["ch1_rate"], color="#7a5195", lw=0.7)
-    ax_sep.set_ylabel("ch1\n(counts/h)")
+    ax_sep.set_ylabel("ch1 (h$^{-1}$)")
+    ax_sep.set_yticks([1e2, 1e4])
+    ax_sep.minorticks_off()
     ax_sep.tick_params(labelbottom=False)
     rate = w["gcr_rate"].astype(float)
     pre = rate[(w.index < t_on) & (w.index >= t_on - pd.Timedelta(hours=72))]
@@ -147,15 +149,16 @@ def fig_overview(cfg: dict):
     nasa = load_nasa_predictions(path(cfg, "nasa_dir"))
     imp = pd.DatetimeIndex(nasa.loc[nasa["impact_type"] == "Impact", "predicted_impact_time"].sort_values().unique())
     imp = imp[(imp >= period[0]) & (imp <= period[1] + pd.Timedelta("1D"))]
-    fig = plt.figure(figsize=(PAGE_W, 2.45))
-    gs = fig.add_gridspec(2, 2, width_ratios=[2.05, 1], height_ratios=[1, 2.2], wspace=0.28, hspace=0.12)
+    fig = plt.figure(figsize=(PAGE_W, 2.65))
+    gs = fig.add_gridspec(2, 2, width_ratios=[1.75, 1], height_ratios=[1, 2.0], wspace=0.34, hspace=0.2)
     ax_a = fig.add_subplot(gs[:, 0])
     ax_s, ax_g = fig.add_subplot(gs[0, 1]), None
     ax_g = fig.add_subplot(gs[1, 1], sharex=ax_s)
     overview_panel(ax_a, h, gold, imp, rc, period)
     event_panels(ax_s, ax_g, h, gold, imp, detectors(rc), rc)
     letter(ax_a, "a", dx=-0.07)
-    letter(ax_s, "b", dx=-0.27, dy=1.08)
+    letter(ax_s, "b", dx=-0.2, dy=1.08)
+    fig.align_ylabels([ax_s, ax_g])
     handles = [Line2D([], [], color=BAND, lw=1.2, label="ch8 alone"),
                Line2D([], [], color="#1f4e79", lw=1.2, label="combined channel gcr"),
                Line2D([], [], marker="v", color="black", lw=0, ms=4, label="gold-set FD (certain / probable)"),
