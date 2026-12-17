@@ -8,7 +8,7 @@ Team: Gaia Di Paolo (gaia.dipaolo@epfl.ch), Paolo Cermelli (paolo.cermelli@epfl.
 coronal mass ejection, CME) in the raw counts of the RADEM radiation monitor on board ESA's JUICE spacecraft, date
 their onset, and use them to check the CME arrival times at JUICE predicted by NASA (CCMC/DONKI).
 
-> **Note.** The FD catalogues and the comparison with NASA predictions are preliminary results of a course project and subject to further refinement.
+> **Note.** The FD catalogue is not a ground truth and is subject to further refinement: a NASA prediction marked "not observed" does not necessarily mean that the forecast was wrong.
 
 **Approach.** There are no FD labels, and the NASA predictions cannot be used for training, otherwise the final
 comparison with them would be circular. So:
@@ -17,7 +17,7 @@ comparison with them would be circular. So:
 - **testing**: a gold set from a blind labelling quiz answered by five experts;
 - **NASA**: used only at the end, compared with chance.
 
-**Detectors**, all compared at the same false-alarm rate: B0 (the tutors' method, daily sums of one channel), B1
+**Detectors**, all compared at the same number of candidates: B0 (the tutors' method, daily sums of one channel), B1
 (threshold on the hourly rate of a combined, less noisy channel), B2 (matched filter for the FD shape), M1 (gradient
 boosting on 40 window features, the final detector), a logistic regression on the same features (linear baseline of
 M1) and M2 (1D CNN on the hourly series). The main figures are in [`results/figures/main/`](results/figures/main/).
@@ -86,7 +86,7 @@ Run on Windows 11 with conda; no GPU needed. Run every command from the reposito
 ```bash
 conda env create -f environment.yml
 conda activate radem-fd
-pytest -q                    # 191 tests, a few minutes
+pytest -q                    # 191 tests, about 1 min
 ```
 
 Without conda: Python 3.14 and `pip install -r requirements.txt` (same versions). For the notebooks:
@@ -141,7 +141,7 @@ versioned models (no retraining of M1, its logistic baseline or M2; only the two
 since they are not versioned), and stops at the first error:
 
 ```bash
-python run_all.py --check            # steps 1-22, then scripts 34 and 36; compares the outputs with the versioned ones
+python run_all.py --check            # steps 1-23 below, then script 34; compares the outputs with the versioned ones
 python run_all.py --check --extra    # + the supplementary analyses below that do not need internet (03, 14, 17, 22, 27)
 python run_all.py --online           # + scripts 37 and 31 (JPL Horizons and spacecraft data, internet)
 python run_all.py --list             # the steps; --dry-run prints the commands, --from N resumes at step N
@@ -180,6 +180,7 @@ machine (same content).
 | 20 | `python scripts/25_superposed_epoch.py` | average rate around the NASA predictions | ~1 min |
 | 21 | `python scripts/30_main_figures.py` | main figures → `results/figures/main/` | – |
 | 22 | `python scripts/35_final_catalogue.py` | final catalogue, table of the NASA cases | – |
+| 23 | `python scripts/36_report_case_figures.py` | case figures of the report (Fig. 4, 5, 7) → `results/figures/main/fig_case_*.pdf` | – |
 
 Loop of step 15 (every catalogue except the low-threshold ones):
 ```bash
@@ -239,10 +240,10 @@ given. The file marked * is not versioned: it is rebuilt by the script.
 | App. G, Table IV (NASA tolerance) | 05 | `nasa_vs_<catalogue>_summary.csv` (rows `group`, `Impact`) |
 | App. G, Fig. 3 (superposed epoch) | 30, from 25 | `results/figures/main/fig_epoch.*`, `superposed_epoch_summary.csv` |
 | App. G, Table V (NASA cases confirmed by M1) | 35 | `final_M1_nasa_cases.{csv,tex}` |
-| App. G, Fig. 4 (FD 18 of M1) and Fig. 5 (FD 1 of M1) | 36 | `results/figures/main/fig_case_m1.pdf`, `fig_case_dec2024.pdf`; one figure per case: `results/figures/nasa_cases_M1/case*.png`* (35) |
+| App. G, Fig. 4 and 5; App. J, Fig. 7 (case figures) | 36 | `results/figures/main/fig_case_{m1,dec2024,punch}.pdf` |
 | App. H: spacecraft aligned with JUICE | 37, 31 | `results/solar_mach/*.csv` (signatures read by eye, see its README) |
-| App. I: EDAC counters | notebooks 03, 03b | `notebooks/03_edac_quicklook.ipynb`, `03b_edac_events.ipynb` |
-| App. J and Fig. 7: the PUNCH event | 36, from 02, 02b, 20 | `results/figures/main/fig_case_punch.pdf`, `candidates_B1_gcr_low.csv`, `candidates_B0_gaps_ch8.csv` |
+| App. I, Fig. 6: EDAC counters | notebooks 03, 03b | `notebooks/03_edac_quicklook.ipynb`, `03b_edac_events.ipynb` |
+| App. J: B0 and B1 around the PUNCH event | 02, 02b | `candidates_B1_gcr_low.csv`*, `candidates_B0_gaps_ch8.csv`* |
 
 ## Pre-trained models
 
