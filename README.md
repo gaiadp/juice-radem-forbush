@@ -71,7 +71,7 @@ M1) and M2 (1D CNN on the hourly series). The main figures are in [`results/figu
     ├── tables/               # outputs; the tables behind the main numbers are versioned (.gitignore)
     ├── figures/              # outputs, not versioned, except main/ (the main figures, script 30)
     ├── label_quiz/gold/      # gold set (script 18); gold_events.csv and agreement.csv are versioned
-    └── solar_mach/           # spacecraft aligned with JUICE (scripts 36 and 31, versioned)
+    └── solar_mach/           # spacecraft aligned with JUICE (scripts 37 and 31, versioned)
 ```
 
 The scripts only parse options, read and write files: the computations are in `src/radem_fd/`, so the tests cover
@@ -179,7 +179,7 @@ Get-ChildItem results/tables/candidates_*.csv | Where-Object { $_.BaseName -notl
 | `python scripts/22_injector_realism.py` | can a classifier tell injected from real FDs? (AUC; ~1.5 min) |
 | `python scripts/34_gold_schemes.py` | the expert votes counted in other ways (Dawid–Skene, weights, ...) |
 | `python scripts/27_nasa_lag_distribution.py` | distribution of the lag FD onset − NASA arrival |
-| `python scripts/36_solar_mach_tables.py` | Impact predictions without an FD, FDs without a prediction, spacecraft aligned with JUICE (JPL Horizons, internet) |
+| `python scripts/37_solar_mach_tables.py` | Impact predictions without an FD, FDs without a prediction, spacecraft aligned with JUICE (JPL Horizons, internet) |
 | `python scripts/31_other_instruments.py` | spacecraft aligned with JUICE: is the CME seen there? (after 36; downloads ~200 MB) |
 
 **Other scripts** (not needed for the results):
@@ -219,7 +219,7 @@ given. The file marked * is not versioned: it is rebuilt by the script.
 | App. G, Fig. 3 (superposed epoch) | 30, from 25 | `results/figures/main/fig_epoch.*`, `superposed_epoch_summary.csv` |
 | App. G, Table V (NASA cases confirmed by M1) | 35 | `final_M1_nasa_cases.{csv,tex}` |
 | App. G, Fig. 4 (FD 18 of M1) | 35 | `results/figures/nasa_cases_M1/case11_*.png`* (cases 11–16 are this FD) |
-| App. H: spacecraft aligned with JUICE | 36, 31 | `results/solar_mach/*.csv` (signatures read by eye, see its README) |
+| App. H: spacecraft aligned with JUICE | 37, 31 | `results/solar_mach/*.csv` (signatures read by eye, see its README) |
 | App. I: EDAC counters | notebooks 03, 03b | `notebooks/03_edac_quicklook.ipynb`, `03b_edac_events.ipynb` |
 
 ## Pre-trained models

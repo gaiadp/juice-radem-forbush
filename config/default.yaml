@@ -468,7 +468,7 @@ other_instruments:
   raw_dir: data/raw/stereo_a                 # STEREO-A downloads (~150 MB, git-ignored)
   aligned_deg: 10                            # |Δlon| of the "aligned" class of the Solar-MACH tables
   weak_deg: 30                               # |Δlon| of the "weak" class
-  # The two Solar-MACH tables above (scripts/36_solar_mach_tables.py, src/radem_fd/solar_mach.py): Impact groups that
+  # The two Solar-MACH tables above (scripts/37_solar_mach_tables.py, src/radem_fd/solar_mach.py): Impact groups that
   # no detector confirms, reliable FDs without a prediction, spacecraft positions from JPL Horizons.
   solar_mach:
     detectors:                               # label: catalogue tag (results/tables/candidates_<tag>.csv and the
@@ -541,7 +541,7 @@ other_instruments:
       spacecraft: STEREO-A
       signature: "no"
       note: "hot, moderately fast wind in the window (V 450-510 km/s, |B| 4-9 nT), no shock or low-temperature ejecta; a compression on 08/06 ~06 h, 1.4 d after the window, is followed by hot fast wind (stream interaction more likely)"
-    # 17/12: rows added when the tables moved to the final M1 (scripts/36), first reading, to be checked by the team
+    # 17/12: rows added when the tables moved to the final M1 (scripts/37), first reading, to be checked by the team
     - reference_time: "2026-03-27 05:41"
       spacecraft: STEREO-A
       signature: "no"

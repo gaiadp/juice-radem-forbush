@@ -22,7 +22,7 @@ to look; it does not guarantee that the same CME was seen.
 - **Coordinates:** they are converted to Stonyhurst heliographic coordinates.
   - Longitude is measured in the plane of the solar equator, with Earth always at 0°.
   - Latitude is measured from the solar equator.
-  Since 17/12 the two tables are written by `python scripts/36_solar_mach_tables.py` (code in
+  Since 17/12 the two tables are written by `python scripts/37_solar_mach_tables.py` (code in
   `src/radem_fd/solar_mach.py`, config `other_instruments.solar_mach`; needs internet): Horizons vectors in the
   IAU_SUN "body equator and node of date" frame, where the longitude difference of two bodies is their Stonyhurst
   longitude difference.

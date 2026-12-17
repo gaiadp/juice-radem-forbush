@@ -1,7 +1,7 @@
-"""Step 36: the two Solar-MACH tables of results/solar_mach/ (read by scripts/31_other_instruments.py).
+"""Step 37: the two Solar-MACH tables of results/solar_mach/ (read by scripts/31_other_instruments.py).
 
 Usage (from the repo root, after scripts 05, 18 and the B1 / B2 / M1 catalogues; needs internet for JPL Horizons):
-    python scripts/36_solar_mach_tables.py
+    python scripts/37_solar_mach_tables.py
 Input : results/tables/candidates_<tag>.csv and nasa_vs_<tag>_[groups_]tol24h.csv of the detectors of config
         other_instruments.solar_mach.detectors, results/label_quiz/gold/gold_events.csv
 Output: results/solar_mach/impact_predictions_without_fd.csv (Impact groups confirmed by no detector within ±24 h),

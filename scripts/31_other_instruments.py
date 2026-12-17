@@ -1,6 +1,6 @@
 """Step 31: data of the spacecraft aligned with JUICE (results/solar_mach/README.md).
 
-Usage (from the repo root, after scripts 05 and 36):
+Usage (from the repo root, after scripts 05 and 37):
     python scripts/31_other_instruments.py
 Input : results/solar_mach/{impact_predictions_without_fd,fd_without_nasa_prediction}.csv (Solar-MACH alignments),
         results/tables/nasa_vs_*_tol24h.csv (predicted arrival of every CME, script 05),
