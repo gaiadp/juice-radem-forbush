@@ -126,6 +126,12 @@ $env:PSA_USER = "your_cosmos_user"
 python scripts/download_psa.py
 ```
 
+Without the script, the same files can be downloaded by hand from the PSA search page
+(https://psa.esa.int/psa/#/pages/search; JUICE / RADEM, raw `sc` and `hk` products) for **15/11/2024 → 06/07/2026**:
+the analysis starts on 01/12/2024, and the two weeks before it are needed by the causal 14-day baseline (config
+`period`). Details in `data/README.md`, Sources. Any folder layout under `data/raw/psa/` works: the files are found
+recursively and the latest version of each day is kept.
+
 Data stored elsewhere: copy `config/local.example.yaml` to `config/local.yaml` and write the paths there. Formats,
 known quirks of the files and the columns of every interim table are in [`data/README.md`](data/README.md).
 

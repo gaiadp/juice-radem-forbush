@@ -48,14 +48,16 @@ data/
     `radem_raw_hk_*` (housekeeping: instrument mode and status), same period as above.
   - **Do not filter by target**: most files have target "SOLAR WIND", but the Venus flyby days
     (24/08 → 06/09/2025) are in their own folder.
-  - The page generates a download script (bash + wget, max 500 products per script): leave out the
-    browse products (png previews) to stay under the limit. Save the script in `data/raw/psa/` and run it
-    there with `bash <script>.sh`. Size: ~0.48 MB/day (`sc`) + ~0.3 MB/day (`hk`).
+  - The page generates a download script (bash + wget, max 500 products per script; about 1,150 products for
+    the default period, so split it into three searches): leave out the browse products (png previews) to stay
+    under the limit. Save the script in `data/raw/psa/` and run it there with `bash <script>.sh`. Size:
+    ~0.48 MB/day (`sc`) + ~0.3 MB/day (`hk`).
   - Each script creates its own `PSA_<date>_<time>/` folder: keep them as they are. The few files they
     share (readme, bundle label, collection lists) are identical.
   - After the download, check: every CDF readable, no empty files, no errors in the wget output (if a
-    download fails, wget can save an error page under the target name). Expected for this period: 384 `sc`
-    and 385 `hk` files; the data stop on 22/12/2025.
+    download fails, wget can save an error page under the target name). Expected for the default period
+    (15/11/2024 → 06/07/2026): 574 `sc` and 575 `hk` files; there are no files for 29–31/10/2025 (`hk` from
+    30/10) and from 23/12/2025 to 13/01/2026.
 - **NASA predictions**: lists of predicted CME impacts at JUICE from CCMC DONKI
   (https://kauai.ccmc.gsfc.nasa.gov/DONKI/), shared by the tutors. Versioned in `data/raw/nasa/` as received (format
   quirks below, handled at loading).
